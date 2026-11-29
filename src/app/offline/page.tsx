@@ -6,7 +6,6 @@
  */
 
 import { Metadata } from 'next';
-import OfflineActions from './OfflineActions';
 
 export const metadata: Metadata = {
   title: "Offline - Perks Reminder",
@@ -43,7 +42,21 @@ export default function OfflinePage() {
           </p>
         </div>
         
-        <OfflineActions />
+        <div className="space-y-4">
+          <a
+            href=""
+            className="group relative flex w-full justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+          >
+            Try again
+          </a>
+
+          <a
+            href="/"
+            className="group relative flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+          >
+            Go to homepage
+          </a>
+        </div>
         
         <div className="text-xs text-gray-500">
           <p>You can still view cached content while offline.</p>

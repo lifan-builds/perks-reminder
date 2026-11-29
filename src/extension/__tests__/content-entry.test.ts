@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { isExactHandoffUrl } from "../route-classifier";
+import { isExactHandoffUrl } from "../../../extension/development/entrypoints/reader.content";
 
 describe("Chrome handoff route classifier", () => {
   const location = (url: string): Pick<Location, "origin" | "pathname" | "search"> => {

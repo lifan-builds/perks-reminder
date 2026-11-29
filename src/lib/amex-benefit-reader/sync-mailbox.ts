@@ -2,10 +2,6 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { z } from "zod";
 import {
-  resolveAmexSyncHandoffTarget,
-  type AmexSyncHandoffTargetName,
-} from "./handoff-target";
-import {
   AMEX_SYNC_MAX_BYTES,
   amexSyncEnvelopeSchema,
   canonicalJson,
@@ -13,6 +9,58 @@ import {
   parseAmexSyncEnvelope,
   type AmexSyncEnvelope,
 } from "./sync-contract";
+
+export const AMEX_SYNC_HANDOFF_PATH = "/integrations/amex-sync" as const;
+
+export type AmexSyncHandoffTargetName = "production" | "local";
+
+export interface AmexSyncHandoffTarget {
+  readonly name: AmexSyncHandoffTargetName;
+  readonly origin: "https://www.perks-reminder.com" | "http://localhost:3000";
+  readonly path: typeof AMEX_SYNC_HANDOFF_PATH;
+}
+
+export const PRODUCTION_AMEX_SYNC_HANDOFF_TARGET: AmexSyncHandoffTarget = Object.freeze({
+  name: "production",
+  origin: "https://www.perks-reminder.com",
+  path: AMEX_SYNC_HANDOFF_PATH,
+});
+
+export const LOCAL_AMEX_SYNC_HANDOFF_TARGET: AmexSyncHandoffTarget = Object.freeze({
+  name: "local",
+  origin: "http://localhost:3000",
+  path: AMEX_SYNC_HANDOFF_PATH,
+});
+
+export function resolveAmexSyncHandoffTarget(
+  name: unknown,
+): AmexSyncHandoffTarget {
+  if (name === "production") return PRODUCTION_AMEX_SYNC_HANDOFF_TARGET;
+  if (name === "local") return LOCAL_AMEX_SYNC_HANDOFF_TARGET;
+  throw new Error("Unsupported Amex sync handoff target.");
+}
+
+export function resolveAmexSyncHandoffTargetForOrigin(
+  origin: string,
+): AmexSyncHandoffTarget | null {
+  if (origin === PRODUCTION_AMEX_SYNC_HANDOFF_TARGET.origin) {
+    return PRODUCTION_AMEX_SYNC_HANDOFF_TARGET;
+  }
+  if (origin === LOCAL_AMEX_SYNC_HANDOFF_TARGET.origin) {
+    return LOCAL_AMEX_SYNC_HANDOFF_TARGET;
+  }
+  return null;
+}
+
+export function resolveApprovedAmexSyncApplicationOrigin(
+  siteUrl: string,
+): AmexSyncHandoffTarget["origin"] | null {
+  try {
+    return resolveAmexSyncHandoffTargetForOrigin(new URL(siteUrl).origin)?.origin ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export const LEGACY_AMEX_SYNC_MAILBOX_KEY = "perksReminder.amexBenefitReader.syncMailbox.v1" as const;
 export const AMEX_SYNC_MAILBOX_KEY = "perksReminder.amexBenefitReader.syncMailbox.v2" as const;
@@ -152,3 +200,54 @@ export const handoffAcceptedMessageSchema = z.object({
   transferId: opaqueIdSchema,
   nonce: opaqueIdSchema,
 }).strict();
+
+export function mountAmexSyncHandoffBridge(
+  target: AmexSyncHandoffTarget,
+  storage: MailboxStorage,
+  pageWindow: Window = window,
+): void {
+  let activeMailbox: Awaited<ReturnType<typeof loadAmexSyncMailbox>> | null = null;
+  let clearTimer: number | null = null;
+  let loading = false;
+
+  const finish = (): void => {
+    if (clearTimer !== null) window.clearTimeout(clearTimer);
+    pageWindow.removeEventListener("message", receiveMessage);
+  };
+
+  const expire = (): void => {
+    void clearAmexSyncMailbox(storage).finally(finish);
+  };
+
+  const receiveMessage = (event: MessageEvent<unknown>): void => {
+    if (event.source !== pageWindow || event.origin !== target.origin) return;
+    const accepted = handoffAcceptedMessageSchema.safeParse(event.data);
+    if (accepted.success && activeMailbox
+      && accepted.data.transferId === activeMailbox.transferId
+      && accepted.data.nonce === activeMailbox.nonce) {
+      activeMailbox = null;
+      void clearAmexSyncMailbox(storage).finally(finish);
+      return;
+    }
+
+    const ready = handoffReadyMessageSchema.safeParse(event.data);
+    if (!ready.success || loading || activeMailbox) return;
+    loading = true;
+    void loadAmexSyncMailbox(storage, ready.data.transferId)
+      .then((mailbox) => {
+        activeMailbox = mailbox;
+        pageWindow.postMessage({
+          type: "perks-reminder:amex-sync-payload",
+          transferId: mailbox.transferId,
+          nonce: mailbox.nonce,
+          digest: mailbox.digest,
+          envelope: mailbox.envelope,
+        }, target.origin);
+        clearTimer = window.setTimeout(expire, 20_000);
+      })
+      .catch(finish)
+      .finally(() => { loading = false; });
+  };
+
+  pageWindow.addEventListener("message", receiveMessage);
+}

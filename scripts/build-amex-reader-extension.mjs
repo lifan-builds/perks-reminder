@@ -48,7 +48,12 @@ await cp(resolve(extensionDir, "popup.css"), resolve(chromeDir, "popup.css"));
 await cp(resolve(extensionDir, "LICENSE"), resolve(chromeDir, "LICENSE"));
 await cp(resolve(extensionDir, "manifest.template.json"), resolve(chromeDir, "manifest.json"));
 await build({
-  entryPoints: [resolve(root, "src/extension/content-entry.ts")],
+  stdin: {
+    contents: 'import contentScript from "./extension/development/entrypoints/reader.content"; void contentScript.main();',
+    loader: "ts",
+    resolveDir: root,
+    sourcefile: "amex-reader-content-entry.ts",
+  },
   outfile: resolve(chromeDir, "content.js"),
   bundle: true,
   loader: { ".webp": "dataurl" },

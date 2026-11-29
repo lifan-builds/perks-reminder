@@ -6,7 +6,7 @@ import {
   resolveAmexSyncHandoffTarget,
   resolveAmexSyncHandoffTargetForOrigin,
   resolveApprovedAmexSyncApplicationOrigin,
-} from "../handoff-target";
+} from "../sync-mailbox";
 
 describe("Amex sync handoff targets", () => {
   it("resolves only the two reviewed build targets", () => {

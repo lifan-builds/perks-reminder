@@ -7,7 +7,7 @@ import {
 } from '@/lib/effective-benefit';
 import type { EffectiveBenefitStatus } from '@/lib/effective-benefit';
 import { createCardDisplayNameMap } from '@/lib/cardDisplayUtils';
-import { getPrismaClient } from '@/lib/prisma-client-provider';
+import { getPrismaClient } from '@/lib/prisma';
 
 import {
   CUSTOM_BENEFITS_CARD_NAME,

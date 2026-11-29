@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import {
-  LOCAL_AMEX_SYNC_HANDOFF_TARGET,
-  PRODUCTION_AMEX_SYNC_HANDOFF_TARGET,
-} from "../handoff-target";
-import {
   AMEX_SYNC_MAILBOX_KEY,
   amexSyncHandoffUrl,
   clearAmexSyncMailbox,
   createAmexSyncMailbox,
   loadAmexSyncMailbox,
+  LOCAL_AMEX_SYNC_HANDOFF_TARGET,
+  PRODUCTION_AMEX_SYNC_HANDOFF_TARGET,
   storeAmexSyncMailbox,
   type MailboxStorage,
 } from "../sync-mailbox";

@@ -5,17 +5,15 @@ import {
   AMEX_CATALOG_IDENTITY_REGISTRY,
   type AmexCatalogCardName,
 } from "@/lib/amex-catalog/catalog-registry";
-import {
-  evaluateAmexProductScores,
-  hasHardAmexProductConflict,
-  normalizeAmexSelectionText,
-  weightedAmexProductTokenScore,
-} from "@/lib/amex-catalog/normalization";
 import { formatAmexBenefitTitle } from "./presentation";
 import type { AmexPeriodKey } from "@/lib/amex-catalog/catalog-registry";
 import {
+  evaluateAmexProductScores,
   GENERIC_FORBIDDEN_AMEX_CREDIT_TOKEN_GROUPS,
+  hasHardAmexProductConflict,
+  normalizeAmexSelectionText,
   selectMatchingAmexPolicy,
+  weightedAmexProductTokenScore,
   type AmexSourceCreditEvidence,
   type AmexSourceCreditPolicy,
 } from "@/lib/amex-catalog/source-credit-policy";

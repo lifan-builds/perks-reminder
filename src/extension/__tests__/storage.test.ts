@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { ChromeLocalStorage } from "../storage";
+import { ChromeLocalStorage } from "../../../extension/development/entrypoints/reader.content";
 
 describe("Chrome local storage adapter", () => {
   it("maps reader key/value operations to chrome.storage.local without widening the port", async () => {

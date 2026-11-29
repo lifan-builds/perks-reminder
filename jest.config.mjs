@@ -10,13 +10,10 @@ const createJestConfig = nextJest({
 // Add any custom config to be passed to Jest
 /** @type {import('jest').Config} */
 const config = {
-  // Add more setup options before each test is run
-  // setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'jsdom',
   testEnvironmentOptions: {
     customExportConditions: [''],
   },
-  // preset: 'ts-jest', // Removed: next/jest handles transpilation
   moduleNameMapper: {
     "\\.webp$": "<rootDir>/src/userscripts/amex-benefit-reader/__tests__/asset-mock.cjs",
     // Next/SWC may rewrite tsconfig aliases to long relative paths in tests.

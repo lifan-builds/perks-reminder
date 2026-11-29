@@ -12,9 +12,9 @@ import Link from "next/link";
 import { z } from "zod";
 import {
   AMEX_SYNC_HANDOFF_PATH,
+  handoffPayloadMessageSchema,
   resolveAmexSyncHandoffTargetForOrigin,
-} from "@/lib/amex-benefit-reader/handoff-target";
-import { handoffPayloadMessageSchema } from "@/lib/amex-benefit-reader/sync-mailbox";
+} from "@/lib/amex-benefit-reader/sync-mailbox";
 import {
   AMEX_SYNC_MAX_ROWS,
   digestAmexSyncEnvelope,

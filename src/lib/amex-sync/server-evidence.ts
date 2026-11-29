@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import {
-  evaluateAmexProductScores,
-  hasHardAmexProductConflict,
-  normalizeAmexSelectionText,
-  weightedAmexProductTokenScore,
-} from "@/lib/amex-catalog/normalization";
 import type { AmexPeriodKey } from "@/lib/amex-catalog/catalog-registry";
 import {
+  evaluateAmexProductScores,
   GENERIC_FORBIDDEN_AMEX_CREDIT_TOKEN_GROUPS,
+  hasHardAmexProductConflict,
+  normalizeAmexSelectionText,
   selectMatchingAmexPolicy,
+  weightedAmexProductTokenScore,
   type AmexSourceCreditEvidence,
   type AmexSourceCreditPolicy,
 } from "@/lib/amex-catalog/source-credit-policy";

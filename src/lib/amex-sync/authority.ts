@@ -14,9 +14,9 @@ import {
   resolveServerAmexProduct,
   SERVER_AMEX_SOURCE_CREDITS,
 } from "./server-evidence";
-import { periodKeysForExactRange } from "@/lib/amex-catalog/period-resolution";
+import { periodKeysForExactRange } from "@/lib/amex-catalog/source-credit-policy";
 
-export { periodKeyForExactRange, periodKeysForExactRange } from "@/lib/amex-catalog/period-resolution";
+export { periodKeyForExactRange, periodKeysForExactRange } from "@/lib/amex-catalog/source-credit-policy";
 
 // Destination tuples come from the reviewed catalog, while provider evidence
 // authority is separately enumerated by the server and never trusts browser claims.

@@ -6,7 +6,7 @@ import {
   AMEX_PRODUCT_MATCH_MIN_MARGIN,
   AMEX_PRODUCT_MATCH_MIN_SCORE,
   evaluateAmexProductScores,
-} from "@/lib/amex-catalog/normalization";
+} from "@/lib/amex-catalog/source-credit-policy";
 import {
   resolveServerAmexCredit,
   resolveServerAmexProduct,

@@ -138,12 +138,8 @@ export default function RootLayout({
       <head>
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content={SITE_NAME} />
-        <meta name="application-name" content={SITE_NAME} />
         <meta name="msapplication-TileColor" content="#1f2a4d" />
         <meta name="msapplication-tap-highlight" content="no" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
         <link rel="shortcut icon" href="/favicon.png" />
         <script
           type="application/ld+json"

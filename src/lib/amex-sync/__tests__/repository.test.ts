@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { prisma } from "@/lib/prisma";
-import { getPrismaClient } from "@/lib/prisma-client-provider";
+import { getPrismaClient, prisma } from "@/lib/prisma";
 import {
   amexSyncAuditRetentionCutoff,
   applyAmexSyncGroup,
@@ -19,10 +18,6 @@ import {
   type DestinationPredefinedCardSnapshot,
 } from "../authority";
 
-jest.mock("@/lib/prisma-client-provider", () => ({
-  getPrismaClient: jest.fn(() => jest.requireMock("@/lib/prisma").prisma),
-}));
-
 jest.mock("@/lib/prisma", () => {
   const database = {
     creditCard: { findMany: jest.fn(), findUnique: jest.fn() },
@@ -35,7 +30,7 @@ jest.mock("@/lib/prisma", () => {
     $transaction: jest.fn(),
   };
   database.$transaction.mockImplementation(async (callback: (transaction: typeof database) => Promise<unknown>) => callback(database));
-  return { prisma: database };
+  return { prisma: database, getPrismaClient: jest.fn(() => database) };
 });
 
 const db = prisma as unknown as {

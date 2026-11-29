@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import {
+  mountAmexSyncHandoffBridge,
   resolveAmexSyncHandoffTarget,
-} from "@/lib/amex-benefit-reader/handoff-target";
-import { mountAmexSyncHandoffBridge } from "./amex-benefit-reader/handoff-runtime";
+} from "@/lib/amex-benefit-reader/sync-mailbox";
 import { TampermonkeyMailboxStorage } from "./amex-benefit-reader/tampermonkey-storage";
 
 declare const unsafeWindow: Window | undefined;

@@ -227,52 +227,6 @@ async function navigationStrategy(request) {
   }
 }
 
-// Background sync for offline actions
-self.addEventListener('sync', (event) => {
-  console.log('Background sync triggered:', event.tag);
-  
-  if (event.tag === 'benefit-status-sync') {
-    event.waitUntil(syncBenefitStatuses());
-  }
-});
-
-/**
- * Sync benefit status updates when connection is restored
- */
-async function syncBenefitStatuses() {
-  try {
-    // Get pending updates from IndexedDB or similar storage
-    const pendingUpdates = await getPendingUpdates();
-    
-    for (const update of pendingUpdates) {
-      try {
-        await fetch('/api/benefits', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(update)
-        });
-        
-        // Remove from pending updates on success
-        await removePendingUpdate(update.id);
-      } catch (error) {
-        console.error('Failed to sync update:', error);
-      }
-    }
-  } catch (error) {
-    console.error('Background sync failed:', error);
-  }
-}
-
-// Placeholder functions for pending updates storage
-async function getPendingUpdates() {
-  // Implement IndexedDB or similar storage for offline updates
-  return [];
-}
-
-async function removePendingUpdate(id) {
-  // Remove synced update from storage
-}
-
 // Push notifications (for future implementation)
 self.addEventListener('push', (event) => {
   if (!event.data) return;
