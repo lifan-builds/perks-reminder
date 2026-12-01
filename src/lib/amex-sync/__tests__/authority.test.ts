@@ -423,4 +423,45 @@ describe("Amex sync authority", () => {
     expect(syncIdempotencyKey(userId, first)).toBe(syncIdempotencyKey(userId, second));
     expect(syncIdempotencyKey("user-2", first)).not.toBe(syncIdempotencyKey(userId, first));
   });
+
+  it("guards duplicate source cards resolving to the same destination card from emitting self-conflicting proposals", () => {
+    const base = source();
+    const duplicateCardEnvelope = parseAmexSyncEnvelope({
+      ...base,
+      cards: [
+        base.cards[0],
+        {
+          ...base.cards[0],
+          sourceLocalCardId: "33333333-3333-4333-8333-333333333333",
+          rows: [{
+            ...base.cards[0].rows[0],
+            earnedOrUsed: { value: "50.00", unit: "USD", currency: "USD" },
+          }],
+        },
+      ],
+    });
+
+    const result = plan(duplicateCardEnvelope, destination());
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.every((row) =>
+      row.disposition === "skipped"
+      && row.reason === "ambiguous_card"
+      && row.destinationCardId === null
+      && row.destinationStatusId === null)).toBe(true);
+  });
+
+  it("guards duplicate sourceLocalCardId entries passed directly to planAmexSync", () => {
+    const base = source();
+    const duplicateIdEnvelope: AmexSyncEnvelope = {
+      ...base,
+      cards: [base.cards[0], base.cards[0]],
+    };
+
+    const result = plan(duplicateIdEnvelope, destination());
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.every((row) =>
+      row.disposition === "skipped"
+      && row.reason === "ambiguous_card"
+      && row.destinationCardId === null)).toBe(true);
+  });
 });

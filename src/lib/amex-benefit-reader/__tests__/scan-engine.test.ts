@@ -690,4 +690,70 @@ describe("API Amex scan engine", () => {
     resolveDiscovery(memberResponseSchema.parse({ accounts: [] }));
     await first;
   });
+
+  it("clears activeController if the reporter throws on started or verifying_context", async () => {
+    const { client } = setupClient();
+    const store = makeStore();
+    let failEvent: ScanProgress["type"] | null = "started";
+    const engine = new AmexBenefitScanEngine(client, visible(), store, identity, {
+      report: (event) => {
+        if (event.type === failEvent) throw new Error(`reporter boom: ${event.type}`);
+      },
+    });
+
+    await expect(engine.scanAllCards()).rejects.toThrow("reporter boom: started");
+    expect(engine.isScanning).toBe(false);
+
+    failEvent = "verifying_context";
+    await expect(engine.scanAllCards()).rejects.toThrow("reporter boom: verifying_context");
+    expect(engine.isScanning).toBe(false);
+
+    failEvent = null;
+    const summary = await engine.scanAllCards();
+    expect(summary.status).toBe("complete");
+    expect(engine.isScanning).toBe(false);
+  });
+
+  it("isolates post-commit card_committed reporter errors so succeeded cards are never overwritten with failed", async () => {
+    const { client } = setupClient();
+    const store = makeStore();
+    const engine = new AmexBenefitScanEngine(client, visible(), store, identity, {
+      report: (event) => {
+        if (event.type === "card_committed") throw new Error("UI render failed");
+      },
+    }, { now: () => new Date(times[2]) });
+
+    const summary = await engine.scanAllCards();
+    expect(summary.status).toBe("complete");
+    expect(summary.cards).toHaveLength(2);
+    expect(summary.cards.every((card) => card.result === "complete")).toBe(true);
+    expect(store.attempts).toHaveLength(2);
+    expect(store.attempts.every((attempt) => attempt.disposition === "complete")).toBe(true);
+    expect(Object.values(store.value.cards).every((card) => card.completeness === "complete")).toBe(true);
+  });
+
+  it("checks signal.aborted inside the unseen-card loop so cancellation does not mark unseen cards stale", async () => {
+    const singleAccountMember = memberResponseSchema.parse({
+      accounts: [memberResponse.accounts[0]],
+    });
+    const unseenCardId = "22222222-2222-4222-8222-222222222222";
+    const store = makeStore();
+    const originalUnseenLastAttempt = store.value.cards[unseenCardId].lastAttemptAt;
+    const client: AmexReadClient = {
+      discoverAccounts: async () => singleAccountMember,
+      readBenefitTrackers: async () => trackers,
+      readBenefitCatalog: async () => catalog,
+    };
+    const engine = new AmexBenefitScanEngine(client, visible(), store, identity, {
+      report: (event) => {
+        if (event.type === "card_committed") engine.cancel();
+      },
+    }, { now: () => new Date(times[2]) });
+
+    const summary = await engine.scanAllCards();
+    expect(summary.status).toBe("interrupted");
+    expect(store.attempts).toHaveLength(1);
+    expect(store.value.cards[unseenCardId].lastAttemptAt).toBe(originalUnseenLastAttempt);
+    expect(store.value.cards[unseenCardId].error?.code).toBe("network_error");
+  });
 });

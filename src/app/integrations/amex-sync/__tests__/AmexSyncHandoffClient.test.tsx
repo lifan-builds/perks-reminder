@@ -3,7 +3,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
-  AMEX_SYNC_MAX_ROWS,
+  AMEX_SYNC_MAX_PLANNED_ROWS,
   digestAmexSyncEnvelope,
   parseAmexSyncEnvelope,
 } from "@/lib/amex-benefit-reader/sync-contract";
@@ -729,7 +729,7 @@ describe("Amex sync handoff client", () => {
   it("rejects an over-limit preview response without acknowledging the mailbox", async () => {
     (global.fetch as jest.Mock).mockReturnValue(response({
       mode: "preview",
-      rows: Array.from({ length: AMEX_SYNC_MAX_ROWS + 1 }, () => row),
+      rows: Array.from({ length: AMEX_SYNC_MAX_PLANNED_ROWS + 1 }, () => row),
       proposalToken: "proposal-token".repeat(4),
       proposalExpiresAt: new Date(Date.now() + 300_000).toISOString(),
       cardSkips: [],

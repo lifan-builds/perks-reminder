@@ -18,6 +18,8 @@ const AMEX_SYNC_ENVELOPE_VERSION = "amex-sync-envelope/3" as const;
 export const AMEX_SYNC_MAX_BYTES = 256 * 1024;
 const AMEX_SYNC_MAX_CARDS = 50;
 export const AMEX_SYNC_MAX_ROWS = 300;
+// Up to one December Platinum Uber aggregate row per card can expand into two planned rows.
+export const AMEX_SYNC_MAX_PLANNED_ROWS = AMEX_SYNC_MAX_ROWS + AMEX_SYNC_MAX_CARDS;
 const AMEX_SYNC_MAX_SCAN_AGE_MS = 30 * 60 * 1000;
 
 const transportQuantitySchema = quantitySchema.refine(

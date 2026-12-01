@@ -727,8 +727,33 @@ export function planAmexSync(input: {
     sourceRow: AmexSyncRow;
   }>();
 
-  envelope.cards.forEach((sourceCard) => {
-    const cardResolution = resolveCard(sourceCard, context, userId);
+  const resolvedCards = envelope.cards.map((sourceCard) => ({
+    sourceCard,
+    cardResolution: resolveCard(sourceCard, context, userId),
+  }));
+  const sourceLocalCardIdCounts = new Map<string, number>();
+  const destinationCardClaimCounts = new Map<string, number>();
+  resolvedCards.forEach(({ sourceCard, cardResolution }) => {
+    sourceLocalCardIdCounts.set(
+      sourceCard.sourceLocalCardId,
+      (sourceLocalCardIdCounts.get(sourceCard.sourceLocalCardId) ?? 0) + 1,
+    );
+    if (typeof cardResolution !== "string") {
+      destinationCardClaimCounts.set(
+        cardResolution.id,
+        (destinationCardClaimCounts.get(cardResolution.id) ?? 0) + 1,
+      );
+    }
+  });
+
+  resolvedCards.forEach(({ sourceCard, cardResolution: rawCardResolution }) => {
+    const isDuplicateSourceCard =
+      (sourceLocalCardIdCounts.get(sourceCard.sourceLocalCardId) ?? 0) > 1
+      || (typeof rawCardResolution !== "string"
+        && (destinationCardClaimCounts.get(rawCardResolution.id) ?? 0) > 1);
+    const cardResolution: DestinationCardSnapshot | AmexSyncReason = isDuplicateSourceCard
+      ? "ambiguous_card"
+      : rawCardResolution;
     const sourceMappingKey = (row: AmexSyncRow): string => {
       const period = row.sourcePeriod
         ? `${row.sourcePeriod.startDate}|${row.sourcePeriod.endDate}`
@@ -742,7 +767,9 @@ export function planAmexSync(input: {
     });
     sourceCard.rows.forEach((row, rowIndex) => {
       const identities = rowIdentityParts(envelope, sourceCard, row, rowIndex);
-      sourceByRowIdentity.set(identities.sourceRowIdentity, { sourceCard, sourceRow: row });
+      if (!isDuplicateSourceCard) {
+        sourceByRowIdentity.set(identities.sourceRowIdentity, { sourceCard, sourceRow: row });
+      }
       const base = {
         ...identities,
         sourceLocalCardId: sourceCard.sourceLocalCardId,

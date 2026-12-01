@@ -116,13 +116,13 @@ describe("HMAC-bound Amex sync proposal", () => {
     expect(() => verifyAmexSyncProposal({ token: proposal.token, key, userId: "user-1", expectedMode: "write", now: new Date(proposal.body.expiresAt) })).toThrow("proposal_invalid");
   });
 
-  it("keeps a valid maximum-row proposal within the public response bound", () => {
+  it("keeps a valid maximum-row expanded proposal (350 rows for Dec Platinum Uber) within the public response bound", () => {
     const maximumPlan: AmexSyncPlan = {
       ...plan,
-      rows: Array.from({ length: 300 }, (_, index) => ({
+      rows: Array.from({ length: 350 }, (_, index) => ({
         ...plan.rows[0],
         sourceRowIdentity: index.toString(16).padStart(64, "0"),
-        atomicGroupIdentity: (index + 300).toString(16).padStart(64, "0"),
+        atomicGroupIdentity: (index + 350).toString(16).padStart(64, "0"),
       })),
     };
     const proposal = createAmexSyncProposal({
@@ -133,6 +133,7 @@ describe("HMAC-bound Amex sync proposal", () => {
       now,
       scanFinishedAt: now.toISOString(),
     });
+    expect(proposal.body.rowCount).toBe(350);
     expect(proposal.token.length).toBeLessThanOrEqual(AMEX_SYNC_PROPOSAL_MAX_LENGTH);
     expect(verifyAmexSyncProposal({
       token: proposal.token,
@@ -141,6 +142,23 @@ describe("HMAC-bound Amex sync proposal", () => {
       expectedMode: "write",
       now,
     })).toEqual(proposal.body);
+
+    const overLimitPlan: AmexSyncPlan = {
+      ...plan,
+      rows: Array.from({ length: 351 }, (_, index) => ({
+        ...plan.rows[0],
+        sourceRowIdentity: index.toString(16).padStart(64, "0"),
+        atomicGroupIdentity: (index + 351).toString(16).padStart(64, "0"),
+      })),
+    };
+    expect(() => createAmexSyncProposal({
+      userId: "user-1",
+      mode: "write",
+      plan: overLimitPlan,
+      key,
+      now,
+      scanFinishedAt: now.toISOString(),
+    })).toThrow();
   });
 
   it("does not allow a preview-mode proposal to authorize a write", () => {

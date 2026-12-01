@@ -7,6 +7,7 @@ import {
   createAmexSyncMailbox,
   loadAmexSyncMailbox,
   LOCAL_AMEX_SYNC_HANDOFF_TARGET,
+  mountAmexSyncHandoffBridge,
   PRODUCTION_AMEX_SYNC_HANDOFF_TARGET,
   storeAmexSyncMailbox,
   type MailboxStorage,
@@ -67,7 +68,7 @@ describe("private Amex sync mailbox", () => {
     expect(storage.values.has(AMEX_SYNC_MAILBOX_KEY)).toBe(false);
   });
 
-  it("deletes expired, malformed, mismatched, and integrity-failed entries", async () => {
+  it("deletes expired, malformed, and integrity-failed entries while preserving a newer transfer on transferId mismatch", async () => {
     const storage = new MemoryStorage();
     const mailbox = await createAmexSyncMailbox(envelope, now);
 
@@ -75,8 +76,15 @@ describe("private Amex sync mailbox", () => {
     await expect(loadAmexSyncMailbox(storage, mailbox.transferId, now)).rejects.toThrow("invalid");
     expect(storage.values.has(AMEX_SYNC_MAILBOX_KEY)).toBe(false);
 
+    // A stale tab asking for an old transferId must NOT delete a newer transfer.
     storage.values.set(AMEX_SYNC_MAILBOX_KEY, mailbox);
     await expect(loadAmexSyncMailbox(storage, "f".repeat(32), now)).rejects.toThrow("invalid");
+    expect(storage.values.get(AMEX_SYNC_MAILBOX_KEY)).toEqual(mailbox);
+
+    // Guarded clearAmexSyncMailbox only deletes when transferId matches.
+    await clearAmexSyncMailbox(storage, "f".repeat(32));
+    expect(storage.values.get(AMEX_SYNC_MAILBOX_KEY)).toEqual(mailbox);
+    await clearAmexSyncMailbox(storage, mailbox.transferId);
     expect(storage.values.has(AMEX_SYNC_MAILBOX_KEY)).toBe(false);
 
     storage.values.set(AMEX_SYNC_MAILBOX_KEY, { ...mailbox, digest: "0".repeat(64) });
@@ -100,5 +108,59 @@ describe("private Amex sync mailbox", () => {
     });
     await expect(loadAmexSyncMailbox(storage, mailbox.transferId, now)).rejects.toThrow("creation time");
     expect(storage.values.has(AMEX_SYNC_MAILBOX_KEY)).toBe(false);
+  });
+
+  it("guards bridge 20s expiry timer and stale tabs by transferId so a newer transfer is never deleted", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick"] });
+    const liveNow = new Date("2026-07-15T12:00:00.000Z");
+    jest.setSystemTime(liveNow);
+    try {
+      const storage = new MemoryStorage();
+      const firstMailbox = await createAmexSyncMailbox(envelope, liveNow);
+      const secondMailbox = await createAmexSyncMailbox(envelope, liveNow);
+      await storeAmexSyncMailbox(storage, firstMailbox, liveNow);
+
+      const listeners: Array<(event: MessageEvent<unknown>) => void> = [];
+      const posted: unknown[] = [];
+      let resolvePosted!: () => void;
+      const postedPromise = new Promise<void>((resolve) => { resolvePosted = resolve; });
+      const fakeWindow = {
+        addEventListener: (_type: string, listener: (event: MessageEvent<unknown>) => void) => {
+          listeners.push(listener);
+        },
+        removeEventListener: (_type: string, listener: (event: MessageEvent<unknown>) => void) => {
+          const idx = listeners.indexOf(listener);
+          if (idx >= 0) listeners.splice(idx, 1);
+        },
+        postMessage: (message: unknown) => {
+          posted.push(message);
+          resolvePosted();
+        },
+      } as unknown as Window;
+
+      mountAmexSyncHandoffBridge(PRODUCTION_AMEX_SYNC_HANDOFF_TARGET, storage, fakeWindow);
+      listeners[0]({
+        source: fakeWindow,
+        origin: PRODUCTION_AMEX_SYNC_HANDOFF_TARGET.origin,
+        data: {
+          type: "perks-reminder:amex-sync-ready",
+          transferId: firstMailbox.transferId,
+        },
+      } as MessageEvent<unknown>);
+
+      await postedPromise;
+      expect(posted).toHaveLength(1);
+
+      // Replace singleton mailbox with a newer transfer before the 20s timer fires.
+      storage.values.set(AMEX_SYNC_MAILBOX_KEY, secondMailbox);
+
+      // Fire the first tab's 20s expiry timer.
+      jest.advanceTimersByTime(20_000);
+      await new Promise<void>((resolve) => process.nextTick(resolve));
+
+      expect(storage.values.get(AMEX_SYNC_MAILBOX_KEY)).toEqual(secondMailbox);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

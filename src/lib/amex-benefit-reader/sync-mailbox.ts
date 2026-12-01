@@ -136,18 +136,23 @@ export async function storeAmexSyncMailbox(
   mailbox: AmexSyncMailbox,
   now = new Date(),
 ): Promise<void> {
+  const validatedMailbox = amexSyncMailboxSchema.parse(mailbox);
+  if (new TextEncoder().encode(canonicalJson(validatedMailbox)).byteLength > AMEX_SYNC_MAX_BYTES + 2048) {
+    throw new Error("The sync mailbox exceeds its byte limit.");
+  }
   const existingValue = await storage.getValue(AMEX_SYNC_MAILBOX_KEY, null);
   if (existingValue != null) {
     const existing = amexSyncMailboxSchema.safeParse(existingValue);
     if (existing.success && Date.parse(existing.data.expiresAt) > now.getTime()) {
       throw new Error("A sync handoff is already waiting. Cancel it or wait for it to expire.");
     }
-    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    if (existing.success) {
+      await clearAmexSyncMailbox(storage, existing.data.transferId);
+    } else {
+      await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    }
   }
-  if (new TextEncoder().encode(canonicalJson(mailbox)).byteLength > AMEX_SYNC_MAX_BYTES + 2048) {
-    throw new Error("The sync mailbox exceeds its byte limit.");
-  }
-  await storage.setValue(AMEX_SYNC_MAILBOX_KEY, amexSyncMailboxSchema.parse(mailbox));
+  await storage.setValue(AMEX_SYNC_MAILBOX_KEY, validatedMailbox);
 }
 
 export async function loadAmexSyncMailbox(
@@ -157,29 +162,47 @@ export async function loadAmexSyncMailbox(
 ): Promise<AmexSyncMailbox> {
   const validatedTransferId = opaqueIdSchema.parse(transferId);
   const raw = await storage.getValue(AMEX_SYNC_MAILBOX_KEY, null);
+  if (raw == null) {
+    throw new Error("The sync handoff is invalid or already consumed.");
+  }
   const parsed = amexSyncMailboxSchema.safeParse(raw);
-  if (!parsed.success || parsed.data.transferId !== validatedTransferId) {
+  if (!parsed.success) {
     await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
     throw new Error("The sync handoff is invalid or already consumed.");
   }
+  if (parsed.data.transferId !== validatedTransferId) {
+    throw new Error("The sync handoff is invalid or already consumed.");
+  }
   if (Date.parse(parsed.data.expiresAt) <= now.getTime()) {
-    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    await clearAmexSyncMailbox(storage, validatedTransferId);
     throw new Error("The sync handoff expired.");
   }
   if (Date.parse(parsed.data.createdAt) > now.getTime() + 60_000) {
-    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    await clearAmexSyncMailbox(storage, validatedTransferId);
     throw new Error("The sync handoff has an invalid creation time.");
   }
   const digest = await digestAmexSyncEnvelope(parsed.data.envelope);
   if (digest !== parsed.data.digest) {
-    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    await clearAmexSyncMailbox(storage, validatedTransferId);
     throw new Error("The sync handoff failed its integrity check.");
   }
   return parsed.data;
 }
 
-export async function clearAmexSyncMailbox(storage: MailboxStorage): Promise<void> {
-  await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+export async function clearAmexSyncMailbox(
+  storage: MailboxStorage,
+  expectedTransferId?: string,
+): Promise<void> {
+  if (expectedTransferId === undefined) {
+    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    return;
+  }
+  const validatedTransferId = opaqueIdSchema.parse(expectedTransferId);
+  const raw = await storage.getValue(AMEX_SYNC_MAILBOX_KEY, null);
+  const parsed = amexSyncMailboxSchema.safeParse(raw);
+  if (parsed.success && parsed.data.transferId === validatedTransferId) {
+    await storage.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+  }
 }
 
 export const handoffReadyMessageSchema = z.object({
@@ -215,8 +238,9 @@ export function mountAmexSyncHandoffBridge(
     pageWindow.removeEventListener("message", receiveMessage);
   };
 
-  const expire = (): void => {
-    void clearAmexSyncMailbox(storage).finally(finish);
+  const expire = (transferId: string): void => {
+    activeMailbox = null;
+    void clearAmexSyncMailbox(storage, transferId).finally(finish);
   };
 
   const receiveMessage = (event: MessageEvent<unknown>): void => {
@@ -225,8 +249,9 @@ export function mountAmexSyncHandoffBridge(
     if (accepted.success && activeMailbox
       && accepted.data.transferId === activeMailbox.transferId
       && accepted.data.nonce === activeMailbox.nonce) {
+      const acceptedTransferId = activeMailbox.transferId;
       activeMailbox = null;
-      void clearAmexSyncMailbox(storage).finally(finish);
+      void clearAmexSyncMailbox(storage, acceptedTransferId).finally(finish);
       return;
     }
 
@@ -243,7 +268,7 @@ export function mountAmexSyncHandoffBridge(
           digest: mailbox.digest,
           envelope: mailbox.envelope,
         }, target.origin);
-        clearTimer = window.setTimeout(expire, 20_000);
+        clearTimer = window.setTimeout(() => expire(mailbox.transferId), 20_000);
       })
       .catch(finish)
       .finally(() => { loading = false; });

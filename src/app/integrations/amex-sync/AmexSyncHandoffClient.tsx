@@ -16,6 +16,7 @@ import {
   resolveAmexSyncHandoffTargetForOrigin,
 } from "@/lib/amex-benefit-reader/sync-mailbox";
 import {
+  AMEX_SYNC_MAX_PLANNED_ROWS,
   AMEX_SYNC_MAX_ROWS,
   digestAmexSyncEnvelope,
   type AmexSyncEnvelope,
@@ -133,7 +134,7 @@ type StatusProjection = z.infer<typeof statusProjectionSchema>;
 
 const previewResponseSchema = z.object({
   mode: z.enum(["preview", "write"]),
-  rows: z.array(previewSyncRowResultSchema).max(AMEX_SYNC_MAX_ROWS),
+  rows: z.array(previewSyncRowResultSchema).max(AMEX_SYNC_MAX_PLANNED_ROWS),
   proposalToken: z.string().min(1).max(16_384),
   proposalExpiresAt: z.string().datetime({ offset: true }),
   cardSkips: z.array(z.object({
@@ -148,8 +149,8 @@ type PreviewResponse = z.infer<typeof previewResponseSchema>;
 const confirmationResponseSchema = z.object({
   attemptId: z.string().min(1).max(128),
   replayed: z.boolean(),
-  rows: z.array(confirmationSyncRowResultSchema).max(AMEX_SYNC_MAX_ROWS),
-  updatedCount: z.number().int().nonnegative().max(AMEX_SYNC_MAX_ROWS),
+  rows: z.array(confirmationSyncRowResultSchema).max(AMEX_SYNC_MAX_PLANNED_ROWS),
+  updatedCount: z.number().int().nonnegative().max(AMEX_SYNC_MAX_PLANNED_ROWS),
 }).strict().superRefine((response, context) => {
   const actualUpdatedCount = response.rows.filter((row) => row.disposition === "updated").length;
   if (response.updatedCount !== actualUpdatedCount) {

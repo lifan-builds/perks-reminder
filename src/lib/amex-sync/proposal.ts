@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { AMEX_SYNC_MAX_PLANNED_ROWS } from "@/lib/amex-benefit-reader/sync-contract";
 import {
   amexDestinationAuthorityRowDigest,
   type AmexSyncPlan,
@@ -11,7 +12,7 @@ const AMEX_SYNC_PROPOSAL_PURPOSE = "amex-sync-confirm" as const;
 const AMEX_SYNC_PROPOSAL_TTL_MS = 5 * 60 * 1000;
 export const AMEX_SYNC_PROPOSAL_MAX_LENGTH = 16_384;
 const SHA256_BYTES = 32;
-const MAX_ROWS = 300;
+const MAX_ROWS = AMEX_SYNC_MAX_PLANNED_ROWS;
 
 const proposalBodySchema = z.object({
   version: z.literal(3),
@@ -96,7 +97,7 @@ export function createAmexSyncProposal(input: {
   });
   // Keep the compact JSON body directly in the opaque token. Re-encoding the
   // packed random digests as base64 a second time would exceed the public
-  // 16,384-character response boundary for a valid 300-row envelope.
+  // 16,384-character response boundary for a valid 350-row expanded envelope.
   const serialized = JSON.stringify(body);
   const token = `${serialized}.${sign(serialized, input.key).toString("base64url")}`;
   if (token.length > AMEX_SYNC_PROPOSAL_MAX_LENGTH) {
