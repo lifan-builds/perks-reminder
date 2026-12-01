@@ -7,6 +7,32 @@ import { createVerificationToken } from '@/lib/tokens';
 import { sendEmail } from '@/lib/email';
 import { SITE_NAME } from '@/lib/site';
 
+async function sendVerificationEmail(email: string): Promise<boolean> {
+  const token = await createVerificationToken(email);
+  const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  const verifyUrl = `${baseUrl}/auth/verify-email?token=${token}`;
+
+  return sendEmail({
+    to: email,
+    subject: `Verify your ${SITE_NAME} email`,
+    html: `
+        <div style="font-family: Georgia, 'Times New Roman', serif, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h1 style="color: #2B3A6E;">Welcome to ${SITE_NAME}!</h1>
+          <p>Please verify your email address by clicking the button below:</p>
+          <a href="${verifyUrl}" style="display: inline-block; background-color: #2B3A6E; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; margin: 16px 0;">
+            Verify Email
+          </a>
+          <p style="color: #5B6478; font-size: 14px;">
+            Or copy and paste this link in your browser:<br/>
+            <a href="${verifyUrl}">${verifyUrl}</a>
+          </p>
+          <p style="color: #8A90A0; font-size: 12px;">This link expires in 24 hours.</p>
+        </div>
+      `,
+    text: `Welcome to ${SITE_NAME}! Verify your email: ${verifyUrl}`,
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -33,6 +59,28 @@ export async function POST(request: Request) {
     });
 
     if (existingUser) {
+      if (!existingUser.emailVerified && existingUser.password) {
+        const passwordMatches = await bcrypt.compare(password, existingUser.password);
+        if (passwordMatches) {
+          const emailSent = await sendVerificationEmail(normalizedEmail);
+          if (!emailSent) {
+            return NextResponse.json(
+              {
+                error:
+                  'Could not send the verification email right now. Please try again shortly.',
+              },
+              { status: 503 }
+            );
+          }
+
+          return NextResponse.json({
+            message:
+              'Verification email resent! Please check your email to verify your address.',
+            requiresVerification: true,
+          });
+        }
+      }
+
       return NextResponse.json(
         { error: 'An account with this email already exists. Please sign in.' },
         { status: 409 }
@@ -48,30 +96,16 @@ export async function POST(request: Request) {
       },
     });
 
-    // Send verification email
-    const token = await createVerificationToken(normalizedEmail);
-    const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-    const verifyUrl = `${baseUrl}/auth/verify-email?token=${token}`;
-
-    await sendEmail({
-      to: normalizedEmail,
-      subject: `Verify your ${SITE_NAME} email`,
-      html: `
-        <div style="font-family: Georgia, 'Times New Roman', serif, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h1 style="color: #2B3A6E;">Welcome to ${SITE_NAME}!</h1>
-          <p>Please verify your email address by clicking the button below:</p>
-          <a href="${verifyUrl}" style="display: inline-block; background-color: #2B3A6E; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; margin: 16px 0;">
-            Verify Email
-          </a>
-          <p style="color: #5B6478; font-size: 14px;">
-            Or copy and paste this link in your browser:<br/>
-            <a href="${verifyUrl}">${verifyUrl}</a>
-          </p>
-          <p style="color: #8A90A0; font-size: 12px;">This link expires in 24 hours.</p>
-        </div>
-      `,
-      text: `Welcome to ${SITE_NAME}! Verify your email: ${verifyUrl}`,
-    });
+    const emailSent = await sendVerificationEmail(normalizedEmail);
+    if (!emailSent) {
+      return NextResponse.json(
+        {
+          error:
+            'Account created, but we could not send the verification email right now. Please submit this form again shortly to resend it.',
+        },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json({
       message: 'Account created! Please check your email to verify your address.',

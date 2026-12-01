@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { findPasswordResetToken } from '@/lib/tokens';
 import bcrypt from 'bcryptjs';
 
 export async function POST(request: Request) {
@@ -23,9 +24,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const resetToken = await prisma.passwordResetToken.findUnique({
-      where: { token },
-    });
+    const resetToken = await findPasswordResetToken(token);
 
     if (!resetToken) {
       return NextResponse.json(
@@ -45,7 +44,7 @@ export async function POST(request: Request) {
 
     const reset = await prisma.$transaction(async (transaction) => {
       const { count } = await transaction.passwordResetToken.deleteMany({
-        where: { token, expires: { gt: new Date() } },
+        where: { token: resetToken.token, expires: { gt: new Date() } },
       });
 
       if (count !== 1) return false;

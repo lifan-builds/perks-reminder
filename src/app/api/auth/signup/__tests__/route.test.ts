@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import bcrypt from 'bcryptjs';
 import { sendEmail } from '@/lib/email';
 import { prisma } from '@/lib/prisma';
 import { POST } from '../route';
@@ -11,7 +12,10 @@ jest.mock('next/server', () => ({
 }));
 jest.mock('@/lib/email', () => ({ sendEmail: jest.fn() }));
 jest.mock('@/lib/tokens', () => ({ createVerificationToken: jest.fn().mockResolvedValue('test-token') }));
-jest.mock('bcryptjs', () => ({ hash: jest.fn().mockResolvedValue('hashed-password') }));
+jest.mock('bcryptjs', () => ({
+  hash: jest.fn().mockResolvedValue('hashed-password'),
+  compare: jest.fn(),
+}));
 
 const email = 'user@example.com';
 
@@ -23,11 +27,17 @@ function signup() {
 }
 
 describe('POST /api/auth/signup', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (sendEmail as jest.Mock).mockResolvedValue(true);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+  });
 
   it.each([
     ['verified passwordless OAuth user', { password: null, emailVerified: new Date() }],
-    ['password user', { password: 'existing-hash', emailVerified: null }],
+    ['verified password user', { password: 'existing-hash', emailVerified: new Date() }],
+    ['unverified passwordless OAuth user', { password: null, emailVerified: null }],
+    ['unverified password user with wrong password', { password: 'existing-hash', emailVerified: null }],
   ])('rejects signup for an existing %s', async (_, user) => {
     (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce(user);
 
@@ -38,7 +48,46 @@ describe('POST /api/auth/signup', () => {
       error: 'An account with this email already exists. Please sign in.',
     });
     expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.user.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('resends verification for an unverified password account when the password matches', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      password: 'existing-hash',
+      emailVerified: null,
+    });
+    (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
+
+    const response = await signup();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      message: 'Verification email resent! Please check your email to verify your address.',
+      requiresVerification: true,
+    });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: email,
+      text: expect.stringContaining('/auth/verify-email?token=test-token'),
+    }));
+  });
+
+  it('returns 503 when resending verification for an unverified account fails to send email', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce({
+      password: 'existing-hash',
+      emailVerified: null,
+    });
+    (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
+    (sendEmail as jest.Mock).mockResolvedValueOnce(false);
+
+    const response = await signup();
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: 'Could not send the verification email right now. Please try again shortly.',
+    });
   });
 
   it('creates a new user and sends the verification email', async () => {
@@ -54,5 +103,19 @@ describe('POST /api/auth/signup', () => {
       to: email,
       text: expect.stringContaining('/auth/verify-email?token=test-token'),
     }));
+  });
+
+  it('returns 503 instead of false 200 when initial verification email delivery returns false', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
+    (sendEmail as jest.Mock).mockResolvedValueOnce(false);
+
+    const response = await signup();
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error:
+        'Account created, but we could not send the verification email right now. Please submit this form again shortly to resend it.',
+    });
+    expect(prisma.user.create).toHaveBeenCalledTimes(1);
   });
 });

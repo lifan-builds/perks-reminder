@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Navbar from '../Navbar';
 import { useSession } from 'next-auth/react';
 
@@ -61,7 +61,20 @@ describe('Navbar', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('uses the force sign-out endpoint instead of returning to the current protected page', () => {
+  it('signs out via POST to /api/force-signout (including domain step) instead of a GET link', async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, callbackUrl: 'http://localhost/', nextStep: 'domain' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, callbackUrl: 'http://localhost/', nextStep: null }),
+      });
+    const originalFetch = global.fetch;
+    global.fetch = fetchMock as unknown as typeof fetch;
+
     mockUseSession.mockReturnValue({
       data: {
         user: {
@@ -76,11 +89,34 @@ describe('Navbar', () => {
       update: jest.fn(),
     });
 
-    render(<Navbar />);
+    try {
+      render(<Navbar />);
 
-    expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute(
-      'href',
-      '/api/force-signout?callbackUrl=%2F'
-    );
+      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument();
+      const signOutButton = screen.getByRole('button', { name: 'Sign out' });
+      fireEvent.click(signOutButton);
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        '/api/force-signout',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'same-origin',
+          body: JSON.stringify({ callbackUrl: '/' }),
+        })
+      );
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        '/api/force-signout',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'same-origin',
+          body: JSON.stringify({ callbackUrl: '/', step: 'domain' }),
+        })
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

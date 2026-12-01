@@ -45,16 +45,11 @@ function getSignOutCallbackUrl(isLoyaltyContext: boolean, origin: string | null)
   return '/loyalty-landing';
 }
 
-function getSignOutHref(isLoyaltyContext: boolean, origin: string | null): string {
-  return `/api/force-signout?callbackUrl=${encodeURIComponent(
-    getSignOutCallbackUrl(isLoyaltyContext, origin)
-  )}`;
-}
-
 const Navbar = () => {
   const pathname = usePathname();
   const { data: session } = useSession();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const clientOrigin = useSyncExternalStore(
     emptySubscribe,
     () => window.location.origin,
@@ -76,7 +71,38 @@ const Navbar = () => {
 
   const switchLabel = isLoyaltyContext ? 'Credit Card Benefits' : 'Loyalty Points';
   const switchHref = getLoyaltySwitchUrl(isLoyaltyContext ?? false);
-  const signOutHref = getSignOutHref(isLoyaltyContext ?? false, clientOrigin);
+  const signOutCallbackUrl = getSignOutCallbackUrl(isLoyaltyContext ?? false, clientOrigin);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setIsMobileMenuOpen(false);
+    try {
+      const response = await fetch('/api/force-signout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ callbackUrl: signOutCallbackUrl }),
+      });
+      const data = response.ok
+        ? ((await response.json().catch(() => null)) as {
+            callbackUrl?: string;
+            nextStep?: string | null;
+          } | null)
+        : null;
+      if (data?.nextStep === 'domain') {
+        await fetch('/api/force-signout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ callbackUrl: signOutCallbackUrl, step: 'domain' }),
+        });
+      }
+      window.location.assign(data?.callbackUrl || signOutCallbackUrl);
+    } catch {
+      window.location.assign(signOutCallbackUrl);
+    }
+  };
 
   return (
     <header role="banner" className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
@@ -133,12 +159,14 @@ const Navbar = () => {
 
               <div className="hidden lg:flex lg:items-center">
                 {session ? (
-                  <a
-                    href={signOutHref}
-                    className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    disabled={isSigningOut}
+                    className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent disabled:opacity-50"
                   >
                     Sign out
-                  </a>
+                  </button>
                 ) : (
                   <Link
                     href="/auth/signin"
@@ -206,13 +234,14 @@ const Navbar = () => {
 
             <div className="border-t border-border px-4 py-3">
               {session ? (
-                <a
-                  href={signOutHref}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-base font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-base font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                 >
                   Sign out
-                </a>
+                </button>
               ) : (
                 <Link
                   href="/auth/signin"
