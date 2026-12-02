@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import type { CreditCard as PrismaCreditCard, Prisma, PrismaClient } from '@/generated/prisma';
+import type { Prisma, PrismaClient } from '@/generated/prisma';
 import {
   fetchEffectiveBenefitStatuses,
   fetchEffectiveCardTerms,
@@ -15,6 +15,8 @@ import {
 } from '@/lib/benefit-dashboard-client';
 import type {
   CardLevelRoi,
+  DashboardCardSummary,
+  DashboardCreditCard,
   DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
 
@@ -35,9 +37,18 @@ export type {
   BenefitGroupSummary,
   CardLevelRoi,
   CreditCardWithDisplayName,
+  DashboardCardSummary,
   DashboardCreditCard,
   DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
+
+import {
+  ALL_PLAYERS_FILTER,
+  matchesPlayerFilter,
+  resolveCardPlayerLabel,
+  summarizeHouseholdPlayers,
+  type HouseholdPlayerSummary,
+} from '@/lib/household-players';
 
 import {
   excludeIgnoredBenefits,
@@ -95,7 +106,7 @@ function buildUsageWaySlugMap(usageWays: UsageWayForDashboard[]): Map<string, st
 
 function augmentBenefitStatusesForDashboard(
   statuses: RawDisplayBenefitStatus[],
-  userCards: PrismaCreditCard[],
+  userCards: DashboardCreditCard[],
   usageWays: UsageWayForDashboard[],
   trackingModes?: BenefitTrackingModeMap
 ): DisplayBenefitStatus[] {
@@ -105,6 +116,7 @@ function augmentBenefitStatusesForDashboard(
     issuer: string;
     lastFourDigits: string | null;
     nickname: string | null;
+    playerLabel?: string | null;
   }>(userCards.map((card) => [card.id, card]));
   for (const status of statuses) {
     const card = status.benefit.creditCard;
@@ -231,7 +243,7 @@ function calculateBenefitDashboardTotals(
 
 function calculateCardLevelRoi(
   statuses: DisplayBenefitStatus[],
-  userCards: PrismaCreditCard[],
+  userCards: DashboardCreditCard[],
   predefinedCardFees: PredefinedCardFee[]
 ): { totalAnnualFees: number; cardLevelRoi: CardLevelRoi[] } {
   const cardDisplayNameMap = createCardDisplayNameMap(userCards);
@@ -264,6 +276,8 @@ function calculateCardLevelRoi(
       annualFee,
       claimedValue,
       netRoi: claimedValue - annualFee,
+      playerLabel: card.playerLabel ?? null,
+      nickname: card.nickname ?? null,
     };
   });
 
@@ -292,7 +306,7 @@ export function buildBenefitDashboardProjection({
   trackingModes,
 }: {
   statuses: RawDisplayBenefitStatus[];
-  userCards: PrismaCreditCard[];
+  userCards: DashboardCreditCard[];
   usageWays: UsageWayForDashboard[];
   predefinedCardFees: PredefinedCardFee[];
   now: Date;
@@ -328,6 +342,7 @@ type BenefitDashboardDatabase = Pick<
 
 export interface LoadedBenefitDashboard extends BenefitDashboardProjection {
   cardCount: number;
+  dashboardCards: DashboardCardSummary[];
   notifyBenefitExpiration: boolean;
   notifyExpirationDays: number;
 }
@@ -338,6 +353,8 @@ export interface HomeDashboardSummary {
   totalClaimedValue: number;
   expiringSoonBenefits: EffectiveBenefitStatus[];
   upcomingBenefits: EffectiveBenefitStatus[];
+  householdPlayers: HouseholdPlayerSummary;
+  activePlayerFilter: string;
 }
 
 function calendarYearStart(now: Date): Date {
@@ -439,6 +456,18 @@ export async function loadBenefitDashboard(
     const terms = termsByCardId.get(card.id);
     return terms ? { ...card, name: terms.name, issuer: terms.issuer } : card;
   });
+  const cardDisplayMap = createCardDisplayNameMap(userCards);
+  const annualFeeByCardId = new Map(cardTerms.map((card) => [card.creditCardId, card.annualFee]));
+  const dashboardCards: DashboardCardSummary[] = userCards.map((card) => ({
+    id: card.id,
+    name: card.name,
+    displayName: cardDisplayMap.get(card.id) ?? card.name,
+    issuer: card.issuer,
+    lastFourDigits: card.lastFourDigits ?? null,
+    nickname: card.nickname ?? null,
+    playerLabel: resolveCardPlayerLabel(card),
+    annualFee: annualFeeByCardId.get(card.id) ?? card.annualFeeAmount ?? 0,
+  }));
   const usageWays = await fetchRelevantUsageWays(database, statuses);
   const projection = buildBenefitDashboardProjection({
     statuses,
@@ -455,6 +484,7 @@ export async function loadBenefitDashboard(
   return {
     ...projection,
     cardCount: userCards.length,
+    dashboardCards,
     notifyBenefitExpiration: notificationSettings?.notifyBenefitExpiration ?? false,
     notifyExpirationDays: notificationSettings?.notifyExpirationDays ?? 7,
   };
@@ -462,9 +492,9 @@ export async function loadBenefitDashboard(
 
 export async function loadHomeDashboardSummary(
   database: BenefitDashboardDatabase,
-  input: { userId: string; now: Date }
+  input: { userId: string; now: Date; playerFilter?: string }
 ): Promise<HomeDashboardSummary> {
-  const { userId, now } = input;
+  const { userId, now, playerFilter = ALL_PLAYERS_FILTER } = input;
   const yearStart = calendarYearStart(now);
   const yearEnd = calendarYearEnd(now);
   const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -478,10 +508,16 @@ export async function loadHomeDashboardSummary(
     loadBenefitTrackingModes(database, userId),
   ]);
 
-  const currentYearStatuses = relevantStatuses.filter(
+  const householdPlayers = summarizeHouseholdPlayers(cardTerms);
+  const scopedCards = cardTerms.filter((card) => matchesPlayerFilter(card, playerFilter));
+  const playerScopedStatuses = relevantStatuses.filter((status) =>
+    matchesPlayerFilter(status.benefit.creditCard, playerFilter)
+  );
+
+  const currentYearStatuses = playerScopedStatuses.filter(
     (status) => status.cycleStartDate <= yearEnd && status.cycleEndDate >= yearStart
   );
-  const rawActiveStatuses = relevantStatuses.filter(
+  const rawActiveStatuses = playerScopedStatuses.filter(
     (status) =>
       !status.isCompleted &&
       !status.isNotUsable &&
@@ -504,8 +540,8 @@ export async function loadHomeDashboardSummary(
   }, 0);
 
   return {
-    cardCount: cardTerms.length,
-    totalAnnualFees: cardTerms.reduce((total, card) => total + card.annualFee, 0),
+    cardCount: scopedCards.length,
+    totalAnnualFees: scopedCards.reduce((total, card) => total + card.annualFee, 0),
     totalClaimedValue,
     expiringSoonBenefits: activeStatuses
       .filter((status) => status.cycleEndDate <= sevenDaysFromNow)
@@ -514,9 +550,15 @@ export async function loadHomeDashboardSummary(
       .filter((status) => status.cycleEndDate > sevenDaysFromNow)
       .sort((left, right) => left.cycleEndDate.getTime() - right.cycleEndDate.getTime())
       .slice(0, 5),
+    householdPlayers,
+    activePlayerFilter: playerFilter,
   };
 }
 
-export function loadHomeDashboardSummaryForUser(userId: string, now = new Date()) {
-  return loadHomeDashboardSummary(getPrismaClient(), { userId, now });
+export function loadHomeDashboardSummaryForUser(
+  userId: string,
+  now = new Date(),
+  playerFilter?: string
+) {
+  return loadHomeDashboardSummary(getPrismaClient(), { userId, now, playerFilter });
 }

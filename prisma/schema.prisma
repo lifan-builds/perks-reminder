@@ -43,6 +43,7 @@ model User {
   standaloneBenefits      Benefit[] // Custom benefits not tied to a card
   externalCardMappings                   ExternalCardMapping[]
   amexSyncAttempts                       AmexSyncAttempt[]
+  statementCreditClaims                  StatementCreditClaim[]
   catalogMigrationLedger                 CatalogMigrationLedger[]
   globalBenefitCategoryRepairs           GlobalBenefitCategoryRepair[]           @relation("CategoryRepairOwner")
   globalBenefitCategoryRepairOccurrences GlobalBenefitCategoryRepairOccurrence[] @relation("CategoryRepairOccurrenceOwner")
@@ -102,6 +103,7 @@ model CreditCard {
   updatedAt           DateTime              @updatedAt
   lastFourDigits      String?
   nickname            String?
+  playerLabel         String?
   lifecycleStatus     CardLifecycleStatus   @default(ACTIVE)
   closedDate          DateTime?
   annualFeeAmount     Float?
@@ -119,6 +121,7 @@ model CreditCard {
   events              CreditCardEvent[]
   externalMappings    ExternalCardMapping[]
   syncRowAudits                    AmexSyncRowAudit[]
+  statementCreditClaims            StatementCreditClaim[]
   catalogMigrations                CatalogMigrationLedger[]
   globalBenefitCategoryRepairs     GlobalBenefitCategoryRepair[]           @relation("CategoryRepairCreditCard")
   categoryRepairOccurrenceEvidence GlobalBenefitCategoryRepairOccurrence[] @relation("CategoryRepairOccurrenceCreditCard")
@@ -127,6 +130,7 @@ model CreditCard {
 
   @@index([userId, productKey, lastFourDigits])
   @@index([userId, issuer, lifecycleStatus], map: "CreditCard_user_issuer_lifecycle_idx")
+  @@index([userId, playerLabel])
   @@index([predefinedCardId])
 }
 
@@ -263,6 +267,7 @@ model BenefitStatus {
   user                     User                            @relation(fields: [userId], references: [id], onDelete: Cascade)
   sourceProvenance                 BenefitStatusSourceProvenance[]
   syncRowAudits                    AmexSyncRowAudit[]
+  statementCreditClaims            StatementCreditClaim[]
   categoryRepairKeeperEvidence     GlobalBenefitCategoryRepairOccurrence? @relation("CategoryRepairKeeperStatus")
 
   @@unique([benefitId, userId, cycleStartDate, occurrenceIndex], map: "BenefitStatus_custom_occurrence_key")
@@ -270,6 +275,25 @@ model BenefitStatus {
   @@index([userId, orderIndex, cycleEndDate], map: "BenefitStatus_dashboard_user_order_end_idx")
   @@index([userId, cycleEndDate], map: "BenefitStatus_dashboard_user_end_idx")
   @@index([userId, isCompleted, isNotUsable, cycleEndDate], map: "BenefitStatus_dashboard_user_state_end_idx")
+}
+
+model StatementCreditClaim {
+  id              String        @id @default(cuid())
+  userId          String
+  benefitStatusId String
+  creditCardId    String?
+  lineFingerprint String
+  postedDate      DateTime?
+  description     String
+  amount          Float
+  createdAt       DateTime      @default(now())
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  benefitStatus   BenefitStatus @relation(fields: [benefitStatusId], references: [id], onDelete: Cascade)
+  creditCard      CreditCard?   @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, benefitStatusId, lineFingerprint], map: "StatementCreditClaim_user_status_fingerprint_key")
+  @@index([userId])
+  @@index([benefitStatusId])
 }
 
 /// A user-owned, cycle-independent tracking choice for one benefit. Absence of

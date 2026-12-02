@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { materializeStandardBenefitStatusRows } from '@/lib/benefit-cycle-materialization';
 import { applyTrackingModesToPlannedRows } from '@/lib/benefit-tracking-preferences';
 import { deriveNextAnnualFeeDueDate } from '@/lib/card-lifecycle';
+import { normalizePlayerLabel } from '@/lib/household-players';
 
 interface CreateCardResult {
   success: boolean;
@@ -39,10 +40,12 @@ export async function createCardForUser(
   predefinedCardId: string,
   openedDateInput: Date | null,
   lastFourDigits?: string | null,
-  nickname?: string | null
+  nickname?: string | null,
+  playerLabel?: string | null
 ): Promise<CreateCardResult> {
   const openedDate = openedDateInput ?? new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1));
   const referenceDate = new Date();
+  const normalizedPlayer = normalizePlayerLabel(playerLabel);
 
   try {
     const cardId = await prisma.$transaction(async (transaction) => {
@@ -82,6 +85,7 @@ export async function createCardForUser(
           openedDate,
           lastFourDigits: lastFourDigits || null,
           nickname: nickname || null,
+          playerLabel: normalizedPlayer,
           annualFeeAmount: predefinedCard.annualFee,
           annualFeeDueDate: predefinedCard.annualFee > 0
             ? deriveNextAnnualFeeDueDate(openedDate)

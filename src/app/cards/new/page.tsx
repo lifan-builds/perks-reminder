@@ -38,6 +38,7 @@ interface BulkReviewRow {
 function PredefinedCardForm({ card, matchedFields }: { card: CardWithBenefits; matchedFields?: string[] }) {
   const [isPending, startTransition] = useTransition();
   const [showBenefits, setShowBenefits] = useState(false);
+  const [playerLabel, setPlayerLabel] = useState('');
 
   // Check if this is an AMEX card for dynamic form constraints
   const isAmex = isAmexCard(card.issuer);
@@ -132,6 +133,44 @@ function PredefinedCardForm({ card, matchedFields }: { card: CardWithBenefits; m
               )}
             </div>
           )}
+
+          {/* Cardholder / Player Field */}
+          <div className="px-4 pb-3">
+            <label htmlFor={`playerLabel-${card.id}`} className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-100 mb-1">
+              Cardholder <span className="text-xs text-gray-400 ml-1">(optional)</span>
+              <Tooltip content="Use P1 / P2 or a name to track household cards separately without mixing credits" />
+            </label>
+            <div className="flex items-center gap-1.5">
+              {(['P1', 'P2'] as const).map((preset) => {
+                const selected = playerLabel.trim().toUpperCase() === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPlayerLabel(selected ? '' : preset)}
+                    className={`min-h-8 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      selected
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+              <input
+                type="text"
+                id={`playerLabel-${card.id}`}
+                name="playerLabel"
+                maxLength={32}
+                value={playerLabel}
+                onChange={(e) => setPlayerLabel(e.target.value)}
+                placeholder="P1, P2, Alex..."
+                className="block min-w-0 flex-1 px-2.5 py-1.5 text-sm border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+          </div>
 
           {/* Nickname Field with Tooltip */}
           <div className="px-4 pb-3">

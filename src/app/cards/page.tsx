@@ -4,13 +4,21 @@
 
 import React, { useState, useEffect, useTransition, useMemo } from 'react';
 import Link from 'next/link';
-import { deleteCardAction } from './actions';
+import { deleteCardAction, updateCardPlayerLabelAction } from './actions';
 import type { CreditCard, Benefit } from '@/generated/prisma';
 import { generateCardDisplayNames } from '@/lib/cardDisplayUtils';
 import { CardsPageSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import CardImageWell from '@/components/ui/CardImageWell';
 import PageHeader from '@/components/ui/PageHeader';
+import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
+import {
+  ALL_PLAYERS_FILTER,
+  matchesPlayerFilter,
+  PRESET_PLAYER_LABELS,
+  resolveCardPlayerLabel,
+  summarizeHouseholdPlayers,
+} from '@/lib/household-players';
 import { formatDateInput } from '@/lib/card-lifecycle';
 import { CalendarDaysIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 
@@ -41,10 +49,27 @@ const formatOpenedDate = (date: Date | null): string => {
 
 function CardItem({ card, setCards }: { card: DisplayUserCard, setCards: React.Dispatch<React.SetStateAction<FetchedUserCard[]>> }) {
   const [isPending, startTransition] = useTransition();
+  const resolvedPlayer = resolveCardPlayerLabel(card);
   const totalPotentialValue = card.benefits.reduce((total, benefit) => total + (benefit.maxAmount ?? 0), 0);
   const annualFeeText = card.annualFeeDueDate
     ? `${formatDateInput(card.annualFeeDueDate)}${typeof card.annualFeeAmount === 'number' ? `, $${card.annualFeeAmount.toFixed(0)}` : ''}`
     : null;
+
+  const handlePlayerToggle = (nextLabel: string | null) => {
+    const formData = new FormData();
+    formData.append('cardId', card.id);
+    formData.append('playerLabel', nextLabel ?? '');
+    startTransition(async () => {
+      const result = await updateCardPlayerLabelAction(formData);
+      if (result?.success) {
+        setCards((currentRawCards) =>
+          currentRawCards.map((c) =>
+            c.id === card.id ? { ...c, playerLabel: result.playerLabel ?? null } : c
+          )
+        );
+      }
+    });
+  };
 
   const handleDelete = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -80,6 +105,32 @@ function CardItem({ card, setCards }: { card: DisplayUserCard, setCards: React.D
           {card.lifecycleStatus && card.lifecycleStatus !== 'ACTIVE' && (
             <span>{card.lifecycleStatus === 'CLOSED' ? 'Closed' : 'Product changed'}</span>
           )}
+          <span className="inline-flex items-center gap-1" role="group" aria-label={`Cardholder for ${card.name}`}>
+            {PRESET_PLAYER_LABELS.map((preset) => {
+              const active = resolvedPlayer?.toUpperCase() === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={isPending}
+                  aria-pressed={active}
+                  onClick={() => handlePlayerToggle(active ? null : preset)}
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                  }`}
+                >
+                  {preset}
+                </button>
+              );
+            })}
+            {resolvedPlayer && !PRESET_PLAYER_LABELS.includes(resolvedPlayer as 'P1' | 'P2') && (
+              <span className="rounded-full border border-foreground bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
+                {resolvedPlayer}
+              </span>
+            )}
+          </span>
         </div>
         <h2 className="truncate text-base font-semibold text-foreground">{card.displayName || card.name}</h2>
         <dl className="mt-4 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
@@ -132,6 +183,7 @@ export default function UserCardsPage() {
   const [rawCards, setRawCards] = useState<FetchedUserCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [playerFilter, setPlayerFilter] = useState<string>(ALL_PLAYERS_FILTER);
 
   useEffect(() => {
     async function fetchUserCards() {
@@ -160,6 +212,12 @@ export default function UserCardsPage() {
   const cards = useMemo(() => {
     return generateCardDisplayNames(rawCards);
   }, [rawCards]);
+
+  const householdSummary = useMemo(() => summarizeHouseholdPlayers(cards), [cards]);
+  const visibleCards = useMemo(
+    () => cards.filter((card) => matchesPlayerFilter(card, playerFilter)),
+    [cards, playerFilter]
+  );
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -208,10 +266,19 @@ export default function UserCardsPage() {
       )}
 
       {!isLoading && !error && cards.length > 0 && (
-        <div className="space-y-3">
-          {cards.map((card) => (
-            <CardItem key={card.id} card={card} setCards={setRawCards} />
-          ))}
+        <div className="space-y-4">
+          {householdSummary.hasAnyPlayerLabels && (
+            <HouseholdPlayerBar
+              summary={householdSummary}
+              activePlayer={playerFilter}
+              onSelectPlayer={setPlayerFilter}
+            />
+          )}
+          <div className="space-y-3">
+            {visibleCards.map((card) => (
+              <CardItem key={card.id} card={card} setCards={setRawCards} />
+            ))}
+          </div>
         </div>
       )}
     </div>

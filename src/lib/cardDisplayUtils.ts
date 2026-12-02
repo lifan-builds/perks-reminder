@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import { normalizePlayerLabel } from './household-players';
+
 interface CardForDisplay {
   id: string;
   name: string;
   issuer: string;
   lastFourDigits?: string | null;
   nickname?: string | null;
+  playerLabel?: string | null;
 }
 
 // Utility functions for AMEX card digit handling
@@ -55,9 +58,15 @@ export function generateCardDisplayNames<T extends CardForDisplay>(
 ): (T & { displayName: string })[] {
   // Count duplicates by card name + issuer combination
   const cardCounts: { [key: string]: number } = {};
+  const playerCardCounts: { [key: string]: number } = {};
   cards.forEach(card => {
     const cardKey = `${card.name}-${card.issuer}`;
     cardCounts[cardKey] = (cardCounts[cardKey] || 0) + 1;
+    const player = normalizePlayerLabel(card.playerLabel);
+    if (player) {
+      const playerKey = `${cardKey}-${player.toLowerCase()}`;
+      playerCardCounts[playerKey] = (playerCardCounts[playerKey] || 0) + 1;
+    }
   });
 
   // Track numeric indices for cards without lastFourDigits
@@ -65,12 +74,30 @@ export function generateCardDisplayNames<T extends CardForDisplay>(
 
   return cards.map(card => {
     const cardKey = `${card.name}-${card.issuer}`;
+    const explicitPlayer = normalizePlayerLabel(card.playerLabel);
     let displayName = card.name;
 
-    // If card has a nickname, use it directly
+    // If card has a nickname, use it directly (annotating explicit playerLabel if not already in nickname)
     if (card.nickname && card.nickname.trim()) {
-      displayName = card.nickname.trim();
-    } 
+      const trimmedNickname = card.nickname.trim();
+      if (explicitPlayer && !trimmedNickname.toLowerCase().includes(explicitPlayer.toLowerCase())) {
+        displayName = `${trimmedNickname} (${explicitPlayer})`;
+      } else {
+        displayName = trimmedNickname;
+      }
+    } else if (explicitPlayer) {
+      const digits = card.lastFourDigits?.trim();
+      if (digits && cardCounts[cardKey] > 1) {
+        const mask = '•'.repeat(digits.length);
+        displayName = `${card.name} (${explicitPlayer} · ${mask}${digits})`;
+      } else if (playerCardCounts[`${cardKey}-${explicitPlayer.toLowerCase()}`] > 1) {
+        const playerKey = `${cardKey}-${explicitPlayer.toLowerCase()}`;
+        cardIndices[playerKey] = (cardIndices[playerKey] || 0) + 1;
+        displayName = `${card.name} (${explicitPlayer} #${cardIndices[playerKey]})`;
+      } else {
+        displayName = `${card.name} (${explicitPlayer})`;
+      }
+    }
     // Only modify display name if there are duplicates and no nickname
     else if (cardCounts[cardKey] > 1) {
       if (card.lastFourDigits && card.lastFourDigits.trim()) {

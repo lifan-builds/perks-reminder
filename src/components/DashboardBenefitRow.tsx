@@ -5,6 +5,7 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/dateUtils';
+import { resolveCardPlayerLabel } from '@/lib/household-players';
 import {
   markFullCompletionAction,
   addPartialCompletionAction,
@@ -19,7 +20,7 @@ interface DashboardBenefitRowProps {
     benefit: {
       description: string;
       maxAmount: number | null;
-      creditCard: { name: string } | null;
+      creditCard: { name: string; playerLabel?: string | null; nickname?: string | null } | null;
     };
   };
   nowIso: string;
@@ -131,9 +132,16 @@ export default function DashboardBenefitRow({
                 {status.benefit.description}
               </p>
               <div className="mt-1 space-y-1">
-                <div className="flex items-center text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
                   {status.benefit.creditCard ? (
-                    <span className="truncate">{status.benefit.creditCard.name}</span>
+                    <>
+                      <span className="truncate">{status.benefit.creditCard.name}</span>
+                      {resolveCardPlayerLabel(status.benefit.creditCard) && (
+                        <span className="inline-flex flex-shrink-0 items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                          {resolveCardPlayerLabel(status.benefit.creditCard)}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <span className="text-blue-600 dark:text-blue-400">Custom Benefit</span>
                   )}

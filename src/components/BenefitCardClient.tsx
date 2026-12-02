@@ -17,6 +17,7 @@ import {
   calculateCompletionPercentage,
   type DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
+import { resolveCardPlayerLabel } from '@/lib/household-players';
 import SuggestCorrectionLink from '@/components/SuggestCorrectionLink';
 
 const TRACKING_MODE_OPTIONS: ReadonlyArray<{
@@ -197,6 +198,7 @@ export default function BenefitCardClient({ status, onStatusChange, onDelete, on
   const statusLabel = isIgnoredView ? 'Ignored' : isScheduled ? 'Scheduled' : isCompleted ? 'Claimed' : hasPartialProgress ? 'Partially used' : 'Open';
 
   const card = status.benefit.creditCard;
+  const cardPlayerLabel = resolveCardPlayerLabel(card);
   const cardIdentityDetails = card
     ? [
         card.nickname?.trim() ? card.name : null,
@@ -300,13 +302,18 @@ export default function BenefitCardClient({ status, onStatusChange, onDelete, on
             {card ? (
               // Regular credit card benefit
               <>
-                <div className="flex items-start text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-y-1 text-sm text-muted-foreground">
                   <svg className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                   </svg>
                   <span className="min-w-0 font-medium leading-snug break-words" title={card.displayName}>
                     {card.displayName}
                   </span>
+                  {cardPlayerLabel && (
+                    <span className="ml-2 inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                      {cardPlayerLabel}
+                    </span>
+                  )}
                   <span className="mx-2 hidden sm:inline text-border">/</span>
                   <span className="text-muted-foreground hidden sm:inline">{card.issuer}</span>
                 </div>

@@ -7,17 +7,27 @@ import BenefitCardClient from '@/components/BenefitCardClient';
 import CategoryBenefitsGroup from '@/components/CategoryBenefitsGroup';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
+import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
+import StatementReconcilerDrawer from '@/components/StatementReconcilerDrawer';
 import Link from 'next/link';
-import { BellAlertIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import { BellAlertIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ChevronRightIcon, DocumentArrowUpIcon } from '@heroicons/react/24/outline';
 import {
   applyBenefitDashboardFilters,
   CUSTOM_BENEFITS_CARD_NAME,
   resolveBenefitClaimedValue,
   type CardLevelRoi,
+  type DashboardCardSummary,
   type BenefitDashboardFrequency,
   type DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
+import {
+  ALL_PLAYERS_FILTER,
+  matchesPlayerFilter,
+  resolveCardPlayerLabel,
+  summarizeHouseholdPlayers,
+} from '@/lib/household-players';
 import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
+import type { StatementReconcileApplyResult } from '@/lib/statement-reconciler/types';
 import YearEndRescueBanner, { summarizeYearEndRescue } from '@/components/YearEndRescueBanner';
 import { closesAtYearEnd } from '@/lib/year-end-rescue';
 
@@ -30,11 +40,14 @@ interface BenefitsDisplayProps {
   totalUsedValue: number;
   totalAnnualFees: number;
   cardLevelRoi?: CardLevelRoi[];
+  dashboardCards?: DashboardCardSummary[];
   cardCount?: number;
   notifyBenefitExpiration?: boolean;
   notifyExpirationDays?: number;
   nowIso?: string;
   initialRescueOnly?: boolean;
+  initialPlayerFilter?: string;
+  initialReconcilerOpen?: boolean;
 }
 
 export default function BenefitsDisplayClient({
@@ -46,11 +59,14 @@ export default function BenefitsDisplayClient({
   totalUsedValue,
   totalAnnualFees,
   cardLevelRoi = [],
+  dashboardCards = [],
   cardCount = 0,
   notifyBenefitExpiration = false,
   notifyExpirationDays = 7,
   nowIso,
   initialRescueOnly = false,
+  initialPlayerFilter = ALL_PLAYERS_FILTER,
+  initialReconcilerOpen = false,
 }: BenefitsDisplayProps) {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
@@ -58,6 +74,8 @@ export default function BenefitsDisplayClient({
   const [filterCardId, setFilterCardId] = useState('');
   const [filterFrequency, setFilterFrequency] = useState<BenefitDashboardFrequency>('ALL');
   const [freeNightOnly, setFreeNightOnly] = useState(false);
+  const [playerFilter, setPlayerFilter] = useState<string>(initialPlayerFilter);
+  const [showReconciler, setShowReconciler] = useState<boolean>(initialReconcilerOpen);
   const [showFilters, setShowFilters] = useState(false);
   const [showRoiBreakdown, setShowRoiBreakdown] = useState(false);
   const [isReminderPromptDismissed, setIsReminderPromptDismissed] = useState(false);
@@ -72,6 +90,88 @@ export default function BenefitsDisplayClient({
   const [localScheduledBenefits, setLocalScheduledBenefits] = useState(scheduledBenefits);
   const [localTotalUnusedValue, setLocalTotalUnusedValue] = useState(totalUnusedValue);
   const [localTotalUsedValue, setLocalTotalUsedValue] = useState(totalUsedValue);
+
+  const effectiveDashboardCards = useMemo((): DashboardCardSummary[] => {
+    if (dashboardCards.length > 0) return dashboardCards;
+    const byId = new Map<string, DashboardCardSummary>();
+    for (const status of [
+      ...localUpcomingBenefits,
+      ...localCompletedBenefits,
+      ...localScheduledBenefits,
+      ...localIgnoredBenefits,
+    ]) {
+      const card = status.benefit.creditCard;
+      if (!card || byId.has(card.id)) continue;
+      byId.set(card.id, {
+        id: card.id,
+        name: card.name,
+        displayName: card.displayName,
+        issuer: card.issuer,
+        lastFourDigits: card.lastFourDigits ?? null,
+        nickname: card.nickname ?? null,
+        playerLabel: resolveCardPlayerLabel(card),
+        annualFee: card.annualFeeAmount ?? 0,
+      });
+    }
+    return Array.from(byId.values());
+  }, [
+    dashboardCards,
+    localUpcomingBenefits,
+    localCompletedBenefits,
+    localScheduledBenefits,
+    localIgnoredBenefits,
+  ]);
+
+  const householdSummary = useMemo(
+    () => summarizeHouseholdPlayers(effectiveDashboardCards),
+    [effectiveDashboardCards]
+  );
+
+  const playerScopedUpcoming = useMemo(
+    () => localUpcomingBenefits.filter((b) => matchesPlayerFilter(b.benefit.creditCard, playerFilter)),
+    [localUpcomingBenefits, playerFilter]
+  );
+  const playerScopedCompleted = useMemo(
+    () => localCompletedBenefits.filter((b) => matchesPlayerFilter(b.benefit.creditCard, playerFilter)),
+    [localCompletedBenefits, playerFilter]
+  );
+  const playerScopedScheduled = useMemo(
+    () => localScheduledBenefits.filter((b) => matchesPlayerFilter(b.benefit.creditCard, playerFilter)),
+    [localScheduledBenefits, playerFilter]
+  );
+  const playerScopedIgnored = useMemo(
+    () => localIgnoredBenefits.filter((b) => matchesPlayerFilter(b.benefit.creditCard, playerFilter)),
+    [localIgnoredBenefits, playerFilter]
+  );
+
+  const displayedUnusedValue = useMemo(() => {
+    if (playerFilter === ALL_PLAYERS_FILTER) return localTotalUnusedValue;
+    return playerScopedUpcoming.reduce((sum, status) => {
+      const max = Math.max(0, status.benefit.maxAmount ?? 0);
+      const used = Math.max(0, status.usedAmount ?? 0);
+      return sum + Math.max(0, max - used);
+    }, 0);
+  }, [playerFilter, localTotalUnusedValue, playerScopedUpcoming]);
+
+  const displayedUsedValue = useMemo(() => {
+    if (playerFilter === ALL_PLAYERS_FILTER) return localTotalUsedValue;
+    return [...playerScopedUpcoming, ...playerScopedCompleted].reduce(
+      (sum, status) => sum + resolveBenefitClaimedValue(status),
+      0
+    );
+  }, [playerFilter, localTotalUsedValue, playerScopedUpcoming, playerScopedCompleted]);
+
+  const displayedAnnualFees = useMemo(() => {
+    if (playerFilter === ALL_PLAYERS_FILTER) return totalAnnualFees;
+    if (effectiveDashboardCards.length > 0) {
+      return effectiveDashboardCards
+        .filter((card) => matchesPlayerFilter(card, playerFilter))
+        .reduce((sum, card) => sum + card.annualFee, 0);
+    }
+    return cardLevelRoi
+      .filter((row) => row.cardId !== null && matchesPlayerFilter(row, playerFilter))
+      .reduce((sum, row) => sum + row.annualFee, 0);
+  }, [playerFilter, totalAnnualFees, effectiveDashboardCards, cardLevelRoi]);
 
   // Recompute per-card claimed value from local benefits so ROI breakdown updates when user marks complete
   const cardLevelRoiLive = useMemo(() => {
@@ -88,13 +188,18 @@ export default function BenefitsDisplayClient({
       claimedByCard.set(cardId, (claimedByCard.get(cardId) ?? 0) + used);
     }
     return cardLevelRoi
+      .filter((row) =>
+        playerFilter === ALL_PLAYERS_FILTER
+          ? true
+          : row.cardId !== null && matchesPlayerFilter(row, playerFilter)
+      )
       .map((row) => {
         const claimedValue = row.cardId ? (claimedByCard.get(row.cardId) ?? 0) : customClaimed;
         const netRoi = claimedValue - row.annualFee;
         return { ...row, claimedValue, netRoi };
       })
       .sort((a, b) => b.netRoi - a.netRoi || b.claimedValue - a.claimedValue);
-  }, [cardLevelRoi, localUpcomingBenefits, localCompletedBenefits]);
+  }, [cardLevelRoi, localUpcomingBenefits, localCompletedBenefits, playerFilter]);
 
   const nowMs = now.getTime();
   const reminderWindowDays = Math.max(1, notifyExpirationDays || 7);
@@ -301,9 +406,21 @@ export default function BenefitsDisplayClient({
 
 
 
+  const handleReconcilerAppliedClaims = (
+    updatedStatuses: StatementReconcileApplyResult['updatedStatuses']
+  ) => {
+    for (const updated of updatedStatuses) {
+      if (updated.isCompleted) {
+        handleStatusChange(updated.benefitStatusId, true, updated.usedAmount);
+      } else {
+        handlePartialCompletionChange(updated.benefitStatusId, updated.usedAmount, false);
+      }
+    }
+  };
+
   const rescueSummary = useMemo(
-    () => summarizeYearEndRescue(localUpcomingBenefits, now),
-    [localUpcomingBenefits, now]
+    () => summarizeYearEndRescue(playerScopedUpcoming, now),
+    [playerScopedUpcoming, now]
   );
 
   const setCategoryView = () => setViewMode('category');
@@ -350,17 +467,17 @@ export default function BenefitsDisplayClient({
   const allBenefitsForTab = useMemo(() => {
     switch (activeTab) {
       case 'upcoming':
-        return localUpcomingBenefits;
+        return playerScopedUpcoming;
       case 'completed':
-        return localCompletedBenefits;
+        return playerScopedCompleted;
       case 'scheduled':
-        return localScheduledBenefits;
+        return playerScopedScheduled;
       case 'ignored':
-        return localIgnoredBenefits;
+        return playerScopedIgnored;
       default:
         return [];
     }
-  }, [activeTab, localUpcomingBenefits, localCompletedBenefits, localScheduledBenefits, localIgnoredBenefits]);
+  }, [activeTab, playerScopedUpcoming, playerScopedCompleted, playerScopedScheduled, playerScopedIgnored]);
 
   const uniqueCategories = useMemo(
     () => Array.from(new Set(allBenefitsForTab.map((b) => b.benefit.category))).sort(),
@@ -386,19 +503,27 @@ export default function BenefitsDisplayClient({
       });
   }, [allBenefitsForTab]);
 
-  const hasActiveFilters = searchQuery.trim() || filterCategory || filterCardId || filterFrequency !== 'ALL' || freeNightOnly;
+  const hasActiveFilters =
+    searchQuery.trim() ||
+    filterCategory ||
+    filterCardId ||
+    filterFrequency !== 'ALL' ||
+    freeNightOnly ||
+    playerFilter !== ALL_PLAYERS_FILTER;
   const clearFilters = () => {
     setSearchQuery('');
     setFilterCategory('');
     setFilterCardId('');
     setFilterFrequency('ALL');
     setFreeNightOnly(false);
+    setPlayerFilter(ALL_PLAYERS_FILTER);
   };
 
   const applyPowerUserFilters = (benefits: DisplayBenefitStatus[]): DisplayBenefitStatus[] => {
     return applyBenefitDashboardFilters(benefits, {
       frequency: filterFrequency,
       freeNightOnly,
+      playerFilter,
     });
   };
 
@@ -587,6 +712,14 @@ export default function BenefitsDisplayClient({
         title="Benefits Dashboard"
         description="Prioritize what expires soon, record claimed value, and keep annual fees honest."
       >
+        <button
+          type="button"
+          onClick={() => setShowReconciler(true)}
+          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
+        >
+          <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+          Reconcile statement
+        </button>
         <Link
           href="/benefits/how-to-use"
           className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
@@ -623,10 +756,22 @@ export default function BenefitsDisplayClient({
         </button>
       </PageHeader>
 
+      <HouseholdPlayerBar
+        summary={householdSummary}
+        activePlayer={playerFilter}
+        onSelectPlayer={(next) => {
+          setPlayerFilter(next);
+          setFilterCardId('');
+        }}
+        className="mb-6"
+      />
+
       {rescueSummary && (
         <YearEndRescueBanner
           summary={rescueSummary}
           rescueOnly={rescueOnly}
+          activePlayer={playerFilter}
+          onOpenReconciler={() => setShowReconciler(true)}
           onToggle={() => {
             setRescueOnly((current) => !current);
             setActiveTab('upcoming');
@@ -677,9 +822,9 @@ export default function BenefitsDisplayClient({
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          ['Upcoming Benefits', `$${localTotalUnusedValue.toFixed(2)}`, 'Still available this cycle'],
-          ['Claimed Benefits', `$${localTotalUsedValue.toFixed(2)}`, 'Recorded as used'],
-          ['Annual Fee ROI', `$${(localTotalUsedValue - totalAnnualFees).toFixed(2)}`, `$${localTotalUsedValue.toFixed(2)} claimed vs $${totalAnnualFees.toFixed(2)} fees`],
+          ['Upcoming Benefits', `$${displayedUnusedValue.toFixed(2)}`, 'Still available this cycle'],
+          ['Claimed Benefits', `$${displayedUsedValue.toFixed(2)}`, 'Recorded as used'],
+          ['Annual Fee ROI', `$${(displayedUsedValue - displayedAnnualFees).toFixed(2)}`, `$${displayedUsedValue.toFixed(2)} claimed vs $${displayedAnnualFees.toFixed(2)} fees`],
         ].map(([label, value, detail]) => (
           <div key={label} className="rounded-xl border border-border bg-card p-4 shadow-sm shadow-black/[0.03]">
             <p className="text-sm font-medium text-muted-foreground">{label}</p>
@@ -747,8 +892,8 @@ export default function BenefitsDisplayClient({
                 : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
             `}
           >
-            <span className="hidden sm:inline">Upcoming ({localUpcomingBenefits.length})</span>
-            <span className="sm:hidden">Upcoming ({localUpcomingBenefits.length})</span>
+            <span className="hidden sm:inline">Upcoming ({playerScopedUpcoming.length})</span>
+            <span className="sm:hidden">Upcoming ({playerScopedUpcoming.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('completed')}
@@ -758,10 +903,10 @@ export default function BenefitsDisplayClient({
                 : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
             `}
           >
-            <span className="hidden sm:inline">Claimed ({localCompletedBenefits.length})</span>
-            <span className="sm:hidden">Claimed ({localCompletedBenefits.length})</span>
+            <span className="hidden sm:inline">Claimed ({playerScopedCompleted.length})</span>
+            <span className="sm:hidden">Claimed ({playerScopedCompleted.length})</span>
           </button>
-          {localScheduledBenefits.length > 0 && (
+          {playerScopedScheduled.length > 0 && (
             <button
               onClick={() => setActiveTab('scheduled')}
               className={`flex-shrink-0 py-4 px-1 border-b-2 font-medium text-sm
@@ -770,8 +915,8 @@ export default function BenefitsDisplayClient({
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
               `}
             >
-              <span className="hidden sm:inline">Scheduled ({localScheduledBenefits.length})</span>
-              <span className="sm:hidden">Scheduled ({localScheduledBenefits.length})</span>
+              <span className="hidden sm:inline">Scheduled ({playerScopedScheduled.length})</span>
+              <span className="sm:hidden">Scheduled ({playerScopedScheduled.length})</span>
             </button>
           )}
           <button
@@ -782,7 +927,7 @@ export default function BenefitsDisplayClient({
                 : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
             `}
           >
-            <span>Ignored ({localIgnoredBenefits.length})</span>
+            <span>Ignored ({playerScopedIgnored.length})</span>
           </button>
         </nav>
       </div>
@@ -915,12 +1060,12 @@ export default function BenefitsDisplayClient({
       <div>
         {activeTab === 'upcoming' && (
           <section>
-            {viewMode === 'category' ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(localUpcomingBenefits)))) : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(localUpcomingBenefits))))}
+            {viewMode === 'category' ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedUpcoming)))) : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedUpcoming))))}
           </section>
         )}
         {activeTab === 'completed' && (
           <section>
-            {viewMode === 'category' ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(localCompletedBenefits)))) : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(localCompletedBenefits))))}
+            {viewMode === 'category' ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedCompleted)))) : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedCompleted))))}
           </section>
         )}
         {activeTab === 'scheduled' && (
@@ -930,7 +1075,7 @@ export default function BenefitsDisplayClient({
                 These benefits are scheduled to start in the future. They will appear in &quot;Upcoming&quot; once their start date arrives.
               </p>
             </div>
-            {renderScheduledBenefitsList(sortBenefits(applyPowerUserFilters(filterBenefits(localScheduledBenefits))))}
+            {renderScheduledBenefitsList(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedScheduled))))}
           </section>
         )}
         {activeTab === 'ignored' && (
@@ -941,11 +1086,20 @@ export default function BenefitsDisplayClient({
               </p>
             </div>
             {viewMode === 'category'
-              ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(localIgnoredBenefits))))
-              : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(localIgnoredBenefits))))}
+              ? renderCategoryView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedIgnored))))
+              : renderCardView(sortBenefits(applyPowerUserFilters(filterBenefits(playerScopedIgnored))))}
           </section>
         )}
       </div>
+
+      <StatementReconcilerDrawer
+        open={showReconciler}
+        onClose={() => setShowReconciler(false)}
+        cards={effectiveDashboardCards}
+        householdSummary={householdSummary}
+        initialPlayerFilter={playerFilter}
+        onAppliedClaims={handleReconcilerAppliedClaims}
+      />
     </div>
   );
 }

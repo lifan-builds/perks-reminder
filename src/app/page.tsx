@@ -10,11 +10,14 @@ import {
   CheckCircleIcon,
   ClockIcon,
   CreditCardIcon,
+  DocumentArrowUpIcon,
   ExclamationTriangleIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline';
 import DashboardBenefitRow from '@/components/DashboardBenefitRow';
+import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
 import PublicLanding from '@/components/home/PublicLanding';
+import { ALL_PLAYERS_FILTER } from '@/lib/household-players';
 
 function DashboardMetric({
   icon,
@@ -53,7 +56,11 @@ function DashboardMetric({
   );
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const [{ getServerSession }, { authOptions }] = await Promise.all([
     import('next-auth'),
     import('@/lib/auth'),
@@ -63,6 +70,12 @@ export default async function Home() {
   if (!session?.user?.id) {
     return <PublicLanding />;
   }
+
+  const resolvedParams = searchParams ? await searchParams : {};
+  const playerFilter =
+    typeof resolvedParams.player === 'string' && resolvedParams.player.trim()
+      ? resolvedParams.player.trim()
+      : ALL_PLAYERS_FILTER;
 
   const userId = session.user.id;
   const now = new Date();
@@ -74,6 +87,8 @@ export default async function Home() {
     totalClaimedValue: number;
     expiringSoonBenefits: Awaited<ReturnType<typeof import('@/lib/benefit-dashboard')['loadHomeDashboardSummaryForUser']>>['expiringSoonBenefits'];
     upcomingBenefits: Awaited<ReturnType<typeof import('@/lib/benefit-dashboard')['loadHomeDashboardSummaryForUser']>>['upcomingBenefits'];
+    householdPlayers: Awaited<ReturnType<typeof import('@/lib/benefit-dashboard')['loadHomeDashboardSummaryForUser']>>['householdPlayers'];
+    activePlayerFilter: string;
     amexReaderSuggestion: Awaited<ReturnType<typeof import('@/lib/amex-reader-suggestion.server')['loadAmexReaderSuggestion']>>;
     AmexReaderSuggestion: typeof import('@/components/AmexReaderSuggestion')['default'];
   } | null = null;
@@ -90,8 +105,10 @@ export default async function Home() {
       totalClaimedValue,
       expiringSoonBenefits,
       upcomingBenefits,
+      householdPlayers,
+      activePlayerFilter,
     }, amexReaderSuggestion] = await Promise.all([
-      loadHomeDashboardSummaryForUser(userId, now),
+      loadHomeDashboardSummaryForUser(userId, now, playerFilter),
       loadAmexReaderSuggestion(userId),
     ]);
     dashboardData = {
@@ -100,6 +117,8 @@ export default async function Home() {
       totalClaimedValue,
       expiringSoonBenefits,
       upcomingBenefits,
+      householdPlayers,
+      activePlayerFilter,
       amexReaderSuggestion,
       AmexReaderSuggestion,
     };
@@ -117,10 +136,16 @@ export default async function Home() {
     totalClaimedValue,
     expiringSoonBenefits,
     upcomingBenefits,
+    householdPlayers,
+    activePlayerFilter,
     amexReaderSuggestion,
     AmexReaderSuggestion,
   } = dashboardData;
   const netRoi = totalClaimedValue - totalAnnualFees;
+  const benefitsHref =
+    activePlayerFilter !== ALL_PLAYERS_FILTER
+      ? `/benefits?player=${encodeURIComponent(activePlayerFilter)}`
+      : '/benefits';
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -133,14 +158,39 @@ export default async function Home() {
             Review tracked cards, claimed value, annual fees, and benefits that need attention.
           </p>
         </div>
-        <Link
-          href="/cards/new"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/5 transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-2 focus:ring-offset-background active:translate-y-px"
-        >
-          <PlusIcon className="mr-2 h-4 w-4" aria-hidden="true" />
-          Add card
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={
+              activePlayerFilter !== ALL_PLAYERS_FILTER
+                ? `/benefits?reconcile=1&player=${encodeURIComponent(activePlayerFilter)}`
+                : '/benefits?reconcile=1'
+            }
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
+          >
+            <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+            Reconcile statement
+          </Link>
+          <Link
+            href="/cards/new"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/5 transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-2 focus:ring-offset-background active:translate-y-px"
+          >
+            <PlusIcon className="mr-2 h-4 w-4" aria-hidden="true" />
+            Add card
+          </Link>
+        </div>
       </div>
+
+      {householdPlayers.hasAnyPlayerLabels && (
+        <div className="mt-6">
+          <HouseholdPlayerBar
+            summary={householdPlayers}
+            activePlayer={activePlayerFilter}
+            buildHref={(player) =>
+              player === ALL_PLAYERS_FILTER ? '/' : `/?player=${encodeURIComponent(player)}`
+            }
+          />
+        </div>
+      )}
 
       {amexReaderSuggestion && (
         <div className="mt-6">
@@ -157,7 +207,7 @@ export default async function Home() {
           detail="Cards with benefits in your account."
         />
         <DashboardMetric
-          href="/benefits"
+          href={benefitsHref}
           icon={<CheckCircleIcon className="h-5 w-5" aria-hidden="true" />}
           label="Claimed value"
           value={`$${totalClaimedValue.toFixed(2)}`}
@@ -170,7 +220,7 @@ export default async function Home() {
           detail={`$${totalAnnualFees.toFixed(2)} in annual fees tracked.`}
         />
         <DashboardMetric
-          href="/benefits"
+          href={benefitsHref}
           icon={<ClockIcon className="h-5 w-5" aria-hidden="true" />}
           label="Due soon"
           value={String(expiringSoonBenefits.length)}

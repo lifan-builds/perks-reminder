@@ -29,6 +29,7 @@ export async function GET(
         issuer: true,
         lastFourDigits: true,
         nickname: true,
+        playerLabel: true,
         openedDate: true,
         lifecycleStatus: true,
         closedDate: true,

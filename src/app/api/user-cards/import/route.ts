@@ -10,6 +10,7 @@ import { applyTrackingModesToPlannedRows } from '@/lib/benefit-tracking-preferen
 import { createCardForUser } from '@/lib/actions/cardUtils';
 import { validateCardDigits } from '@/lib/cardDisplayUtils';
 import { parseIsoDateOnly } from '@/lib/card-lifecycle';
+import { normalizePlayerLabel } from '@/lib/household-players';
 import { revalidatePath } from 'next/cache';
 
 interface ImportCardEntry {
@@ -18,6 +19,7 @@ interface ImportCardEntry {
   openedDate: string | null;
   lastFourDigits?: string | null;
   nickname?: string | null;
+  playerLabel?: string | null;
   lifecycleStatus?: 'ACTIVE' | 'CLOSED' | 'PRODUCT_CHANGED';
   closedDate?: string | null;
   annualFeeAmount?: number | null;
@@ -177,12 +179,15 @@ export async function POST(request: Request) {
 
     for (const cardEntry of importData.userCards) {
       try {
-        const { predefinedCardName, predefinedCardIssuer, openedDate, lastFourDigits, nickname } = cardEntry;
+        const { predefinedCardName, predefinedCardIssuer, openedDate, lastFourDigits, nickname, playerLabel } = cardEntry;
 
         const parsedOpenedDate = parseImportDate(openedDate, 'openedDate', predefinedCardName);
         const lifecycle = importData.version === '1.1.0' ? parseLifecycle(cardEntry) : null;
         const digits = parseImportText(lastFourDigits, 'lastFourDigits', predefinedCardName);
         const parsedNickname = parseImportText(nickname, 'nickname', predefinedCardName);
+        const parsedPlayerLabel = playerLabel !== undefined
+          ? normalizePlayerLabel(parseImportText(playerLabel, 'playerLabel', predefinedCardName))
+          : undefined;
         const predefinedCard = await prisma.predefinedCard.findUnique({
           where: { name: predefinedCardName, retiredAt: null },
         });
@@ -204,6 +209,7 @@ export async function POST(request: Request) {
           openedDate: parsedOpenedDate,
           lastFourDigits: digits,
           nickname: parsedNickname,
+          ...(parsedPlayerLabel !== undefined ? { playerLabel: parsedPlayerLabel } : {}),
         };
 
         let created = false;
@@ -246,7 +252,9 @@ export async function POST(request: Request) {
             return true;
           }, { isolationLevel: 'Serializable' });
         } else if (!(await prisma.creditCard.findFirst({ where: identity }))) {
-          const result = await createCardForUser(userId, predefinedCard.id, parsedOpenedDate, digits, identity.nickname);
+          const result = parsedPlayerLabel !== undefined
+            ? await createCardForUser(userId, predefinedCard.id, parsedOpenedDate, digits, identity.nickname, parsedPlayerLabel)
+            : await createCardForUser(userId, predefinedCard.id, parsedOpenedDate, digits, identity.nickname);
           if (!result.success) throw new Error(result.message);
           created = true;
         }

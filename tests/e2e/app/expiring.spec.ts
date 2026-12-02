@@ -58,4 +58,20 @@ test.describe("Dec 31 Year-End Rescue", () => {
     await expect(page.getByText("Nothing on these cards closes on Dec 31.")).toBeVisible();
     await expect(page.getByText(/anniversary credit/)).toBeVisible();
   });
+
+  test("supports P1 and P2 household wallets without mixing duplicate cards", async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await page.goto("/expiring?cards=american-express-platinum-card&p2=csr");
+    const playerGroup = page.getByRole("group", { name: "Filter by cardholder" });
+    await expect(playerGroup.getByRole("button", { name: /All household/, pressed: true })).toBeVisible();
+
+    await playerGroup.getByRole("button", { name: /^P2/ }).click();
+    await expect(page.getByText("AT STAKE FOR P2", { exact: false })).toBeVisible();
+    const rows = page.getByRole("list").filter({ has: page.getByRole("link", { name: "How to use" }) }).first().getByRole("listitem");
+    for (const text of await rows.allInnerTexts()) {
+      expect(text).toContain("Chase Sapphire Reserve");
+      expect(text).not.toContain("American Express Platinum Card");
+    }
+    await expectHealthyPage(page, errors, testInfo);
+  });
 });

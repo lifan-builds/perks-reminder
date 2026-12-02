@@ -43,15 +43,16 @@ function SessionHintSync({
     };
   }, [initialSession, hydratedSession, pathname]);
 
-  if (hydratedSession && baseContext && SessionContext) {
-    return (
-      <SessionContext.Provider
-        value={{
+  if (SessionContext && baseContext) {
+    const contextValue = hydratedSession
+      ? {
           data: hydratedSession,
-          status: 'authenticated',
+          status: 'authenticated' as const,
           update: baseContext.update,
-        }}
-      >
+        }
+      : baseContext;
+    return (
+      <SessionContext.Provider value={contextValue}>
         {children}
       </SessionContext.Provider>
     );

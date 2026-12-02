@@ -8,11 +8,61 @@ import { authOptions } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma';
+import { normalizePlayerLabel } from '@/lib/household-players';
 
 // Define schema for input validation
 const deleteCardSchema = z.object({
   cardId: z.string().cuid(), // Ensure it's a valid CUID
 });
+
+const updatePlayerLabelSchema = z.object({
+  cardId: z.string().cuid(),
+  playerLabel: z.string().max(50).optional(),
+});
+
+export async function updateCardPlayerLabelAction(formData: FormData) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return { success: false, error: 'Authentication required.' };
+  }
+
+  const rawPlayer = formData.get('playerLabel');
+  const parseResult = updatePlayerLabelSchema.safeParse({
+    cardId: formData.get('cardId'),
+    playerLabel: typeof rawPlayer === 'string' ? rawPlayer : undefined,
+  });
+
+  if (!parseResult.success) {
+    return { success: false, error: 'Invalid card or player label.' };
+  }
+
+  const normalized = normalizePlayerLabel(parseResult.data.playerLabel);
+
+  try {
+    const updated = await prisma.creditCard.updateMany({
+      where: {
+        id: parseResult.data.cardId,
+        userId: session.user.id,
+      },
+      data: {
+        playerLabel: normalized,
+      },
+    });
+
+    if (updated.count === 0) {
+      return { success: false, error: 'Card not found or permission denied.' };
+    }
+
+    revalidatePath('/');
+    revalidatePath('/cards');
+    revalidatePath('/benefits');
+
+    return { success: true, playerLabel: normalized };
+  } catch (error) {
+    console.error('Error updating card player label:', error);
+    return { success: false, error: 'Failed to update player label.' };
+  }
+}
 
 export async function deleteCardAction(formData: FormData) {
   const session = await getServerSession(authOptions);

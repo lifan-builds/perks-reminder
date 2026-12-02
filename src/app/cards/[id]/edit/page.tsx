@@ -26,6 +26,7 @@ interface CreditCard {
   lastFourDigits: string | null;
   openedDate: Date | null;
   nickname: string | null;
+  playerLabel?: string | null;
   lifecycleStatus: CardLifecycleStatus;
   closedDate: Date | string | null;
   annualFeeAmount: number | null;
@@ -55,6 +56,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
   const [isPending, startTransition] = useTransition();
   const [cardId, setCardId] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<CardLifecycleStatus>('ACTIVE');
+  const [playerLabelInput, setPlayerLabelInput] = useState('');
   const router = useRouter();
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
         const cardData = await response.json();
         setCard(cardData);
         setSelectedStatus(cardData.lifecycleStatus || 'ACTIVE');
+        setPlayerLabelInput(cardData.playerLabel || '');
       } catch (error) {
         console.error('Error fetching card:', error);
         setError(error instanceof Error ? error.message : 'Failed to load card');
@@ -182,6 +185,43 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                 <h2 className="text-base font-semibold text-gray-950 dark:text-gray-100">Identity</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Name and distinguish this physical card.</p>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="playerLabel" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-100 mb-1">
+                      Cardholder <span className="text-xs text-gray-400 ml-1">(optional)</span>
+                      <Tooltip content="Set P1, P2, or a household member name to filter credits per player" />
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {(['P1', 'P2'] as const).map((preset) => {
+                        const selected = playerLabelInput.trim().toUpperCase() === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setPlayerLabelInput(selected ? '' : preset)}
+                            className={`min-h-9 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              selected
+                                ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-950'
+                                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                      <input
+                        id="playerLabel"
+                        type="text"
+                        name="playerLabel"
+                        maxLength={32}
+                        value={playerLabelInput}
+                        onChange={(e) => setPlayerLabelInput(e.target.value)}
+                        placeholder="P1, P2, Partner..."
+                        className="block min-w-0 flex-1 rounded-md border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-100 mb-1">
                       Nickname <span className="text-xs text-gray-400 ml-1">(optional)</span>

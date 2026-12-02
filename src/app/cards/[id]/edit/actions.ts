@@ -9,11 +9,13 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { validateCardDigits } from '@/lib/cardDisplayUtils';
 import { parseDateInput } from '@/lib/card-lifecycle';
+import { normalizePlayerLabel } from '@/lib/household-players';
 
 // Define schema for input validation
 const updateCardSchema = z.object({
   cardId: z.string().cuid(),
   nickname: z.string().optional(),
+  playerLabel: z.string().optional(),
   lastFourDigits: z.string().optional(),
   openedMonth: z.string().optional(),
   openedYear: z.string().optional(),
@@ -50,6 +52,7 @@ export async function updateCardAction(formData: FormData) {
   const parseResult = updateCardSchema.safeParse({
     cardId: formData.get('cardId'),
     nickname: formData.get('nickname') || undefined,
+    playerLabel: formData.get('playerLabel') || undefined,
     lastFourDigits: formData.get('lastFourDigits') || undefined,
     openedMonth: formData.get('openedMonth') || undefined,
     openedYear: formData.get('openedYear') || undefined,
@@ -75,6 +78,7 @@ export async function updateCardAction(formData: FormData) {
   const {
     cardId,
     nickname,
+    playerLabel,
     lastFourDigits,
     openedMonth,
     openedYear,
@@ -203,6 +207,7 @@ export async function updateCardAction(formData: FormData) {
         where: { id: cardId },
         data: {
           nickname: processedNickname,
+          playerLabel: normalizePlayerLabel(playerLabel),
           lastFourDigits: processedLastFourDigits,
           openedDate: processedOpenedDate,
           lifecycleStatus: processedLifecycleStatus,

@@ -11,6 +11,7 @@ import { revalidatePath } from 'next/cache';
 // import { BenefitFrequency, BenefitCycleAlignment } from '@/generated/prisma'; // Also remove this as it's not used after refactor
 import { createCardForUser } from '@/lib/actions/cardUtils';
 import { isAmexCard, validateCardDigits } from '@/lib/cardDisplayUtils';
+import { normalizePlayerLabel } from '@/lib/household-players';
 import { AMEX_READER_SUGGESTION_PARAM } from '@/lib/amex-reader-suggestion';
 import { loadAmexReaderSuggestion } from '@/lib/amex-reader-suggestion.server';
 import { prisma } from '@/lib/prisma';
@@ -44,6 +45,7 @@ export async function addCardAction(formData: FormData) {
   const openedYearString = formData.get('openedYear') as string | null;
   const lastFourDigits = formData.get('lastFourDigits') as string | null;
   const nickname = formData.get('nickname') as string | null;
+  const playerLabel = formData.get('playerLabel') as string | null;
 
   if (!predefinedCardId) {
     throw new Error('Predefined card ID is missing.');
@@ -83,7 +85,14 @@ export async function addCardAction(formData: FormData) {
 
 
   try {
-    const result = await createCardForUser(userId, predefinedCardId, openedDate, lastFourDigits, nickname);
+    const result = await createCardForUser(
+      userId,
+      predefinedCardId,
+      openedDate,
+      lastFourDigits,
+      nickname,
+      normalizePlayerLabel(playerLabel)
+    );
 
     if (!result.success) {
       throw new Error(result.message || 'Failed to add card in helper function.');
@@ -164,15 +173,15 @@ export async function bulkAddCardsAction(formData: FormData) {
       }
     }
 
-    const owner = item.owner.trim();
-    const nickname = item.nickname.trim();
-    const persistedNickname = [owner, nickname].filter(Boolean).join(' - ') || null;
+    const normalizedOwner = normalizePlayerLabel(item.owner);
+    const nickname = item.nickname.trim() || null;
     const result = await createCardForUser(
       session.user.id,
       item.predefinedCardId,
       openedDate,
       lastDigits || null,
-      persistedNickname
+      nickname,
+      normalizedOwner
     );
 
     if (!result.success) {

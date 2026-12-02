@@ -39,7 +39,10 @@ export type UserCloneTable = (typeof USER_CLONE_TABLES)[number];
 export type UserCloneCounts = Record<UserCloneTable, number>;
 
 export type CloneUser = Omit<User, "password"> & { password: null };
-export type CloneCreditCard = Omit<CreditCard, "cardNumber"> & { cardNumber: null };
+export type CloneCreditCard = Omit<CreditCard, "cardNumber" | "playerLabel"> & {
+  cardNumber: null;
+  playerLabel?: string | null;
+};
 export type CloneLoyaltyAccount = Omit<LoyaltyAccount, "accountNumber" | "loyaltyProgramId"> & {
   accountNumber: null;
   loyaltyProgramName: string;

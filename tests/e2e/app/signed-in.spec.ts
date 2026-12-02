@@ -98,4 +98,26 @@ test.describe("signed-in surfaces", () => {
     await expect(page.getByRole("heading", { level: 1, name: /benefits dashboard/i })).toBeVisible();
     await expect(page.getByRole("region", { name: /sync your amex benefits/i })).toHaveCount(0);
   });
+
+  test("statement credit reconciler previews matched and unposted Dec 31 credits cleanly", async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await signIn(page);
+    await page.goto("/benefits?reconcile=1");
+    const dialog = page.getByRole("dialog", { name: /reconcile statement credits/i });
+    await expect(dialog).toBeVisible();
+
+    const textarea = dialog.getByLabel(/Or paste statement/i);
+    const scanButton = dialog.getByRole("button", { name: "Scan statement" });
+    await expect(async () => {
+      await textarea.fill(
+        "12/05/2026  PLATINUM SAKS CREDIT  -$50.00\n12/09/2026  AMEX AIRLINE FEE REIMBURSEMENT  -$100.00"
+      );
+      await scanButton.click({ timeout: 1_500 });
+      await expect(
+        dialog.getByRole("region", { name: "Matched statement credits" })
+      ).toBeVisible({ timeout: 4_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(dialog.getByText(/Saks Fifth Avenue Credit/i).first()).toBeVisible();
+    await expectHealthyPage(page, errors, testInfo);
+  });
 });

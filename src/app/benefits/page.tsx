@@ -35,6 +35,11 @@ export default async function BenefitsDashboardPage({ searchParams }: { searchPa
   const params = await searchParams;
   const cardAdded = params[AMEX_READER_SUGGESTION_PARAM] === '1';
   const initialRescueOnly = params.rescue === '1';
+  const initialReconcilerOpen = params.reconcile === '1';
+  const initialPlayerFilter =
+    typeof params.player === 'string' && params.player.trim()
+      ? params.player.trim()
+      : undefined;
   const now = new Date();
   const [dashboard, amexReaderSuggestion] = await Promise.all([
     loadBenefitDashboard(prisma, { userId, now }),
@@ -52,6 +57,8 @@ export default async function BenefitsDashboardPage({ searchParams }: { searchPa
         {...dashboard}
         nowIso={now.toISOString()}
         initialRescueOnly={initialRescueOnly}
+        initialPlayerFilter={initialPlayerFilter}
+        initialReconcilerOpen={initialReconcilerOpen}
       />
     </>
   );

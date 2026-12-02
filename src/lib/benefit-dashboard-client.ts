@@ -6,6 +6,7 @@ import type {
   EffectiveCreditCard,
 } from '@/lib/effective-benefit';
 import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
+import { matchesPlayerFilter } from '@/lib/household-players';
 
 /**
  * Types and pure helpers shared by the server dashboard projection and the
@@ -63,11 +64,25 @@ export interface CardLevelRoi {
   annualFee: number;
   claimedValue: number;
   netRoi: number;
+  playerLabel?: string | null;
+  nickname?: string | null;
+}
+
+export interface DashboardCardSummary {
+  id: string;
+  name: string;
+  displayName: string;
+  issuer: string;
+  lastFourDigits: string | null;
+  nickname: string | null;
+  playerLabel: string | null;
+  annualFee: number;
 }
 
 export interface BenefitDashboardFilters {
   frequency: BenefitDashboardFrequency;
   freeNightOnly: boolean;
+  playerFilter?: string;
 }
 
 export interface BenefitDashboardStatus {
@@ -81,6 +96,10 @@ export interface BenefitDashboardStatus {
     category: string;
     frequency: string;
     maxAmount: number | null;
+    creditCard?: {
+      playerLabel?: string | null;
+      nickname?: string | null;
+    } | null;
   };
 }
 
@@ -113,8 +132,12 @@ export function applyBenefitDashboardFilters<T extends BenefitDashboardStatus>(
       filters.frequency === 'ALL' || status.benefit.frequency === filters.frequency;
     const matchesFreeNight =
       !filters.freeNightOnly || isFreeNightOrCertificateBenefit(status);
+    const matchesPlayer = matchesPlayerFilter(
+      status.benefit.creditCard,
+      filters.playerFilter
+    );
 
-    return matchesFrequency && matchesFreeNight;
+    return matchesFrequency && matchesFreeNight && matchesPlayer;
   });
 }
 

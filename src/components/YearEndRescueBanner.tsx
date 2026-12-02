@@ -41,15 +41,27 @@ interface YearEndRescueBannerProps {
   summary: YearEndRescueSummary;
   rescueOnly: boolean;
   onToggle: () => void;
+  activePlayer?: string;
+  onOpenReconciler?: () => void;
 }
 
-export default function YearEndRescueBanner({ summary, rescueOnly, onToggle }: YearEndRescueBannerProps) {
+export default function YearEndRescueBanner({
+  summary,
+  rescueOnly,
+  onToggle,
+  activePlayer,
+  onOpenReconciler,
+}: YearEndRescueBannerProps) {
   const chargeByLabel = new Date(`${summary.chargeBy}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
   const amount = summary.unclaimed.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const playerSuffix =
+    activePlayer && activePlayer !== 'ALL' && activePlayer !== 'UNASSIGNED'
+      ? ` for ${activePlayer}`
+      : '';
   const timing = summary.daysToChargeBy > 0
     ? `${summary.daysToChargeBy} day${summary.daysToChargeBy === 1 ? '' : 's'} to the safe charge date`
     : summary.daysToChargeBy === 0
@@ -64,7 +76,7 @@ export default function YearEndRescueBanner({ summary, rescueOnly, onToggle }: Y
       <InkStamp rim="CHARGE BY" center={summary.chargeBy.slice(8)} caption={`DEC ${summary.year}`} className="hidden h-20 w-20 sm:block" />
       <div className="min-w-0 flex-1">
         <h2 className="font-display text-2xl leading-tight text-foreground">
-          {amount} closes on Dec 31
+          {amount} closes on Dec 31{playerSuffix}
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
           {summary.count} unclaimed credit{summary.count === 1 ? '' : 's'} reset at year end. Charge by{' '}
@@ -86,6 +98,15 @@ export default function YearEndRescueBanner({ summary, rescueOnly, onToggle }: Y
         >
           {rescueOnly ? 'Show all benefits' : 'Show only these'}
         </button>
+        {onOpenReconciler && (
+          <button
+            type="button"
+            onClick={onOpenReconciler}
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+          >
+            Reconcile statement
+          </button>
+        )}
         <Link
           href="/expiring"
           className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"

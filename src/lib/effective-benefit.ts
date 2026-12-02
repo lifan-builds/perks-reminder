@@ -22,6 +22,7 @@ export interface EffectiveCreditCard {
   updatedAt: Date;
   lastFourDigits: string | null;
   nickname: string | null;
+  playerLabel?: string | null;
   lifecycleStatus: string;
   closedDate: Date | null;
   annualFeeAmount: number | null;
@@ -104,6 +105,9 @@ export interface EffectiveCardTerms {
   issuer: string;
   annualFee: number;
   imageUrl: string | null;
+  playerLabel?: string | null;
+  nickname?: string | null;
+  lastFourDigits?: string | null;
 }
 
 export async function fetchEffectiveCardTerms(
@@ -118,7 +122,10 @@ export async function fetchEffectiveCardTerms(
       COALESCE(pc."name", fallback."name", c."name") AS "name",
       COALESCE(pc."issuer", fallback."issuer", c."issuer") AS "issuer",
       COALESCE(pc."annualFee", fallback."annualFee", c."annualFeeAmount", 0)::float8 AS "annualFee",
-      COALESCE(pc."imageUrl", fallback."imageUrl") AS "imageUrl"
+      COALESCE(pc."imageUrl", fallback."imageUrl") AS "imageUrl",
+      c."playerLabel" AS "playerLabel",
+      c."nickname" AS "nickname",
+      c."lastFourDigits" AS "lastFourDigits"
     FROM "CreditCard" c
     LEFT JOIN "PredefinedCard" pc ON pc."id" = c."predefinedCardId"
     LEFT JOIN "PredefinedCard" fallback
@@ -234,6 +241,7 @@ interface EffectiveBenefitRow {
   cardUpdatedAt: Date | null;
   cardLastFourDigits: string | null;
   cardNickname: string | null;
+  cardPlayerLabel?: string | null;
   cardLifecycleStatus: string | null;
   cardClosedDate: Date | null;
   cardAnnualFeeAmount: number | null;
@@ -383,6 +391,7 @@ export async function fetchEffectiveBenefitStatuses(
       c."updatedAt" AS "cardUpdatedAt",
       c."lastFourDigits" AS "cardLastFourDigits",
       c."nickname" AS "cardNickname",
+      c."playerLabel" AS "cardPlayerLabel",
       c."lifecycleStatus"::text AS "cardLifecycleStatus",
       c."closedDate" AS "cardClosedDate",
       c."annualFeeAmount" AS "cardAnnualFeeAmount",
@@ -526,6 +535,7 @@ export async function findEffectiveBenefitStatus(
       c."updatedAt" AS "cardUpdatedAt",
       c."lastFourDigits" AS "cardLastFourDigits",
       c."nickname" AS "cardNickname",
+      c."playerLabel" AS "cardPlayerLabel",
       c."lifecycleStatus"::text AS "cardLifecycleStatus",
       c."closedDate" AS "cardClosedDate",
       c."annualFeeAmount" AS "cardAnnualFeeAmount",
@@ -832,6 +842,7 @@ function projectCard(row: EffectiveBenefitRow): EffectiveCreditCard | null {
     updatedAt: required(row.cardUpdatedAt, 'card updatedAt', row.statusId),
     lastFourDigits: row.cardLastFourDigits,
     nickname: row.cardNickname,
+    playerLabel: row.cardPlayerLabel ?? null,
     lifecycleStatus: required(row.cardLifecycleStatus, 'card lifecycleStatus', row.statusId),
     closedDate: row.cardClosedDate,
     annualFeeAmount: row.cardAnnualFeeAmount,
