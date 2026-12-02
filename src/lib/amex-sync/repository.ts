@@ -585,9 +585,12 @@ export async function loadAmexSyncDestinationContext(
   };
 }
 
+export const AMEX_SYNC_ATTEMPT_LEASE_MS = 60_000;
+
 export interface StoredAttemptResult {
   id: string;
   state: "PROCESSING" | "COMPLETED" | "PARTIAL_FAILED";
+  confirmedAt: Date;
   rowAudits: StoredRowResult[];
 }
 
@@ -627,9 +630,35 @@ export async function findAmexSyncAttempt(userId: string, idempotencyKey: string
     select: {
       id: true,
       state: true,
+      confirmedAt: true,
       rowAudits: { select: storedRowResultSelect },
     },
   }) as Promise<StoredAttemptResult | null>;
+}
+
+export async function claimAmexSyncAttempt(input: {
+  attemptId: string;
+  userId: string;
+  now: Date;
+  leaseDurationMs?: number;
+}): Promise<boolean> {
+  const staleBefore = new Date(input.now.getTime() - (input.leaseDurationMs ?? AMEX_SYNC_ATTEMPT_LEASE_MS));
+  const updated = await client().amexSyncAttempt.updateMany({
+    where: {
+      id: input.attemptId,
+      userId: input.userId,
+      OR: [
+        { state: "PARTIAL_FAILED" },
+        { state: "PROCESSING", confirmedAt: { lte: staleBefore } },
+      ],
+    },
+    data: {
+      state: "PROCESSING",
+      confirmedAt: input.now,
+      completedAt: null,
+    },
+  });
+  return updated.count === 1;
 }
 
 export async function createAmexSyncAttempt(input: {
@@ -1242,7 +1271,8 @@ export async function completeAmexSyncAttempt(
   attemptId: string,
   results: StoredRowResult[],
   now: Date,
-): Promise<void> {
+  leaseConfirmedAt: Date = now,
+): Promise<boolean> {
   const counts = { updatedCount: 0, unchangedCount: 0, skippedCount: 0, failedCount: 0 };
   results.forEach((result) => {
     if (result.disposition === "UPDATED") counts.updatedCount += 1;
@@ -1250,14 +1280,19 @@ export async function completeAmexSyncAttempt(
     else if (result.disposition === "SKIPPED") counts.skippedCount += 1;
     else counts.failedCount += 1;
   });
-  await client().amexSyncAttempt.update({
-    where: { id: attemptId },
+  const updated = await client().amexSyncAttempt.updateMany({
+    where: {
+      id: attemptId,
+      state: "PROCESSING",
+      confirmedAt: leaseConfirmedAt,
+    },
     data: {
       ...counts,
       state: counts.failedCount ? "PARTIAL_FAILED" : "COMPLETED",
       completedAt: now,
     },
   });
+  return updated.count === 1;
 }
 
 const AMEX_SYNC_AUDIT_RETENTION_DAYS = 90;

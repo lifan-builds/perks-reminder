@@ -12,7 +12,7 @@
  * Never triggers /api/cron/* or notification routes.
  */
 
-const DEFAULT_BASE_URL = 'https://perks-reminder.com';
+const DEFAULT_BASE_URL = 'https://www.perks-reminder.com';
 
 const CHECKS = [
   { path: '/api/monitoring/health', kind: 'health', budgetMs: 1000, cacheable: false },

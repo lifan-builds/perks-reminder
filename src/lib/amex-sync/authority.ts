@@ -436,13 +436,16 @@ function resolveTransition(
   row: AmexSyncRow,
   status: DestinationStatusSnapshot,
   transitionTime: Date,
+  maxUsedMinor?: number,
 ): { after: StatusStateProjection; changes: AmexSyncPlanRow["changes"] } | AmexSyncReason {
   if (status.isNotUsable) return "destination_not_usable";
   if (row.enrollmentState === "required") return "enrollment_required";
   if (row.enrollmentState === "linking_required") return "linking_required";
 
   const usedMinor = parseUsdMinorUnits(row.earnedOrUsed);
-  if (row.earnedOrUsed && usedMinor === null) return "amount_incompatible";
+  if (row.earnedOrUsed && (usedMinor === null || (maxUsedMinor !== undefined && usedMinor > maxUsedMinor))) {
+    return "amount_incompatible";
+  }
   if (row.targetOrLimit && parseUsdMinorUnits(row.targetOrLimit) === null) return "amount_incompatible";
 
   const explicitCompletion = row.completionState === "complete"
@@ -529,6 +532,15 @@ function rowIdentityParts(
 const PLATINUM_PRODUCT_KEY = "american-express-platinum-card";
 const PLATINUM_UBER_FAMILY = `${PLATINUM_PRODUCT_KEY}:uber-cash`;
 const PLATINUM_UBER_DECEMBER_BONUS_FAMILY = `${PLATINUM_PRODUCT_KEY}:uber-cash-december-bonus`;
+const PLATINUM_UBER_MONTHLY_MAX_MINOR = 1_500;
+const PLATINUM_UBER_DECEMBER_BONUS_MAX_MINOR = 2_000;
+const PLATINUM_UBER_DECEMBER_MAX_MINOR = PLATINUM_UBER_MONTHLY_MAX_MINOR + PLATINUM_UBER_DECEMBER_BONUS_MAX_MINOR;
+
+function isPlatinumDecemberUberPeriod(sourcePeriod: AmexSyncRow["sourcePeriod"]): boolean {
+  return sourcePeriod?.startDate.slice(5) === "12-01"
+    && periodKeysForExactRange(sourcePeriod.startDate, sourcePeriod.endDate)
+      .includes("calendar-month-december");
+}
 
 function expandPlatinumDecemberUber(input: {
   sourceCard: AmexSyncEnvelope["cards"][number];
@@ -542,11 +554,7 @@ function expandPlatinumDecemberUber(input: {
   if (sourceCard.productKey !== PLATINUM_PRODUCT_KEY
     || sourceRow.sourceCreditKey !== PLATINUM_UBER_FAMILY
     || sourceRow.creditFamilyKey !== PLATINUM_UBER_FAMILY
-    || sourceRow.sourcePeriod?.startDate.slice(5) !== "12-01"
-    || periodKeysForExactRange(
-      sourceRow.sourcePeriod.startDate,
-      sourceRow.sourcePeriod.endDate,
-    ).includes("calendar-month-december") === false
+    || !isPlatinumDecemberUberPeriod(sourceRow.sourcePeriod)
     || !baseRow.destinationCardId) return [baseRow];
 
   const groupIdentity = hash({
@@ -559,14 +567,16 @@ function expandPlatinumDecemberUber(input: {
     {
       creditFamilyKey: PLATINUM_UBER_FAMILY,
       periodKey: "calendar-month",
-      targetMinor: 1_500,
-      usedMinor: aggregateMinor === null ? null : Math.min(aggregateMinor, 1_500),
+      targetMinor: PLATINUM_UBER_MONTHLY_MAX_MINOR,
+      usedMinor: aggregateMinor === null ? null : Math.min(aggregateMinor, PLATINUM_UBER_MONTHLY_MAX_MINOR),
     },
     {
       creditFamilyKey: PLATINUM_UBER_DECEMBER_BONUS_FAMILY,
       periodKey: "calendar-month-december",
-      targetMinor: 2_000,
-      usedMinor: aggregateMinor === null ? null : Math.min(Math.max(aggregateMinor - 1_500, 0), 2_000),
+      targetMinor: PLATINUM_UBER_DECEMBER_BONUS_MAX_MINOR,
+      usedMinor: aggregateMinor === null
+        ? null
+        : Math.min(Math.max(aggregateMinor - PLATINUM_UBER_MONTHLY_MAX_MINOR, 0), PLATINUM_UBER_DECEMBER_BONUS_MAX_MINOR),
     },
   ] as const;
   const splitBase = (variant: typeof variants[number]) => ({
@@ -600,9 +610,13 @@ function expandPlatinumDecemberUber(input: {
     reason,
   }));
 
+  if (baseRow.disposition === "skipped") return skippedVariants(baseRow.reason);
+
   // The provider row is an aggregate for two fixed destinations. Truncating an
   // out-of-range or omitted value would silently lose authority, so fail closed.
-  if (aggregateMinor === null || aggregateMinor > 3_500) return skippedVariants("amount_incompatible");
+  if (aggregateMinor === null || aggregateMinor > PLATINUM_UBER_DECEMBER_MAX_MINOR) {
+    return skippedVariants("amount_incompatible");
+  }
 
   const card = context.cards.find((candidate) => candidate.id === baseRow.destinationCardId);
   if (!card || card.userId !== userId) return skippedVariants("destination_card_missing");
@@ -803,8 +817,9 @@ export function planAmexSync(input: {
       const resolvedBenefit = resolvedProduct
         ? resolveServerAmexCredit(resolvedProduct, row.providerTitle, {
           sourcePeriod: row.sourcePeriod,
-          // December Uber aggregate bounds are validated by the split planner so
-          // it can return two destination-specific, atomic skip rows.
+          // Platinum Uber ceilings ($15 Jan-Nov, $35 split in December) are
+          // validated after period resolution so out-of-range values fail closed
+          // with amount_incompatible.
           earnedOrUsed: row.sourceCreditKey === PLATINUM_UBER_FAMILY
             ? null
             : row.earnedOrUsed,
@@ -910,7 +925,12 @@ export function planAmexSync(input: {
           return;
         }
       }
-      const transition = resolveTransition(row, status, transitionTime);
+      const maxUsedMinor = sourceCard.productKey === PLATINUM_PRODUCT_KEY
+        && row.sourceCreditKey === PLATINUM_UBER_FAMILY
+        && !isPlatinumDecemberUberPeriod(row.sourcePeriod)
+        ? PLATINUM_UBER_MONTHLY_MAX_MINOR
+        : undefined;
+      const transition = resolveTransition(row, status, transitionTime, maxUsedMinor);
       if (typeof transition === "string") {
         rows.push(skippedRow({ ...base, periodKey, reason: transition, ...binding, before }));
         return;

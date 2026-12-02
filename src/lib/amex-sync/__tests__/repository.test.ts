@@ -2,9 +2,12 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { getPrismaClient, prisma } from "@/lib/prisma";
 import {
+  AMEX_SYNC_ATTEMPT_LEASE_MS,
   amexSyncAuditRetentionCutoff,
   applyAmexSyncGroup,
   applyAmexSyncRow,
+  claimAmexSyncAttempt,
+  completeAmexSyncAttempt,
   deleteExpiredAmexSyncRowAudits,
   loadAmexSyncDestinationContext,
   recordCurrentAmexSyncRow,
@@ -24,7 +27,7 @@ jest.mock("@/lib/prisma", () => {
     benefitStatus: { findUnique: jest.fn(), updateMany: jest.fn() },
     benefitStatusSourceProvenance: { findUnique: jest.fn(), upsert: jest.fn() },
     amexSyncRowAudit: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
-    amexSyncAttempt: { findMany: jest.fn(), deleteMany: jest.fn() },
+    amexSyncAttempt: { findMany: jest.fn(), deleteMany: jest.fn(), updateMany: jest.fn() },
     externalCardMapping: { upsert: jest.fn(), updateMany: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
@@ -38,7 +41,7 @@ const db = prisma as unknown as {
   benefitStatus: { findUnique: jest.Mock; updateMany: jest.Mock };
   benefitStatusSourceProvenance: { findUnique: jest.Mock; upsert: jest.Mock };
   amexSyncRowAudit: { findUnique: jest.Mock; findMany: jest.Mock; create: jest.Mock; update: jest.Mock; deleteMany: jest.Mock };
-  amexSyncAttempt: { findMany: jest.Mock; deleteMany: jest.Mock };
+  amexSyncAttempt: { findMany: jest.Mock; deleteMany: jest.Mock; updateMany: jest.Mock };
   externalCardMapping: { upsert: jest.Mock; updateMany: jest.Mock };
   $queryRaw: jest.Mock;
   $transaction: jest.Mock;
@@ -709,5 +712,64 @@ describe("Amex sync persistence boundary", () => {
     expect(db.amexSyncAttempt.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["attempt-old-empty"] } },
     });
+  });
+
+  it("claims only PARTIAL_FAILED or expired PROCESSING attempts atomically", async () => {
+    const now = new Date("2026-07-15T12:05:00.000Z");
+    db.amexSyncAttempt.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+
+    await expect(claimAmexSyncAttempt({ attemptId: "attempt-1", userId: "user-1", now })).resolves.toBe(true);
+    expect(db.amexSyncAttempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "attempt-1",
+        userId: "user-1",
+        OR: [
+          { state: "PARTIAL_FAILED" },
+          { state: "PROCESSING", confirmedAt: { lte: new Date(now.getTime() - AMEX_SYNC_ATTEMPT_LEASE_MS) } },
+        ],
+      },
+      data: {
+        state: "PROCESSING",
+        confirmedAt: now,
+        completedAt: null,
+      },
+    });
+    await expect(claimAmexSyncAttempt({ attemptId: "attempt-1", userId: "user-1", now })).resolves.toBe(false);
+  });
+
+  it("completes an attempt only while its PROCESSING lease matches", async () => {
+    const now = new Date("2026-07-15T12:00:00.000Z");
+    db.amexSyncAttempt.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+
+    await expect(completeAmexSyncAttempt("attempt-1", [{
+      sourceRowIdentity: row.sourceRowIdentity,
+      disposition: "FAILED",
+      reasonCode: "persistence_failed",
+      destinationCardId: "card-1",
+      beforeUsedAmount: 0,
+      beforeIsCompleted: false,
+      beforeCompletedAt: null,
+      beforeIsNotUsable: false,
+      afterUsedAmount: 25,
+      afterIsCompleted: false,
+      afterCompletedAt: null,
+      afterIsNotUsable: false,
+    }], now)).resolves.toBe(true);
+    expect(db.amexSyncAttempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "attempt-1",
+        state: "PROCESSING",
+        confirmedAt: now,
+      },
+      data: {
+        updatedCount: 0,
+        unchangedCount: 0,
+        skippedCount: 0,
+        failedCount: 1,
+        state: "PARTIAL_FAILED",
+        completedAt: now,
+      },
+    });
+    await expect(completeAmexSyncAttempt("attempt-1", [], now)).resolves.toBe(false);
   });
 });

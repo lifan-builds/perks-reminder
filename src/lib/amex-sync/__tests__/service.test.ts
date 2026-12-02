@@ -4,8 +4,10 @@ import {
   parseAmexSyncEnvelope,
 } from "@/lib/amex-benefit-reader/sync-contract";
 import {
+  AMEX_SYNC_ATTEMPT_LEASE_MS,
   applyAmexSyncGroup,
   applyAmexSyncRow,
+  claimAmexSyncAttempt,
   completeAmexSyncAttempt,
   createAmexSyncAttempt,
   findAmexSyncAttempt,
@@ -19,8 +21,10 @@ import type { AmexSyncPlanRow } from "../authority";
 import { confirmAmexSync, previewAmexSync } from "../service";
 
 jest.mock("../repository", () => ({
+  AMEX_SYNC_ATTEMPT_LEASE_MS: 60_000,
   applyAmexSyncGroup: jest.fn(),
   applyAmexSyncRow: jest.fn(),
+  claimAmexSyncAttempt: jest.fn(),
   completeAmexSyncAttempt: jest.fn(),
   createAmexSyncAttempt: jest.fn(),
   findAmexSyncAttempt: jest.fn(),
@@ -160,6 +164,8 @@ function storedRowFromPlan(
 const loadContext = loadAmexSyncDestinationContext as jest.Mock;
 const findAttempt = findAmexSyncAttempt as jest.Mock;
 const createAttempt = createAmexSyncAttempt as jest.Mock;
+const claimAttempt = claimAmexSyncAttempt as jest.Mock;
+const completeAttempt = completeAmexSyncAttempt as jest.Mock;
 const applyGroup = applyAmexSyncGroup as jest.Mock;
 const applyRow = applyAmexSyncRow as jest.Mock;
 const recordCurrent = recordCurrentAmexSyncRow as jest.Mock;
@@ -172,6 +178,8 @@ describe("Amex sync service orchestration", () => {
     loadContext.mockResolvedValue(context());
     findAttempt.mockResolvedValue(null);
     createAttempt.mockResolvedValue({ id: "attempt-1" });
+    claimAttempt.mockResolvedValue(true);
+    completeAttempt.mockResolvedValue(true);
     applyGroup.mockImplementation(async ({ rows }) => rows.map((row: AmexSyncPlanRow) =>
       storedRowFromPlan(row, {
         disposition: row.disposition === "proposed" ? "UPDATED" : "UNCHANGED",
@@ -432,6 +440,7 @@ describe("Amex sync service orchestration", () => {
     findAttempt.mockResolvedValue({
       id: "attempt-partial",
       state: "PARTIAL_FAILED",
+      confirmedAt: now,
       rowAudits: [storedRowResult(preview.rows[0].sourceRowIdentity, {
         disposition: "FAILED",
         reasonCode: "persistence_failed",
@@ -451,6 +460,7 @@ describe("Amex sync service orchestration", () => {
       rows: [{ disposition: "updated" }],
     });
     expect(createAttempt).not.toHaveBeenCalled();
+    expect(claimAttempt).toHaveBeenCalledWith({ attemptId: "attempt-partial", userId: "user-1", now });
     expect(applyRow).toHaveBeenCalledTimes(1);
     expect(completeAmexSyncAttempt).toHaveBeenCalled();
   });
@@ -461,6 +471,7 @@ describe("Amex sync service orchestration", () => {
     findAttempt.mockResolvedValue({
       id: "attempt-partial-success",
       state: "PARTIAL_FAILED",
+      confirmedAt: now,
       rowAudits: [durable],
     });
     loadContext.mockResolvedValue(context(25));
@@ -488,6 +499,7 @@ describe("Amex sync service orchestration", () => {
     findAttempt.mockResolvedValue({
       id: "attempt-partial-failed",
       state: "PARTIAL_FAILED",
+      confirmedAt: now,
       rowAudits: [storedRowResult(preview.rows[0].sourceRowIdentity, {
         disposition: "FAILED",
         reasonCode: "persistence_failed",
@@ -502,6 +514,7 @@ describe("Amex sync service orchestration", () => {
       hmacKey: key,
       now,
     })).rejects.toThrow("conflict_repreview_required");
+    expect(claimAttempt).not.toHaveBeenCalled();
     expect(applyRow).not.toHaveBeenCalled();
     expect(recordCurrent).not.toHaveBeenCalled();
   });
@@ -516,6 +529,7 @@ describe("Amex sync service orchestration", () => {
     findAttempt.mockResolvedValue({
       id: "attempt-existing",
       state: "COMPLETED",
+      confirmedAt: now,
       rowAudits: [storedRowResult(identity)],
     });
     const result = await confirmAmexSync({ userId: "user-1", envelope, proposalToken: preview.proposalToken, hmacKey: key, now });
@@ -543,6 +557,7 @@ describe("Amex sync service orchestration", () => {
       .mockResolvedValueOnce({
         id: "attempt-raced",
         state: "COMPLETED",
+        confirmedAt: now,
         rowAudits: [storedRowResult(identity)],
       });
     createAttempt.mockRejectedValue(new Error("unique constraint"));
@@ -561,5 +576,127 @@ describe("Amex sync service orchestration", () => {
       rows: [{ before: { usedAmount: 0 }, after: { usedAmount: 25 } }],
     });
     expect(applyRow).not.toHaveBeenCalled();
+  });
+
+  it("refuses concurrent execution while an existing PROCESSING lease is active", async () => {
+    const preview = await previewAmexSync({ userId: "user-1", envelope, mode: "write", hmacKey: key, now });
+    findAttempt.mockResolvedValue({
+      id: "attempt-active",
+      state: "PROCESSING",
+      confirmedAt: new Date(now.getTime() - AMEX_SYNC_ATTEMPT_LEASE_MS + 1_000),
+      rowAudits: [],
+    });
+
+    await expect(confirmAmexSync({
+      userId: "user-1",
+      envelope,
+      proposalToken: preview.proposalToken,
+      hmacKey: key,
+      now,
+    })).rejects.toThrow("attempt_in_progress");
+    expect(claimAttempt).not.toHaveBeenCalled();
+    expect(applyRow).not.toHaveBeenCalled();
+    expect(completeAmexSyncAttempt).not.toHaveBeenCalled();
+  });
+
+  it("refuses concurrent execution when attempt creation loses a race to an active PROCESSING attempt", async () => {
+    const preview = await previewAmexSync({ userId: "user-1", envelope, mode: "write", hmacKey: key, now });
+    findAttempt
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "attempt-raced-processing",
+        state: "PROCESSING",
+        confirmedAt: now,
+        rowAudits: [],
+      });
+    createAttempt.mockRejectedValue(new Error("P2002 unique constraint"));
+
+    await expect(confirmAmexSync({
+      userId: "user-1",
+      envelope,
+      proposalToken: preview.proposalToken,
+      hmacKey: key,
+      now,
+    })).rejects.toThrow("attempt_in_progress");
+    expect(claimAttempt).not.toHaveBeenCalled();
+    expect(applyRow).not.toHaveBeenCalled();
+    expect(completeAmexSyncAttempt).not.toHaveBeenCalled();
+  });
+
+  it("reclaims an expired PROCESSING lease atomically and refuses when another worker wins the claim", async () => {
+    const preview = await previewAmexSync({ userId: "user-1", envelope, mode: "write", hmacKey: key, now });
+    const later = new Date(now.getTime() + AMEX_SYNC_ATTEMPT_LEASE_MS);
+    findAttempt.mockResolvedValue({
+      id: "attempt-stale",
+      state: "PROCESSING",
+      confirmedAt: now,
+      rowAudits: [],
+    });
+
+    const reclaimed = await confirmAmexSync({
+      userId: "user-1",
+      envelope,
+      proposalToken: preview.proposalToken,
+      hmacKey: key,
+      now: later,
+    });
+    expect(reclaimed).toMatchObject({ attemptId: "attempt-stale", replayed: false, updatedCount: 1 });
+    expect(claimAttempt).toHaveBeenCalledWith({ attemptId: "attempt-stale", userId: "user-1", now: later });
+
+    jest.clearAllMocks();
+    loadContext.mockResolvedValue(context());
+    findAttempt
+      .mockResolvedValueOnce({
+        id: "attempt-stale",
+        state: "PROCESSING",
+        confirmedAt: now,
+        rowAudits: [],
+      })
+      .mockResolvedValueOnce({
+        id: "attempt-stale",
+        state: "PROCESSING",
+        confirmedAt: later,
+        rowAudits: [],
+      });
+    claimAttempt.mockResolvedValue(false);
+
+    await expect(confirmAmexSync({
+      userId: "user-1",
+      envelope,
+      proposalToken: preview.proposalToken,
+      hmacKey: key,
+      now: later,
+    })).rejects.toThrow("attempt_in_progress");
+    expect(applyRow).not.toHaveBeenCalled();
+    expect(completeAmexSyncAttempt).not.toHaveBeenCalled();
+  });
+
+  it("replays COMPLETED instead of returning a lost-lease failure when completion loses its lease", async () => {
+    const preview = await previewAmexSync({ userId: "user-1", envelope, mode: "write", hmacKey: key, now });
+    const identity = preview.rows[0].sourceRowIdentity;
+    applyRow.mockRejectedValue(new Error("stale worker conflict"));
+    completeAttempt.mockResolvedValue(false);
+    findAttempt
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "attempt-1",
+        state: "COMPLETED",
+        confirmedAt: new Date(now.getTime() + AMEX_SYNC_ATTEMPT_LEASE_MS),
+        rowAudits: [storedRowResult(identity)],
+      });
+
+    const result = await confirmAmexSync({
+      userId: "user-1",
+      envelope,
+      proposalToken: preview.proposalToken,
+      hmacKey: key,
+      now,
+    });
+    expect(result).toMatchObject({
+      attemptId: "attempt-1",
+      replayed: true,
+      updatedCount: 1,
+      rows: [{ disposition: "updated" }],
+    });
   });
 });

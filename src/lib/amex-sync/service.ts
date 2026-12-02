@@ -15,8 +15,10 @@ import {
   verifyAmexSyncProposal,
 } from "./proposal";
 import {
+  AMEX_SYNC_ATTEMPT_LEASE_MS,
   applyAmexSyncGroup,
   applyAmexSyncRow,
+  claimAmexSyncAttempt,
   completeAmexSyncAttempt,
   createAmexSyncAttempt,
   findAmexSyncAttempt,
@@ -24,6 +26,7 @@ import {
   recordCurrentAmexSyncRow,
   recordFailedAmexSyncRow,
   recordNonAppliedAmexSyncRow,
+  type StoredAttemptResult,
   type StoredRowResult,
 } from "./repository";
 
@@ -261,6 +264,47 @@ function proposalMatchesRetryablePlan(
     || amexSyncProposalAuthorityRowDigest(proposal, index) === amexDestinationAuthorityRowDigest(row));
 }
 
+function isAmexSyncAttemptLeaseActive(confirmedAt: Date, now: Date): boolean {
+  return now.getTime() - confirmedAt.getTime() < AMEX_SYNC_ATTEMPT_LEASE_MS;
+}
+
+type AcquiredAttempt =
+  | { kind: "replayed"; response: ReturnType<typeof replayCompletedAttempt> }
+  | { kind: "claimed"; attemptId: string };
+
+async function acquireExistingAttempt(input: {
+  attempt: StoredAttemptResult;
+  userId: string;
+  idempotencyKey: string;
+  proposal: ReturnType<typeof verifyAmexSyncProposal>;
+  plan: AmexSyncPlan;
+  now: Date;
+}): Promise<AcquiredAttempt> {
+  const { attempt, userId, idempotencyKey, proposal, plan, now } = input;
+  if (attempt.state === "COMPLETED") {
+    return { kind: "replayed", response: replayCompletedAttempt(plan, attempt) };
+  }
+  if (attempt.state === "PROCESSING" && isAmexSyncAttemptLeaseActive(attempt.confirmedAt, now)) {
+    throw new Error("attempt_in_progress");
+  }
+  if (!proposalMatchesRetryablePlan(proposal, plan, attempt.rowAudits)) {
+    throw new Error("conflict_repreview_required");
+  }
+  const claimed = await claimAmexSyncAttempt({
+    attemptId: attempt.id,
+    userId,
+    now,
+  });
+  if (!claimed) {
+    const latest = await findAmexSyncAttempt(userId, idempotencyKey);
+    if (latest?.state === "COMPLETED") {
+      return { kind: "replayed", response: replayCompletedAttempt(plan, latest) };
+    }
+    throw new Error("attempt_in_progress");
+  }
+  return { kind: "claimed", attemptId: attempt.id };
+}
+
 export async function confirmAmexSync(input: {
   userId: string;
   envelope: AmexSyncEnvelope;
@@ -299,14 +343,20 @@ export async function confirmAmexSync(input: {
 
   const idempotencyKey = syncIdempotencyKey(input.userId, plan);
   const existing = await findAmexSyncAttempt(input.userId, idempotencyKey);
-  if (existing?.state === "COMPLETED") return replayCompletedAttempt(plan, existing);
-  const proposalMatches = existing
-    ? proposalMatchesRetryablePlan(proposal, plan, existing.rowAudits)
-    : proposalMatchesPlan(proposal, plan);
-  if (!proposalMatches) throw new Error("conflict_repreview_required");
-
-  let attemptId = existing?.id;
-  if (!attemptId) {
+  let attemptId: string;
+  if (existing) {
+    const acquired = await acquireExistingAttempt({
+      attempt: existing,
+      userId: input.userId,
+      idempotencyKey,
+      proposal,
+      plan,
+      now,
+    });
+    if (acquired.kind === "replayed") return acquired.response;
+    attemptId = acquired.attemptId;
+  } else {
+    if (!proposalMatchesPlan(proposal, plan)) throw new Error("conflict_repreview_required");
     try {
       attemptId = (await createAmexSyncAttempt({
         userId: input.userId,
@@ -318,8 +368,16 @@ export async function confirmAmexSync(input: {
     } catch {
       const raced = await findAmexSyncAttempt(input.userId, idempotencyKey);
       if (!raced) throw new Error("attempt_unavailable");
-      if (raced.state === "COMPLETED") return replayCompletedAttempt(plan, raced);
-      attemptId = raced.id;
+      const acquired = await acquireExistingAttempt({
+        attempt: raced,
+        userId: input.userId,
+        idempotencyKey,
+        proposal,
+        plan,
+        now,
+      });
+      if (acquired.kind === "replayed") return acquired.response;
+      attemptId = acquired.attemptId;
     }
   }
 
@@ -391,6 +449,11 @@ export async function confirmAmexSync(input: {
   };
   await Promise.all(Array.from({ length: Math.min(2, pendingCards.length) }, worker));
   const rows = replayResults(plan, results);
-  await completeAmexSyncAttempt(attemptId, results, now);
+  const finalized = await completeAmexSyncAttempt(attemptId, results, now);
+  if (!finalized) {
+    const latest = await findAmexSyncAttempt(input.userId, idempotencyKey);
+    if (latest?.state === "COMPLETED") return replayCompletedAttempt(plan, latest);
+    throw new Error("attempt_in_progress");
+  }
   return { attemptId, replayed: false, rows, updatedCount: rows.filter((row) => row.disposition === "updated").length };
 }

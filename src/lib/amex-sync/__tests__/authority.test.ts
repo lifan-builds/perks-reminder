@@ -266,6 +266,128 @@ describe("Amex sync authority", () => {
     ]);
   });
 
+  it("does not revive skipped Platinum December Uber rows such as period_not_current or invalid targetOrLimit", () => {
+    const { decemberNow, decemberEnvelope, decemberContext } = decemberUberScenario();
+    const januaryNow = new Date("2027-01-05T12:00:00.000Z");
+    const nonCurrentEnvelope: AmexSyncEnvelope = {
+      ...decemberEnvelope,
+      scanFinishedAt: januaryNow.toISOString(),
+    };
+    expect(planAmexSync({
+      envelope: nonCurrentEnvelope,
+      context: decemberContext,
+      userId,
+      now: januaryNow,
+      transitionTime: januaryNow,
+    }).rows).toEqual([
+      expect.objectContaining({
+        creditFamilyKey: "american-express-platinum-card:uber-cash",
+        disposition: "skipped",
+        reason: "period_not_current",
+        after: null,
+      }),
+      expect.objectContaining({
+        creditFamilyKey: "american-express-platinum-card:uber-cash-december-bonus",
+        disposition: "skipped",
+        reason: "period_not_current",
+        after: null,
+      }),
+    ]);
+
+    const invalidTargetEnvelope: AmexSyncEnvelope = {
+      ...decemberEnvelope,
+      cards: [{
+        ...decemberEnvelope.cards[0],
+        rows: [{
+          ...decemberEnvelope.cards[0].rows[0],
+          targetOrLimit: { value: "invalid", unit: "USD", currency: "USD" },
+        }],
+      }],
+    };
+    expect(planAmexSync({
+      envelope: invalidTargetEnvelope,
+      context: decemberContext,
+      userId,
+      now: decemberNow,
+      transitionTime: decemberNow,
+    }).rows).toEqual([
+      expect.objectContaining({
+        creditFamilyKey: "american-express-platinum-card:uber-cash",
+        disposition: "skipped",
+        reason: "amount_incompatible",
+        after: null,
+      }),
+      expect.objectContaining({
+        creditFamilyKey: "american-express-platinum-card:uber-cash-december-bonus",
+        disposition: "skipped",
+        reason: "amount_incompatible",
+        after: null,
+      }),
+    ]);
+  });
+
+  it("enforces the $15 ceiling for Jan-Nov Platinum Uber Cash rows", () => {
+    const julyNow = new Date("2026-07-15T12:00:00.000Z");
+    const makeJulyUberEnvelope = (amount: string) => source({
+      providerTitle: "Uber Cash",
+      sourceCreditKey: "american-express-platinum-card:uber-cash",
+      creditFamilyKey: "american-express-platinum-card:uber-cash",
+      sourcePeriod: { kind: "calendar_date_range", startDate: "2026-07-01", endDate: "2026-07-31", timeZone: "UTC" },
+      earnedOrUsed: { value: amount, unit: "USD", currency: "USD" },
+      targetOrLimit: { value: "15.00", unit: "USD", currency: "USD" },
+      completionState: null,
+    });
+    const julyContext = destination();
+    const julyStatus = {
+      ...julyContext.cards[0].predefinedCard!.benefits[0].statuses[0],
+      id: "status-uber-july",
+      predefinedBenefitId: "benefit-uber-monthly",
+      cycleStartDate: new Date("2026-07-01T00:00:00.000Z"),
+      cycleEndDate: new Date("2026-07-31T00:00:00.000Z"),
+    };
+    julyContext.cards[0].predefinedCard!.benefits = [{
+      ...julyContext.cards[0].predefinedCard!.benefits[0],
+      id: "benefit-uber-monthly",
+      catalogKey: "benefit:american-express-platinum-card:uber-cash:calendar-month",
+      creditFamilyKey: "american-express-platinum-card:uber-cash",
+      periodKey: "calendar-month",
+      maxAmount: 15,
+      statuses: [julyStatus],
+    }];
+
+    expect(planAmexSync({
+      envelope: makeJulyUberEnvelope("15.00"),
+      context: julyContext,
+      userId,
+      now: julyNow,
+      transitionTime: julyNow,
+    }).rows).toEqual([
+      expect.objectContaining({
+        creditFamilyKey: "american-express-platinum-card:uber-cash",
+        disposition: "proposed",
+        reason: "proposed_update",
+        after: expect.objectContaining({ usedAmount: 15 }),
+      }),
+    ]);
+
+    for (const overLimit of ["15.01", "20.00", "35.01"]) {
+      expect(planAmexSync({
+        envelope: makeJulyUberEnvelope(overLimit),
+        context: julyContext,
+        userId,
+        now: julyNow,
+        transitionTime: julyNow,
+      }).rows).toEqual([
+        expect.objectContaining({
+          creditFamilyKey: "american-express-platinum-card:uber-cash",
+          disposition: "skipped",
+          reason: "amount_incompatible",
+          after: null,
+        }),
+      ]);
+    }
+  });
+
   it("preserves each omitted authoritative field while applying the other", () => {
     const amountOnly = plan(source({ completionState: null, earnedOrUsed: { value: "0", unit: "USD", currency: "USD" } }), destination({ usedAmount: 25, completed: true, completedAt: new Date("2026-07-10T00:00:00.000Z") })).rows[0];
     expect(amountOnly.after).toMatchObject({ usedAmount: 0, isCompleted: true, completedAt: "2026-07-10T00:00:00.000Z" });
