@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { Metadata } from 'next';
-import { getPublicStaticCards } from '@/lib/static-catalog';
+import { benefitUsageWays, getPublicStaticCards } from '@/lib/static-catalog';
 import { buildYearEndRescue, rescueYear } from '@/lib/year-end-rescue';
 import YearEndRescueClient from './YearEndRescueClient';
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function ExpiringPage() {
   const now = new Date();
   const cards = getPublicStaticCards();
-  const rescue = buildYearEndRescue(cards, rescueYear(now));
+  const rescue = buildYearEndRescue(cards, rescueYear(now), benefitUsageWays);
   const pickerCards = cards
     .filter((card) => rescue.credits.some((credit) => credit.cardCatalogKey === card.catalogKey)
       || rescue.anniversaryCredits.some((entry) => entry.cardCatalogKey === card.catalogKey))

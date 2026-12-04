@@ -17,6 +17,7 @@ const publicSurfaceFiles = [
   'src/app/expiring/page.tsx',
   'src/app/expiring/YearEndRescueClient.tsx',
   'src/lib/year-end-rescue.ts',
+  'src/lib/year-end-rescue-export.ts',
   'src/app/integrations/amex-sync/setup/page.tsx',
   'src/app/sitemap.ts',
   'src/components/SupportedCreditCards.tsx',

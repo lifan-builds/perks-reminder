@@ -6,9 +6,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
+  ArrowDownTrayIcon,
   ArrowRightIcon,
+  CalendarDaysIcon,
   CheckIcon,
+  LinkIcon,
   MagnifyingGlassIcon,
+  ShareIcon,
   UserGroupIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
@@ -17,14 +21,32 @@ import InkStamp from '@/components/art/InkStamp';
 import { cn } from '@/lib/utils';
 import {
   chargeByDate,
+  creditSafeByDate,
   daysUntil,
   DEFAULT_POSTING_BUFFER_DAYS,
+  isSlowPostingCredit,
   POSTING_BUFFER_OPTIONS,
   RESCUE_WINDOW_LABEL,
-  type RescueCredit,
+  SLOW_POSTING_BUFFER_DAYS,
   type RescueWindow,
   type YearEndRescue,
 } from '@/lib/year-end-rescue';
+import {
+  buildRescueCardSummary,
+  buildRescueIcsCalendar,
+  buildRescueShareUrl,
+  formatRescueMoney,
+  formatShortUtcDay,
+  parseRescueQueryParams,
+  renderRescueCardPngDataUrl,
+  RESCUE_CARD_HEIGHT,
+  RESCUE_CARD_WIDTH,
+  RESCUE_WINDOW_ORDER,
+  serializeRescueQueryParams,
+  type RescuePlayerFilter,
+  type RescueWalletSlot,
+  type ScopedRescueCredit,
+} from '@/lib/year-end-rescue-export';
 
 interface PickerCard {
   catalogKey: string;
@@ -39,14 +61,6 @@ interface YearEndRescueClientProps {
   nowIso: string;
 }
 
-type RescuePlayerFilter = 'ALL' | 'P1' | 'P2';
-type RescueWalletSlot = 'P1' | 'P2';
-
-interface PlayerScopedRescueCredit extends RescueCredit {
-  instanceKey: string;
-  playerLabel: RescueWalletSlot | null;
-}
-
 const QUICK_PICKS = [
   'card:american-express-platinum-card',
   'card:csr',
@@ -56,26 +70,20 @@ const QUICK_PICKS = [
   'card:citi-strata-elite',
 ];
 
-const WINDOW_ORDER: RescueWindow[] = ['december', 'q4', 'h2', 'calendar-year'];
 const STORAGE_KEY = 'perks-reminder:year-end-rescue';
 const emptySubscribe = () => () => {};
 
-const money = (amount: number) =>
-  amount.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: amount % 1 ? 2 : 0,
-  });
-
-function shortDay(isoDay: string) {
-  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-const slugOf = (catalogKey: string) => catalogKey.slice('card:'.length);
 
 function readInitialRescueState(
   cards: PickerCard[],
@@ -101,44 +109,32 @@ function readInitialRescueState(
       windowFilter: 'all',
     };
   }
-  const params = new URLSearchParams(window.location.search);
-  const fromUrl = params
-    .get('cards')
-    ?.split(',')
-    .filter(Boolean)
-    .map((slug) => `card:${slug}`);
-  const fromUrlP2 = params
-    .get('p2')
-    ?.split(',')
-    .filter(Boolean)
-    .map((slug) => `card:${slug}`);
+  const known = new Set(cards.map((card) => card.catalogKey));
+  const parsedUrl = parseRescueQueryParams(window.location.search, known);
   let fromStorage: { cards?: string[]; p2?: string[]; buffer?: number } = {};
   try {
     fromStorage = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
   } catch {
     fromStorage = {};
   }
-  const known = new Set(cards.map((card) => card.catalogKey));
-  const selected = (fromUrl ?? fromStorage.cards ?? []).filter((key) => known.has(key));
-  const p2Selected = (fromUrlP2 ?? (fromUrl ? [] : fromStorage.p2 ?? [])).filter((key) =>
-    known.has(key)
-  );
-  const urlPlayer = params.get('player')?.toUpperCase();
-  const playerFilter: RescuePlayerFilter =
-    urlPlayer === 'P1' || urlPlayer === 'P2' ? urlPlayer : 'ALL';
-  const urlBuffer = Number(params.get('buffer'));
-  const nextBuffer = POSTING_BUFFER_OPTIONS.find(
-    (option) => option === (urlBuffer || fromStorage.buffer)
-  );
-  const urlWindow = params.get('window') as RescueWindow | null;
+  const selected = parsedUrl.hasCardsParam
+    ? parsedUrl.selected
+    : (fromStorage.cards ?? []).filter((key) => known.has(key));
+  const p2Selected = parsedUrl.hasP2Param
+    ? parsedUrl.p2Selected
+    : parsedUrl.hasCardsParam
+      ? []
+      : (fromStorage.p2 ?? []).filter((key) => known.has(key));
+  const storedBuffer = POSTING_BUFFER_OPTIONS.find((option) => option === fromStorage.buffer);
+
   return {
     now: new Date(),
     selected,
     p2Selected,
-    householdOpen: p2Selected.length > 0 || playerFilter !== 'ALL',
-    playerFilter,
-    buffer: nextBuffer ?? DEFAULT_POSTING_BUFFER_DAYS,
-    windowFilter: urlWindow && WINDOW_ORDER.includes(urlWindow) ? urlWindow : 'all',
+    householdOpen: p2Selected.length > 0 || parsedUrl.playerFilter !== 'ALL',
+    playerFilter: parsedUrl.playerFilter,
+    buffer: parsedUrl.buffer ?? storedBuffer ?? DEFAULT_POSTING_BUFFER_DAYS,
+    windowFilter: parsedUrl.windowFilter,
   };
 }
 
@@ -167,19 +163,21 @@ function YearEndRescueContent({
   const [buffer, setBuffer] = useState<number>(initialState.buffer);
   const [windowFilter, setWindowFilter] = useState<RescueWindow | 'all'>(initialState.windowFilter);
   const [query, setQuery] = useState('');
+  const [icsFeedback, setIcsFeedback] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
 
   const hasHouseholdCards = householdOpen || p2Selected.length > 0;
 
   useEffect(() => {
     if (!hydrated) return;
-    const params = new URLSearchParams();
-    if (selected.length) params.set('cards', selected.map(slugOf).join(','));
-    if (p2Selected.length) params.set('p2', p2Selected.map(slugOf).join(','));
-    if (p2Selected.length > 0 && playerFilter !== 'ALL') {
-      params.set('player', playerFilter);
-    }
-    if (buffer !== DEFAULT_POSTING_BUFFER_DAYS) params.set('buffer', String(buffer));
-    if (windowFilter !== 'all') params.set('window', windowFilter);
+    const params = serializeRescueQueryParams({
+      selected,
+      p2Selected,
+      playerFilter,
+      buffer,
+      windowFilter,
+    });
     const search = params.toString();
     window.history.replaceState(
       null,
@@ -191,6 +189,15 @@ function YearEndRescueContent({
       JSON.stringify({ cards: selected, p2: p2Selected, buffer })
     );
   }, [hydrated, selected, p2Selected, playerFilter, buffer, windowFilter]);
+
+  useEffect(() => {
+    if (!shareOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShareOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [shareOpen]);
 
   const chargeBy = chargeByDate(rescue.year, buffer);
   const daysToChargeBy = daysUntil(now, chargeBy);
@@ -204,7 +211,7 @@ function YearEndRescueContent({
 
   const anySelected = selected.length > 0 || p2Selected.length > 0;
 
-  const scoped = useMemo((): PlayerScopedRescueCredit[] => {
+  const scoped = useMemo((): ScopedRescueCredit[] => {
     if (!anySelected) {
       return rescue.credits.map((credit) => ({
         ...credit,
@@ -223,7 +230,7 @@ function YearEndRescueContent({
         }));
     }
 
-    const combined: PlayerScopedRescueCredit[] = [];
+    const combined: ScopedRescueCredit[] = [];
     if (playerFilter === 'ALL' || playerFilter === 'P1') {
       for (const credit of rescue.credits) {
         if (p1Set.has(credit.cardCatalogKey)) {
@@ -309,6 +316,117 @@ function YearEndRescueContent({
 
   const urgent = daysToChargeBy <= 7;
   const pastChargeBy = daysToChargeBy < 0;
+
+  const shareOrigin = hydrated ? window.location.origin : undefined;
+  const shareUrl = useMemo(
+    () =>
+      buildRescueShareUrl(
+        {
+          selected,
+          p2Selected,
+          playerFilter,
+          buffer,
+          windowFilter,
+        },
+        shareOrigin
+      ),
+    [selected, p2Selected, playerFilter, buffer, windowFilter, shareOrigin]
+  );
+
+  const selectedCardNames = useMemo(() => {
+    const keys = hasHouseholdCards
+      ? playerFilter === 'P1'
+        ? selected
+        : playerFilter === 'P2'
+          ? p2Selected
+          : [...selected, ...p2Selected]
+      : selected;
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const key of keys) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const card = cardByKey.get(key);
+      if (card) names.push(card.name);
+    }
+    return names;
+  }, [hasHouseholdCards, playerFilter, selected, p2Selected, cardByKey]);
+
+  const cardSummary = useMemo(
+    () =>
+      buildRescueCardSummary({
+        credits: visible,
+        year: rescue.year,
+        baseBufferDays: buffer,
+        selectedCardNames,
+        shareUrl,
+        isHousehold: hasHouseholdCards,
+        playerFilter,
+        isPersonalized: anySelected,
+      }),
+    [visible, rescue.year, buffer, selectedCardNames, shareUrl, hasHouseholdCards, playerFilter, anySelected]
+  );
+
+  const sharePngDataUrl = useMemo(() => {
+    if (!hydrated || !shareOpen || visible.length === 0) return null;
+    try {
+      return renderRescueCardPngDataUrl(cardSummary);
+    } catch {
+      return null;
+    }
+  }, [hydrated, shareOpen, visible.length, cardSummary]);
+
+  const slowPostingSafeDay = formatShortUtcDay(chargeByDate(rescue.year, Math.max(buffer, SLOW_POSTING_BUFFER_DAYS)));
+
+  const handleExportIcs = () => {
+    if (visible.length === 0) return;
+    const ics = buildRescueIcsCalendar({
+      credits: visible,
+      year: rescue.year,
+      baseBufferDays: buffer,
+      shareUrl,
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    triggerBlobDownload(blob, `perks-reminder-dec31-rescue-${rescue.year}.ics`);
+    setIcsFeedback(`Downloaded .ics with ${visible.length} reminder${visible.length === 1 ? '' : 's'}`);
+  };
+
+  const handleDownloadPng = () => {
+    if (!sharePngDataUrl) return;
+    const [, base64] = sharePngDataUrl.split(',');
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: 'image/png' });
+    triggerBlobDownload(blob, `perks-reminder-dec31-rescue-card-${rescue.year}.png`);
+  };
+
+  const handleCopyShareLink = async () => {
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const input = document.createElement('textarea');
+      input.value = shareUrl;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      input.remove();
+    }
+    setCopyStatus('copied');
+    window.setTimeout(() => setCopyStatus('idle'), 2500);
+  };
 
   return (
     <div className="-mx-4 -my-8">
@@ -490,7 +608,7 @@ function YearEndRescueContent({
               <div>
                 <p className="field-label">Charge by</p>
                 <p className="font-display mt-2 text-6xl leading-none text-foreground sm:text-7xl">
-                  <time dateTime={chargeBy}>{shortDay(chargeBy)}</time>
+                  <time dateTime={chargeBy}>{formatShortUtcDay(chargeBy)}</time>
                 </p>
                 <p
                   className={cn(
@@ -555,7 +673,7 @@ function YearEndRescueContent({
                       : 'At stake on your cards'
                     : 'Across the catalog'}
                 </dt>
-                <dd className="font-display mt-1 text-3xl text-foreground tabular">{money(total)}</dd>
+                <dd className="font-display mt-1 text-3xl text-foreground tabular">{formatRescueMoney(total)}</dd>
               </div>
               <div>
                 <dt className="field-label">Credits</dt>
@@ -567,6 +685,45 @@ function YearEndRescueContent({
                 </dd>
               </div>
             </dl>
+
+            <div className="mt-5 border-t border-border pt-5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={visible.length === 0}
+                  onClick={handleExportIcs}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/10 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <CalendarDaysIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Export .ics Calendar</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={visible.length === 0}
+                  onClick={() => {
+                    setCopyStatus('idle');
+                    setShareOpen(true);
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <ShareIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Share Rescue Card</span>
+                </button>
+              </div>
+              <p className="mt-2.5 text-xs leading-5 text-muted-foreground">
+                Zero login · Slow-posting merchants (Saks, Dell, travel) auto-set to {slowPostingSafeDay} in your calendar.
+              </p>
+              {icsFeedback && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-visa"
+                >
+                  <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {icsFeedback}
+                </p>
+              )}
+            </div>
           </aside>
         </div>
       </section>
@@ -621,7 +778,7 @@ function YearEndRescueContent({
             </p>
           </div>
           <div role="group" aria-label="Filter by window" className="flex flex-wrap gap-1.5">
-            {(['all', ...WINDOW_ORDER] as const).map((value) => {
+            {(['all', ...RESCUE_WINDOW_ORDER] as const).map((value) => {
               const count =
                 value === 'all'
                   ? scoped.length
@@ -657,7 +814,10 @@ function YearEndRescueContent({
           </div>
         ) : (
           <ol className="mt-8 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-            {visible.map((credit) => (
+            {visible.map((credit) => {
+              const creditChargeBy = creditSafeByDate(credit, rescue.year, buffer);
+              const slowPosting = isSlowPostingCredit(credit);
+              return (
               <li
                 key={credit.instanceKey}
                 className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-5"
@@ -688,8 +848,11 @@ function YearEndRescueContent({
                     <span className="text-muted-foreground">
                       Valid until <time dateTime={`${rescue.year}-12-31`}>Dec 31</time>
                     </span>
-                    <span className={cn('font-semibold', urgent ? 'text-stamp' : 'text-foreground')}>
-                      Charge by <time dateTime={chargeBy}>{shortDay(chargeBy)}</time>
+                    <span className={cn('font-semibold', urgent || slowPosting ? 'text-stamp' : 'text-foreground')}>
+                      Charge by <time dateTime={creditChargeBy}>{formatShortUtcDay(creditChargeBy)}</time>
+                      {slowPosting && (
+                        <span className="ml-1 font-normal text-muted-foreground">(slow posting)</span>
+                      )}
                     </span>
                     {credit.endsForGood && (
                       <span className="rounded-full border border-stamp/40 bg-stamp-wash px-2 py-0.5 font-semibold text-stamp">
@@ -705,7 +868,7 @@ function YearEndRescueContent({
                 </div>
                 <div className="col-span-2 flex items-center justify-between gap-4 border-t border-border pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
                   <p className="font-display text-2xl leading-none text-foreground tabular">
-                    {credit.amount > 0 ? money(credit.amount) : 'Certificate'}
+                    {credit.amount > 0 ? formatRescueMoney(credit.amount) : 'Certificate'}
                   </p>
                   {credit.usageGuide && (
                     <Link
@@ -718,7 +881,8 @@ function YearEndRescueContent({
                   )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ol>
         )}
 
@@ -748,6 +912,102 @@ function YearEndRescueContent({
           </div>
         </div>
       </section>
+
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShareOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rescue-share-dialog-title"
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="field-label">Shareable rescue card</p>
+                <h2
+                  id="rescue-share-dialog-title"
+                  className="font-display mt-1 text-2xl text-foreground sm:text-3xl"
+                >
+                  Dec 31 Unclaimed Credits
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close share rescue card"
+                onClick={() => setShareOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <XMarkIcon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-xl border border-border bg-muted/40">
+              {sharePngDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- Client-generated data:image/png canvas preview.
+                <img
+                  src={sharePngDataUrl}
+                  alt={`Dec 31 Unclaimed Credits summary card: ${formatRescueMoney(cardSummary.totalAmount)} across ${cardSummary.cardCount} card${cardSummary.cardCount === 1 ? '' : 's'}`}
+                  width={RESCUE_CARD_WIDTH}
+                  height={RESCUE_CARD_HEIGHT}
+                  className="block h-auto w-full"
+                />
+              ) : (
+                <div className="p-8 text-center text-sm text-muted-foreground">
+                  Unable to preview PNG in this browser.
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <label htmlFor="rescue-share-url" className="field-label">
+                Deep-link URL (pre-selects your cards)
+              </label>
+              <input
+                id="rescue-share-url"
+                type="text"
+                readOnly
+                value={shareUrl}
+                onFocus={(event) => event.currentTarget.select()}
+                className="mt-1.5 h-10 w-full rounded-lg border border-input bg-muted/50 px-3 font-mono text-xs text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
+              />
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+              >
+                {copyStatus === 'copied' ? (
+                  <>
+                    <CheckIcon className="h-4 w-4 text-visa" aria-hidden="true" />
+                    <span>Copied Share Link</span>
+                  </>
+                ) : (
+                  <>
+                    <LinkIcon className="h-4 w-4" aria-hidden="true" />
+                    <span>Copy Share Link</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={!sharePngDataUrl}
+                onClick={handleDownloadPng}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/10 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+                <span>Download PNG</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

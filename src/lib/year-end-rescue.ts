@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import type { PublicStaticBenefit, PublicStaticCard } from './static-catalog';
+import type { PublicStaticBenefit, PublicStaticCard, StaticBenefitUsageWay } from './static-catalog';
 
 /**
  * Year-End Rescue: which credits close on Dec 31, and the last safe day to
@@ -14,6 +14,7 @@ import type { PublicStaticBenefit, PublicStaticCard } from './static-catalog';
  */
 
 export const DEFAULT_POSTING_BUFFER_DAYS = 4;
+export const SLOW_POSTING_BUFFER_DAYS = 7;
 export const POSTING_BUFFER_OPTIONS = [2, 4, 7] as const;
 /** The dashboard shows the rescue banner from this day (UTC) through Dec 31. */
 export const RESCUE_SEASON_START = { month: 11, day: 1 } as const;
@@ -43,6 +44,8 @@ export interface RescueCredit {
   /** A scheduled Jan 1 change worth knowing before spending. */
   changeNote: string | null;
   usageGuide: { slug: string; title: string } | null;
+  /** Short actionable trigger instructions derived from the matching usage guide. */
+  triggerInstructions?: string | null;
 }
 
 export interface RescueAnniversarySummary {
@@ -64,6 +67,57 @@ export function rescueYear(now: Date): number {
 
 export function yearEndDeadline(year: number): Date {
   return new Date(Date.UTC(year + 1, 0, 1) - 1);
+}
+
+const SLOW_POSTING_GUIDE_SLUGS = new Set([
+  'saks-credit',
+  'lululemon-credit',
+  'oura-credit',
+  'citi-splurge-credit',
+  'airline-fee-credits',
+  'amex-fhr-thc-hotel-credit',
+  'hilton-property-credits',
+  'chase-the-edit-hotel-credit',
+  'citi-travel-hotel-benefit',
+  'hotel-credits',
+  'travel-portal-credits',
+  'delta-stays-credit',
+  'united-hotel-travel-credits',
+]);
+
+const SLOW_POSTING_DESCRIPTION_PATTERN =
+  /\b(saks|dell|lululemon|oura|splurge|giftcards\.com|airline fee|flight credit|hotel (credit|benefit)|resort credit|vacations credit|car rental)\b/i;
+
+/**
+ * Credits tied to shipped retail, airline incidentals, or prepaid hotel/travel portals
+ * frequently settle 5-7 days after checkout and need an earlier safe-by post buffer.
+ */
+export function isSlowPostingCredit(
+  credit: Pick<RescueCredit, 'description' | 'usageGuide'>
+): boolean {
+  if (credit.usageGuide && SLOW_POSTING_GUIDE_SLUGS.has(credit.usageGuide.slug)) {
+    return true;
+  }
+  return SLOW_POSTING_DESCRIPTION_PATTERN.test(credit.description);
+}
+
+/** Posting buffer (in days before Dec 31) for a specific credit. */
+export function creditPostingBufferDays(
+  credit: Pick<RescueCredit, 'description' | 'usageGuide'>,
+  baseBufferDays: number = DEFAULT_POSTING_BUFFER_DAYS
+): number {
+  return isSlowPostingCredit(credit)
+    ? Math.max(baseBufferDays, SLOW_POSTING_BUFFER_DAYS)
+    : baseBufferDays;
+}
+
+/** Last safe day (YYYY-MM-DD) to charge a specific credit so it posts before Jan 1. */
+export function creditSafeByDate(
+  credit: Pick<RescueCredit, 'description' | 'usageGuide'>,
+  year: number,
+  baseBufferDays: number = DEFAULT_POSTING_BUFFER_DAYS
+): string {
+  return chargeByDate(year, creditPostingBufferDays(credit, baseBufferDays));
 }
 
 /** Last day (YYYY-MM-DD) to make a purchase so it posts before the window closes. */
@@ -121,11 +175,23 @@ function isAnniversaryCredit(benefit: PublicStaticBenefit): boolean {
   return benefit.frequency === 'YEARLY' && benefit.cycleAlignment !== 'CALENDAR_FIXED';
 }
 
-export function buildYearEndRescue(cards: readonly PublicStaticCard[], year: number): YearEndRescue {
+export function buildYearEndRescue(
+  cards: readonly PublicStaticCard[],
+  year: number,
+  usageWays?: readonly Pick<StaticBenefitUsageWay, 'slug' | 'description' | 'tips'>[]
+): YearEndRescue {
   const lastDay = `${year}-12-31`;
   const nextYear = `${year + 1}-01-01`;
   const credits: RescueCredit[] = [];
   const anniversaryCredits: RescueAnniversarySummary[] = [];
+  const guideInstructionsBySlug = new Map<string, string>();
+  if (usageWays) {
+    for (const way of usageWays) {
+      const tips = way.tips.filter(Boolean).slice(0, 2);
+      const summary = tips.length > 0 ? tips.join('. ').replace(/\.\.+/g, '.') : way.description;
+      if (summary) guideInstructionsBySlug.set(way.slug, summary);
+    }
+  }
 
   for (const card of cards) {
     let anniversaryCount = 0;
@@ -139,6 +205,9 @@ export function buildYearEndRescue(cards: readonly PublicStaticCard[], year: num
       const window = yearEndWindow(benefit);
       if (!window) continue;
       const change = benefit.upcomingChanges?.find((candidate) => candidate.effectiveOn === nextYear);
+      const triggerInstructions = benefit.usageWay
+        ? (guideInstructionsBySlug.get(benefit.usageWay.slug) ?? null)
+        : null;
       credits.push({
         key: benefit.catalogKey,
         cardCatalogKey: card.catalogKey,
@@ -152,6 +221,7 @@ export function buildYearEndRescue(cards: readonly PublicStaticCard[], year: num
         endsForGood: benefit.sunsetAfter === lastDay,
         changeNote: change ? change.summary : null,
         usageGuide: benefit.usageWay,
+        triggerInstructions,
       });
     }
     if (anniversaryCount > 0) anniversaryCredits.push({ cardCatalogKey: card.catalogKey, count: anniversaryCount });
