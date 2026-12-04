@@ -6,6 +6,12 @@ import {
   matchesPlayerFilter,
   resolveCardPlayerLabel,
 } from '@/lib/household-players';
+import {
+  CREDIT_FAMILY_RULES,
+  isStatementReimbursedBenefit,
+  significantTokens,
+  type CreditFamilyRule,
+} from './credit-families';
 import type {
   ParsedStatementCreditLine,
   ReconcilerAmbiguousCredit,
@@ -43,334 +49,6 @@ export interface ReconcilableBenefitStatusInput {
   };
 }
 
-interface CreditFamilyRule {
-  id: string;
-  label: string;
-  statementPattern: RegExp;
-  benefitPattern: RegExp;
-  issuerHint?: string;
-  /** Allows small sales-tax overage on membership statement credits (e.g. Walmart+ $12.95 + tax). */
-  allowSalesTaxOverage?: boolean;
-}
-
-const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
-  {
-    id: 'saks',
-    label: 'Saks Fifth Avenue credit',
-    statementPattern: /\bsaks\b/i,
-    benefitPattern: /\bsaks\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'lululemon',
-    label: 'Lululemon credit',
-    statementPattern: /\blululemon\b/i,
-    benefitPattern: /\blululemon\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'dunkin',
-    label: 'Dunkin credit',
-    statementPattern: /\bdunkin\b/i,
-    benefitPattern: /\bdunkin\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'resy',
-    label: 'Resy dining credit',
-    statementPattern: /\bresy\b/i,
-    benefitPattern: /\bresy\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'digital-entertainment',
-    label: 'Digital Entertainment credit',
-    statementPattern:
-      /\b(?:digital\s+entertainment|(?:disney\s*\+?|hulu|espn\s*\+?|peacock|nytimes|new\s+york\s+times|wsj|wall\s+street\s+journal|youtube)\s*(?:credit|rebate)?)\b/i,
-    benefitPattern: /\bdigital\s+entertainment\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'walmart-plus',
-    label: 'Walmart+ membership credit',
-    statementPattern: /\bwalmart(?:\s*\+|\s+plus\b)/i,
-    benefitPattern: /\bwalmart(?:\s*\+|\s+plus\b)/i,
-    issuerHint: 'American Express',
-    allowSalesTaxOverage: true,
-  },
-  {
-    id: 'uber-one',
-    label: 'Uber One membership credit',
-    statementPattern: /\buber\s+one\b/i,
-    benefitPattern: /\buber\s+one\b/i,
-    allowSalesTaxOverage: true,
-  },
-  {
-    id: 'clear',
-    label: 'CLEAR+ membership credit',
-    statementPattern: /\bclear(?:\s*\+|\s+plus\b|me\.com\b|\s+membership\b|\s+credit\b)/i,
-    benefitPattern: /\bclear(?:\s*\+|\s+plus\b|\b)/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'equinox',
-    label: 'Equinox credit',
-    statementPattern: /\bequinox\b/i,
-    benefitPattern: /\bequinox\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'oura',
-    label: 'Oura Ring credit',
-    statementPattern: /\boura\b/i,
-    benefitPattern: /\boura\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'dell',
-    label: 'Dell Technologies credit',
-    statementPattern: /\bdell\b/i,
-    benefitPattern: /\bdell\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'adobe',
-    label: 'Adobe credit',
-    statementPattern: /\badobe\b/i,
-    benefitPattern: /\badobe\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'indeed',
-    label: 'Indeed credit',
-    statementPattern: /\bindeed\b/i,
-    benefitPattern: /\bindeed\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'wireless',
-    label: 'Wireless bill credit',
-    statementPattern: /\bwireless\b/i,
-    benefitPattern: /\bwireless\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'chatgpt',
-    label: 'ChatGPT / OpenAI credit',
-    statementPattern: /\b(?:chatgpt|openai)\b/i,
-    benefitPattern: /\b(?:chatgpt|openai)\b/i,
-  },
-  {
-    id: 'flexible-business',
-    label: 'Flexible Business credit',
-    statementPattern: /\b(?:flexible\s+business|fedex.*credit|office\s+supply.*credit)\b/i,
-    benefitPattern: /\bflexible\s+business\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'one-ap',
-    label: 'One AP statement credit',
-    statementPattern: /\bone\s+ap\b/i,
-    benefitPattern: /\bone\s+ap\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'fhr-hotel',
-    label: 'Amex FHR / THC hotel credit',
-    statementPattern:
-      /\b(?:platinum\s+hotel|fine\s+hotels|fhr|hotel\s+collection|amex\s+hotel\s+credit)\b/i,
-    benefitPattern: /\b(?:fhr|thc|semi-annual\s+hotel\s+credit)\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'the-edit',
-    label: 'Chase The Edit hotel credit',
-    statementPattern: /\bthe\s+edit\b/i,
-    benefitPattern: /\bthe\s+edit\b/i,
-    issuerHint: 'Chase',
-  },
-  {
-    id: 'hilton',
-    label: 'Hilton credit',
-    statementPattern: /\bhilton\b/i,
-    benefitPattern: /\bhilton\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'delta-stays',
-    label: 'Delta Stays credit',
-    statementPattern: /\bdelta\s+stays\b/i,
-    benefitPattern: /\bdelta\s+stays\b/i,
-    issuerHint: 'American Express',
-  },
-  {
-    id: 'stubhub',
-    label: 'StubHub credit',
-    statementPattern: /\bstubhub\b/i,
-    benefitPattern: /\bstubhub\b/i,
-    issuerHint: 'Chase',
-  },
-  {
-    id: 'doordash',
-    label: 'DoorDash credit',
-    statementPattern: /\bdoordash\b/i,
-    benefitPattern: /\bdoordash\b/i,
-    issuerHint: 'Chase',
-  },
-  {
-    id: 'instacart',
-    label: 'Instacart credit',
-    statementPattern: /\binstacart\b/i,
-    benefitPattern: /\binstacart\b/i,
-  },
-  {
-    id: 'lyft',
-    label: 'Lyft / rideshare credit',
-    statementPattern: /\blyft\b/i,
-    benefitPattern: /\b(?:lyft|rideshare)\b/i,
-  },
-  {
-    id: 'rideshare',
-    label: 'Rideshare credit',
-    statementPattern: /\brideshare\b/i,
-    benefitPattern: /\brideshare\b/i,
-  },
-  {
-    id: 'blacklane',
-    label: 'Blacklane credit',
-    statementPattern: /\bblacklane\b/i,
-    benefitPattern: /\bblacklane\b/i,
-    issuerHint: 'Citi',
-  },
-  {
-    id: 'splurge',
-    label: 'Splurge credit',
-    statementPattern: /\bsplurge\b/i,
-    benefitPattern: /\bsplurge\b/i,
-    issuerHint: 'Citi',
-  },
-  {
-    id: 'citi-hotel',
-    label: 'Citi Travel hotel benefit',
-    statementPattern: /\b(?:citi\s+travel|annual\s+hotel\s+benefit|hotel\s+benefit)\b/i,
-    benefitPattern: /\b(?:citi\s+travel|annual\s+hotel\s+benefit)\b/i,
-    issuerHint: 'Citi',
-  },
-  {
-    id: 'apple-subscriptions',
-    label: 'Apple Subscriptions credit',
-    statementPattern: /\bapple\s+(?:subscriptions?|tv|music)\b/i,
-    benefitPattern: /\bapple\s+subscriptions?\b/i,
-    allowSalesTaxOverage: true,
-  },
-  {
-    id: 'peloton',
-    label: 'Peloton credit',
-    statementPattern: /\bpeloton\b/i,
-    benefitPattern: /\bpeloton\b/i,
-  },
-  {
-    id: 'security-screening',
-    label: 'Global Entry / TSA PreCheck credit',
-    statementPattern: /\b(?:global\s+entry|tsa\s+precheck|nexus|cbp\s+global)\b/i,
-    benefitPattern: /\b(?:global\s+entry|tsa\s+precheck|security\s+screening)\b/i,
-  },
-  {
-    id: 'airline-flight',
-    label: 'Airline / flight credit',
-    statementPattern:
-      /\b(?:airline\s+fee|flight\s+credit|farelock|(?:united|delta|american|southwest|jetblue|alaska)\s+(?:airlines?|air\s+lines)?\s*(?:fee|incidental|inflight|purchase|travel)?\s*(?:credit|reimbursement))\b/i,
-    benefitPattern:
-      /\b(?:airline\s+fee|flight\s+credit|farelock|southwest\s+annual\s+travel|united\s+(?:travel|purchase)\s+credit|inflight)\b/i,
-  },
-  {
-    id: 'dining',
-    label: 'Dining credit',
-    statementPattern:
-      /\b(?:amex\s+dining|dining\s+(?:statement\s+)?credit|fine\s+dining|sapphire\s+reserve\s+dining|(?:grubhub|cheesecake\s+factory|five\s+guys|goldbelly|wine\.com).*credit|marriott.*dining)\b/i,
-    benefitPattern: /\b(?:monthly\s+dining\s+credit|fine\s+dining\s+credit)\b/i,
-  },
-  {
-    id: 'bilt-hotel',
-    label: 'Bilt hotel / cash credit',
-    statementPattern: /\bbilt\s+(?:travel|hotel|cash)\b/i,
-    benefitPattern: /\bbilt\s+(?:travel|hotel|cash)\b/i,
-    issuerHint: 'Bilt',
-  },
-  {
-    id: 'united-hotels',
-    label: 'United / Renowned Hotels credit',
-    statementPattern: /\b(?:united\s+hotels?|renowned\s+hotels?)\b/i,
-    benefitPattern: /\b(?:united\s+hotels?|renowned\s+hotels?)\b/i,
-  },
-  {
-    id: 'avis-budget',
-    label: 'Avis / Budget rental credit',
-    statementPattern: /\b(?:avis|budget)\b/i,
-    benefitPattern: /\b(?:avis|budget)\b/i,
-  },
-  {
-    id: 'turo',
-    label: 'Turo credit',
-    statementPattern: /\bturo\b/i,
-    benefitPattern: /\bturo\b/i,
-  },
-  {
-    id: 'jsx',
-    label: 'JSX credit',
-    statementPattern: /\bjsx\b/i,
-    benefitPattern: /\bjsx\b/i,
-  },
-  {
-    id: 'google-workspace',
-    label: 'Google Workspace credit',
-    statementPattern: /\bgoogle\s+workspace\b/i,
-    benefitPattern: /\bgoogle\s+workspace\b/i,
-  },
-  {
-    id: 'ziprecruiter',
-    label: 'ZipRecruiter credit',
-    statementPattern: /\bziprecruiter\b/i,
-    benefitPattern: /\bziprecruiter\b/i,
-  },
-  {
-    id: 'giftcards',
-    label: 'Curated Gift Card credit',
-    statementPattern: /\b(?:giftcards\.com|curated\s+gift\s+card)\b/i,
-    benefitPattern: /\b(?:giftcards\.com|curated\s+gift\s+card)\b/i,
-  },
-  {
-    id: 'aa-vacations',
-    label: 'American Airlines Vacations credit',
-    statementPattern: /\b(?:aa|american\s+airlines)\s+vacations\b/i,
-    benefitPattern: /\bamerican\s+airlines\s+vacations\b/i,
-  },
-  {
-    id: 'travel-portal',
-    label: 'Travel credit',
-    statementPattern:
-      /\b(?:annual\s+travel\s+credit|travel\s+credit|chase\s+travel.*credit|capital\s+one\s+travel.*credit|hsbc\s+travel.*credit|hotel\s+credit.*chase\s+travel)\b/i,
-    benefitPattern:
-      /\b(?:annual\s+travel\s+credit|chase\s+travel\s+hotel\s+credit|annual\s+hotel\s+credit.*chase\s+travel)\b/i,
-  },
-];
-
-const STOP_TOKENS = new Set([
-  'the', 'and', 'for', 'via', 'with', 'select', 'annual', 'monthly', 'quarterly',
-  'semi', 'credit', 'credits', 'statement', 'stmt', 'benefit', 'card', 'amex',
-  'american', 'express', 'chase', 'citi', 'capital', 'one', 'up', 'to', 'per',
-  'year', 'month', 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug',
-  'sep', 'oct', 'nov', 'dec', 'through', 'after', 'spend', 'booked', 'direct',
-]);
-
-function significantTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9+]+/g, ' ')
-    .split(/\s+/)
-    .filter((tok) => tok.length >= 3 && !/^\d+$/.test(tok) && !STOP_TOKENS.has(tok));
-}
-
 function compareCardDigits(
   cardDigits: string | null | undefined,
   hintDigits: string | null | undefined
@@ -388,6 +66,12 @@ function compareCardDigits(
   return 'mismatch';
 }
 
+function computeCycleClosesDec31(cycleEndDate: Date | string): boolean {
+  const endDate = new Date(cycleEndDate);
+  if (Number.isNaN(endDate.getTime())) return false;
+  return closesAtYearEnd(endDate, endDate.getUTCFullYear());
+}
+
 function toCardSummary(
   card: NonNullable<ReconcilableBenefitStatusInput['benefit']['creditCard']> | null
 ): ReconcilerCardSummary | null {
@@ -403,10 +87,7 @@ function toCardSummary(
   };
 }
 
-function toCandidateBenefit(
-  status: ReconcilableBenefitStatusInput,
-  year: number
-): ReconcilerCandidateBenefit {
+function toCandidateBenefit(status: ReconcilableBenefitStatusInput): ReconcilerCandidateBenefit {
   const startIso = new Date(status.cycleStartDate).toISOString();
   const endIso = new Date(status.cycleEndDate).toISOString();
   return {
@@ -419,7 +100,7 @@ function toCandidateBenefit(
     isCompleted: status.isCompleted,
     cycleStartDate: startIso,
     cycleEndDate: endIso,
-    closesDec31: closesAtYearEnd(status.cycleEndDate, year),
+    closesDec31: computeCycleClosesDec31(status.cycleEndDate),
     usageWaySlug: status.usageWaySlug ?? null,
     card: toCardSummary(status.benefit.creditCard),
   };
@@ -444,13 +125,41 @@ function isDateWithinCycle(
   return postedMs >= startMs && postedMs <= endMs;
 }
 
-function isStatementReimbursedBenefit(status: ReconcilableBenefitStatusInput): boolean {
-  const maxAmount = status.benefit.maxAmount ?? 0;
-  if (maxAmount <= 0) return false;
-  const desc = status.benefit.description.toLowerCase();
-  // Uber Cash loads directly in the Uber app wallet rather than posting on a statement
-  if (/\buber\s+cash\b/.test(desc)) return false;
-  return true;
+function doesCycleOverlapStatementScope(
+  status: ReconcilableBenefitStatusInput,
+  metadata: StatementMetadata,
+  creditLines: readonly ParsedStatementCreditLine[],
+  referenceDate: Date
+): boolean {
+  const startMs = new Date(status.cycleStartDate).setUTCHours(0, 0, 0, 0);
+  const endMs = new Date(status.cycleEndDate).setUTCHours(23, 59, 59, 999);
+
+  if (metadata.statementPeriodStart && metadata.statementPeriodEnd) {
+    const periodStartMs = Date.parse(`${metadata.statementPeriodStart}T00:00:00.000Z`);
+    const periodEndMs = Date.parse(`${metadata.statementPeriodEnd}T23:59:59.999Z`);
+    if (!Number.isNaN(periodStartMs) && !Number.isNaN(periodEndMs)) {
+      return startMs <= periodEndMs && endMs >= periodStartMs;
+    }
+  }
+
+  if (metadata.statementPeriodEnd) {
+    return isDateWithinCycle(
+      metadata.statementPeriodEnd,
+      status.cycleStartDate,
+      status.cycleEndDate,
+      referenceDate
+    );
+  }
+
+  if (isDateWithinCycle(null, status.cycleStartDate, status.cycleEndDate, referenceDate)) {
+    return true;
+  }
+
+  return creditLines.some(
+    (line) =>
+      Boolean(line.postedDate) &&
+      isDateWithinCycle(line.postedDate, status.cycleStartDate, status.cycleEndDate, referenceDate)
+  );
 }
 
 interface ScoredCandidate {
@@ -479,7 +188,6 @@ function scoreLineAgainstStatus(
     return null;
   }
 
-  // Semantic match via curated family rules or custom benefit token overlap
   let semanticScore = 0;
   let matchedFamily: CreditFamilyRule | null = null;
 
@@ -497,7 +205,8 @@ function scoreLineAgainstStatus(
   // Prevent cross-family false positives (e.g. a Resy line matching a generic Dining credit)
   if (!matchedFamily) {
     const lineTriggeredSpecificFamily = CREDIT_FAMILY_RULES.some(
-      (r) => r.id !== 'travel-portal' && r.id !== 'dining' && r.statementPattern.test(line.description)
+      (r) =>
+        r.id !== 'travel-portal' && r.id !== 'dining' && r.statementPattern.test(line.description)
     );
     if (lineTriggeredSpecificFamily) {
       return null;
@@ -510,11 +219,8 @@ function scoreLineAgainstStatus(
     semanticScore = Math.min(50, shared.length * 22);
   }
 
-  // Amount plausibility check
   const toleranceCap = matchedFamily?.allowSalesTaxOverage ? maxAmount * 1.2 : maxAmount + 0.01;
   if (line.amount > toleranceCap) {
-    // Allow only if semantic match is very strong and within 2x? No: a $500 refund on Saks should not match a $50 credit unless capped, wait:
-    // Actually on Saks/Hilton/Travel, statement credits never exceed the benefit cap! Rejecting > cap avoids matching a $280 merchandise return as a $50 Saks credit!
     return null;
   }
 
@@ -536,7 +242,6 @@ function scoreLineAgainstStatus(
     reasons.push(`partial $${line.amount.toFixed(2)} of $${maxAmount}`);
   }
 
-  // Card / issuer / product / member disambiguation boosts
   if (digitsComparison === 'exact') {
     score += 45;
     reasons.push(`card ending ${card?.lastFourDigits}`);
@@ -553,23 +258,30 @@ function scoreLineAgainstStatus(
     }
   }
 
-  const effectiveIssuer = metadata.detectedIssuer ?? matchedFamily?.issuerHint ?? null;
-  if (effectiveIssuer && card) {
-    if (card.issuer.toLowerCase() === effectiveIssuer.toLowerCase()) {
+  // Soft-score issuer agreement so a merchant mention like "CITI BIKE" or a
+  // multi-issuer paste never hard-rejects a valid card match.
+  const familyIssuer = matchedFamily?.issuerHint ?? null;
+  const headerIssuer = metadata.detectedIssuer ?? null;
+  if (card) {
+    const cardIssuerLower = card.issuer.toLowerCase();
+    if (familyIssuer && cardIssuerLower === familyIssuer.toLowerCase()) {
       score += 12;
-    } else {
-      // Mismatched issuer (e.g. Amex credit line vs Chase card)
-      return null;
+    } else if (headerIssuer && cardIssuerLower === headerIssuer.toLowerCase()) {
+      score += 12;
+    } else if (familyIssuer || headerIssuer) {
+      score -= 15;
     }
   }
 
-  // Amex CSV "Platinum ..." vs Gold / Hilton / Delta card disambiguation
   if (/\bplatinum\b/i.test(line.description) && card && !/\bplatinum\b/i.test(card.name)) {
     score -= 18;
   }
 
   if (line.cardMemberHint && card) {
-    const memberTokens = line.cardMemberHint.toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+    const memberTokens = line.cardMemberHint
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length >= 2);
     const cardOwnerText = `${resolveCardPlayerLabel(card) ?? ''} ${card.nickname ?? ''}`.toLowerCase();
     if (memberTokens.some((tok) => cardOwnerText.includes(tok))) {
       score += 30;
@@ -587,6 +299,10 @@ function scoreLineAgainstStatus(
   };
 }
 
+function hasActiveRecordedUsage(status: ReconcilableBenefitStatusInput): boolean {
+  return status.isCompleted || Math.max(0, status.usedAmount ?? 0) > 0;
+}
+
 export function reconcileStatementCredits(input: {
   metadata: StatementMetadata;
   creditLines: ParsedStatementCreditLine[];
@@ -598,11 +314,9 @@ export function reconcileStatementCredits(input: {
   referenceDate?: Date;
 }): StatementReconcilePreviewResult {
   const referenceDate = input.referenceDate ?? new Date();
-  const year = referenceDate.getUTCFullYear();
   const playerFilter = input.playerFilter ?? ALL_PLAYERS_FILTER;
   const existingClaims = input.existingClaimsByStatusId ?? new Map<string, Set<string>>();
 
-  // Filter candidate statuses by explicit cardId & playerFilter, excluding notUsable
   const scopedStatuses = input.statuses.filter((status) => {
     if (status.isNotUsable) return false;
     if (input.creditCardId) {
@@ -624,9 +338,11 @@ export function reconcileStatementCredits(input: {
   const unmatchedLines: ParsedStatementCreditLine[] = [];
 
   for (const line of input.creditLines) {
-    // Fast path: if this exact lineFingerprint was previously reconciled against one of the scoped statuses, bind directly to it
-    const previouslyClaimedStatus = scopedStatuses.find((s) =>
-      existingClaims.get(s.id)?.has(line.lineFingerprint)
+    // Only bind prior StatementCreditClaim rows when the status still holds active
+    // recorded usage; if the user undid/reset the benefit (usedAmount === 0 && !isCompleted),
+    // allow the credit line to be re-claimed cleanly.
+    const previouslyClaimedStatus = scopedStatuses.find(
+      (s) => hasActiveRecordedUsage(s) && existingClaims.get(s.id)?.has(line.lineFingerprint)
     );
     if (previouslyClaimedStatus) {
       const group = groupedMatches.get(previouslyClaimedStatus.id) ?? {
@@ -663,12 +379,11 @@ export function reconcileStatementCredits(input: {
         line,
         reason:
           'Matches multiple cards in your wallet — select which card or player received this credit.',
-        candidates: tiedAll.map((c) => toCandidateBenefit(c.status, year)),
+        candidates: tiedAll.map((c) => toCandidateBenefit(c.status)),
       });
       continue;
     }
 
-    // If multiple occurrences exist on the SAME card in the same cycle, prefer an incomplete one
     const sameCardTies = candidates.filter(
       (c) =>
         c.status.benefit.creditCard?.id === top.status.benefit.creditCard?.id &&
@@ -728,7 +443,7 @@ export function reconcileStatementCredits(input: {
       alreadyClaimed,
       cycleStartDate: new Date(status.cycleStartDate).toISOString(),
       cycleEndDate: new Date(status.cycleEndDate).toISOString(),
-      closesDec31: closesAtYearEnd(status.cycleEndDate, year),
+      closesDec31: computeCycleClosesDec31(status.cycleEndDate),
       card: toCardSummary(status.benefit.creditCard),
       confidence,
       matchReason: Array.from(reasons).join('; '),
@@ -748,24 +463,21 @@ export function reconcileStatementCredits(input: {
       b.claimableDeltaAmount - a.claimableDeltaAmount
   );
 
-  // Determine which cards are in scope for "Missing / Unposted Credits"
-  const periodAnchorIso = input.metadata.statementPeriodEnd ?? null;
   const missingScopeStatuses = scopedStatuses.filter((status) => {
-    if (status.isCompleted || !isStatementReimbursedBenefit(status)) return false;
-
-    // Must be open during the statement period or at referenceDate
-    const inPeriod = periodAnchorIso
-      ? isDateWithinCycle(periodAnchorIso, status.cycleStartDate, status.cycleEndDate, referenceDate)
-      : isDateWithinCycle(null, status.cycleStartDate, status.cycleEndDate, referenceDate);
-    if (!inPeriod) return false;
+    if (status.isCompleted || !isStatementReimbursedBenefit(status.benefit)) return false;
+    if (!doesCycleOverlapStatementScope(status, input.metadata, input.creditLines, referenceDate)) {
+      return false;
+    }
 
     const card = status.benefit.creditCard;
     if (input.creditCardId) {
       return card?.id === input.creditCardId;
     }
     if (input.metadata.detectedCardDigits && card) {
-      return compareCardDigits(card.lastFourDigits, input.metadata.detectedCardDigits) === 'exact' ||
-        compareCardDigits(card.lastFourDigits, input.metadata.detectedCardDigits) === 'suffix';
+      return (
+        compareCardDigits(card.lastFourDigits, input.metadata.detectedCardDigits) === 'exact' ||
+        compareCardDigits(card.lastFourDigits, input.metadata.detectedCardDigits) === 'suffix'
+      );
     }
     if (matchedCardIds.size > 0 && card) {
       return matchedCardIds.has(card.id);
@@ -806,7 +518,7 @@ export function reconcileStatementCredits(input: {
         remainingAmount,
         cycleStartDate: new Date(status.cycleStartDate).toISOString(),
         cycleEndDate: new Date(status.cycleEndDate).toISOString(),
-        closesDec31: closesAtYearEnd(status.cycleEndDate, year),
+        closesDec31: computeCycleClosesDec31(status.cycleEndDate),
         usageWaySlug: status.usageWaySlug ?? null,
         card: toCardSummary(status.benefit.creditCard),
       };
@@ -819,13 +531,11 @@ export function reconcileStatementCredits(input: {
         b.remainingAmount - a.remainingAmount
     );
 
-  const claimableTotalAmount = Math.round(
-    matchedBenefits.reduce((sum, m) => sum + m.claimableDeltaAmount, 0) * 100
-  ) / 100;
+  const claimableTotalAmount =
+    Math.round(matchedBenefits.reduce((sum, m) => sum + m.claimableDeltaAmount, 0) * 100) / 100;
   const missingDec31 = missingCredits.filter((m) => m.closesDec31);
-  const missingDec31Amount = Math.round(
-    missingDec31.reduce((sum, m) => sum + m.remainingAmount, 0) * 100
-  ) / 100;
+  const missingDec31Amount =
+    Math.round(missingDec31.reduce((sum, m) => sum + m.remainingAmount, 0) * 100) / 100;
 
   return {
     metadata: input.metadata,

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { extractTextFromPdfBuffer } from '@/lib/statement-reconciler/pdf-text';
+import { isValidIsoCalendarDate } from '@/lib/statement-reconciler/parser';
 import {
   extractTextFromScreenshot,
   isScreenshotMimeType,
@@ -19,7 +20,14 @@ import type { StatementSourceFormat } from '@/lib/statement-reconciler/types';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB binary upload cap (PDF / screenshots)
+const MAX_STATEMENT_TEXT_CHARS = 1_000_000; // 1 MB text cap for pasted text & non-PDF text files
+
+const postedDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'postedDate must match YYYY-MM-DD.')
+  .refine(isValidIsoCalendarDate, 'postedDate must be a valid calendar date.')
+  .nullable();
 
 const applyRequestSchema = z.object({
   action: z.literal('apply'),
@@ -31,7 +39,7 @@ const applyRequestSchema = z.object({
           .array(
             z.object({
               lineFingerprint: z.string().min(8).max(128),
-              postedDate: z.string().nullable(),
+              postedDate: postedDateSchema,
               description: z.string().min(1).max(500),
               amount: z.number().finite().positive(),
             })
@@ -46,7 +54,10 @@ const applyRequestSchema = z.object({
 
 const jsonPreviewSchema = z.object({
   action: z.literal('preview').optional().default('preview'),
-  text: z.string().min(1, 'Paste statement lines or upload a file to reconcile.').max(1_000_000),
+  text: z
+    .string()
+    .min(1, 'Paste statement lines or upload a file to reconcile.')
+    .max(MAX_STATEMENT_TEXT_CHARS, 'Statement text exceeds 1 MB limit.'),
   sourceFormat: z.enum(['csv', 'pdf', 'text', 'image']).optional(),
   fileName: z.string().max(255).nullable().optional(),
   playerFilter: z.string().max(50).nullable().optional(),
@@ -66,11 +77,20 @@ export async function POST(request: Request) {
       const formData = await request.formData();
       const file = formData.get('file');
       const pastedText = typeof formData.get('text') === 'string' ? (formData.get('text') as string) : '';
+      if (pastedText.length > MAX_STATEMENT_TEXT_CHARS) {
+        return NextResponse.json(
+          { error: 'Pasted statement text exceeds 1 MB limit.' },
+          { status: 400 }
+        );
+      }
+
       const playerFilter =
-        typeof formData.get('playerFilter') === 'string' ? (formData.get('playerFilter') as string) : null;
+        typeof formData.get('playerFilter') === 'string'
+          ? (formData.get('playerFilter') as string).slice(0, 50)
+          : null;
       const creditCardId =
         typeof formData.get('creditCardId') === 'string' && (formData.get('creditCardId') as string).trim()
-          ? (formData.get('creditCardId') as string).trim()
+          ? (formData.get('creditCardId') as string).trim().slice(0, 64)
           : null;
 
       let extractedText = pastedText.trim();
@@ -110,7 +130,7 @@ export async function POST(request: Request) {
           extractedText = [pdfText, extractedText].filter(Boolean).join('\n');
         } else if (isScreenshotMimeType(mime, fileName)) {
           sourceFormat = 'image';
-          const ocr = await extractTextFromScreenshot(buffer, mime);
+          const ocr = await extractTextFromScreenshot(buffer, mime, fileName);
           if (!ocr.ok) {
             if (!extractedText) {
               return NextResponse.json(
@@ -122,17 +142,37 @@ export async function POST(request: Request) {
             extractedText = [ocr.text, extractedText].filter(Boolean).join('\n');
           }
         } else {
+          if (buffer.byteLength > MAX_STATEMENT_TEXT_CHARS) {
+            return NextResponse.json(
+              { error: 'CSV or text statement exceeds 1 MB limit.' },
+              { status: 400 }
+            );
+          }
+          const fileText = buffer.toString('utf8');
+          if (fileText.length > MAX_STATEMENT_TEXT_CHARS) {
+            return NextResponse.json(
+              { error: 'CSV or text statement exceeds 1 MB limit.' },
+              { status: 400 }
+            );
+          }
           sourceFormat =
             mime.includes('csv') || (fileName && /\.(?:csv|tsv)$/i.test(fileName))
               ? 'csv'
               : 'text';
-          extractedText = [buffer.toString('utf8'), extractedText].filter(Boolean).join('\n');
+          extractedText = [fileText, extractedText].filter(Boolean).join('\n');
         }
       }
 
       if (!extractedText.trim()) {
         return NextResponse.json(
           { error: 'Upload a statement PDF/CSV or paste statement text to reconcile.' },
+          { status: 400 }
+        );
+      }
+
+      if (extractedText.length > MAX_STATEMENT_TEXT_CHARS) {
+        return NextResponse.json(
+          { error: 'Statement text exceeds 1 MB limit.' },
           { status: 400 }
         );
       }
@@ -155,7 +195,7 @@ export async function POST(request: Request) {
       const parsedApply = applyRequestSchema.safeParse(body);
       if (!parsedApply.success) {
         return NextResponse.json(
-          { error: 'Invalid claim selection payload.' },
+          { error: parsedApply.error.errors[0]?.message || 'Invalid claim selection payload.' },
           { status: 400 }
         );
       }
@@ -196,7 +236,7 @@ export async function POST(request: Request) {
     if (message.includes('not found or permission denied')) {
       return NextResponse.json({ error: message }, { status: 403 });
     }
-    if (message.includes('not a valid PDF')) {
+    if (message.includes('not a valid PDF') || message.includes('Invalid postedDate')) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error('Statement reconciliation API error:', error);

@@ -15,14 +15,61 @@ const OCR_SYSTEM_PROMPT =
   'Extract all credit card statement header lines (account ending digits, card product, statement dates) and every transaction or statement credit row verbatim as plain text lines formatted "YYYY-MM-DD  DESCRIPTION  -$AMOUNT" for credits and "+$AMOUNT" for charges. Output plain text lines only, no markdown.';
 
 export function isScreenshotMimeType(mimeType: string, fileName: string | null): boolean {
-  if (/^image\/(?:png|jpeg|jpg|webp)$/i.test(mimeType)) return true;
-  if (fileName && /\.(?:png|jpe?g|webp)$/i.test(fileName)) return true;
+  if (/^image\/(?:png|jpeg|jpg|webp)$/i.test(mimeType.trim())) return true;
+  if (fileName && /\.(?:png|jpe?g|webp)$/i.test(fileName.trim())) return true;
   return false;
+}
+
+export function resolveScreenshotMimeType(
+  mimeType: string,
+  fileName?: string | null,
+  imageBytes?: Buffer
+): 'image/png' | 'image/jpeg' | 'image/webp' {
+  const cleanMime = mimeType.trim().toLowerCase();
+  if (cleanMime === 'image/jpeg' || cleanMime === 'image/jpg') {
+    return 'image/jpeg';
+  }
+  if (cleanMime === 'image/png') {
+    return 'image/png';
+  }
+  if (cleanMime === 'image/webp') {
+    return 'image/webp';
+  }
+
+  if (fileName) {
+    const cleanName = fileName.trim();
+    if (/\.jpe?g$/i.test(cleanName)) return 'image/jpeg';
+    if (/\.webp$/i.test(cleanName)) return 'image/webp';
+    if (/\.png$/i.test(cleanName)) return 'image/png';
+  }
+
+  if (imageBytes && imageBytes.length >= 12) {
+    if (imageBytes[0] === 0xff && imageBytes[1] === 0xd8 && imageBytes[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (
+      imageBytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      imageBytes.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return 'image/webp';
+    }
+  } else if (
+    imageBytes &&
+    imageBytes.length >= 3 &&
+    imageBytes[0] === 0xff &&
+    imageBytes[1] === 0xd8 &&
+    imageBytes[2] === 0xff
+  ) {
+    return 'image/jpeg';
+  }
+
+  return 'image/png';
 }
 
 export async function extractTextFromScreenshot(
   imageBytes: Buffer,
-  mimeType: string
+  mimeType: string,
+  fileName?: string | null
 ): Promise<ScreenshotOcrResult> {
   const geminiKey =
     process.env.GEMINI_API_KEY?.trim() ||
@@ -39,9 +86,7 @@ export async function extractTextFromScreenshot(
     };
   }
 
-  const normalizedMime = /^image\/(?:png|jpeg|webp)$/i.test(mimeType)
-    ? mimeType.toLowerCase()
-    : 'image/png';
+  const normalizedMime = resolveScreenshotMimeType(mimeType, fileName, imageBytes);
   const base64Data = imageBytes.toString('base64');
 
   if (geminiKey) {

@@ -1,335 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { createHash } from 'node:crypto';
 import type {
   ParsedStatementCreditLine,
   StatementMetadata,
   StatementSourceFormat,
 } from './types';
+import {
+  computeLineFingerprint,
+  computeLineFingerprintBaseKey,
+  detectHeaderMetadata,
+  extractDigitsHintFromText,
+  hasExplicitCreditSignal,
+  isBillPaymentOrNoise,
+  isValidIsoCalendarDate,
+  LEADING_DATE_TOKEN_SOURCE,
+  parseCurrencyToken,
+  parseFlexibleStatementDate,
+  TRAILING_AMOUNT_RE,
+  type DetectedHeaderMetadata,
+} from './parsing-primitives';
 
-const MONTH_INDEX: Record<string, number> = {
-  jan: 1, january: 1,
-  feb: 2, february: 2,
-  mar: 3, march: 3,
-  apr: 4, april: 4,
-  may: 5,
-  jun: 6, june: 6,
-  jul: 7, july: 7,
-  aug: 8, august: 8,
-  sep: 9, sept: 9, september: 9,
-  oct: 10, october: 10,
-  nov: 11, november: 11,
-  dec: 12, december: 12,
+export {
+  extractDigitsHintFromText,
+  hasExplicitCreditSignal,
+  isBillPaymentOrNoise,
+  isValidIsoCalendarDate,
+  parseFlexibleStatementDate,
 };
 
-const BILL_PAYMENT_OR_NOISE_PATTERNS: readonly RegExp[] = [
-  /\b(?:online|mobile|automatic|electronic|web|direct\s+debit|ach|phone)\s+(?:payment|pymt)\b/i,
-  /\bautopay\b/i,
-  /\bpayment\s*[-–—]?\s*thank\s+you\b/i,
-  /\bthank\s+you\s*[-–—]?\s*payment\b/i,
-  /\bpayment\s+received\b/i,
-  /\bepayment\b/i,
-  /\bbalance\s+transfer\b/i,
-  /\b(?:previous|opening|new|closing|ending|statement)\s+balance\b/i,
-  /\bminimum\s+payment\s+due\b/i,
-  /\btotal\s+(?:payments|credits|charges|fees|interest|new\s+charges)\b/i,
-  /\b(?:annual|renewal)\s+membership\s+fee\b/i,
-  /\binterest\s+charge\b/i,
-  /\blate\s+payment\s+fee\b/i,
-  /\bcash\s+advance\b/i,
-  /\bcredit\s+limit\b/i,
-  /\bavailable\s+credit\b/i,
-];
-
-const EXPLICIT_CREDIT_DESCRIPTION_RE =
-  /\b(?:statement\s+credit|stmt\s+cr(?:edit)?|benefit\s+credit|fee\s+reimbursement|airline\s+fee|travel\s+credit|dining\s+credit|hotel\s+credit|resort\s+credit|flight\s+credit|rideshare\s+credit|saks\s+(?:fifth\s+ave(?:nue)?\s+)?credit|platinum\s+saks|digital\s+entertainment|resy\s+credit|platinum\s+resy|lululemon\s+credit|platinum\s+lululemon|dunkin['’]?\s+credit|amex\s+dunkin|walmart\+?\s+(?:plus\s+)?(?:membership\s+)?credit|clear\+?\s+(?:plus\s+)?(?:membership\s+)?credit|equinox\s+credit|oura\s+(?:ring\s+)?credit|uber\s+one\s+(?:membership\s+)?credit|dell\s+(?:technologies\s+)?(?:statement\s+)?credit|adobe\s+credit|indeed\s+credit|wireless\s+(?:bill\s+)?credit|flexible\s+business\s+credit|chatgpt\s+(?:business\s+)?credit|delta\s+stays\s+credit|hilton\s+(?:resort|property|quarterly)?\s*credit|doordash\s+(?:credit|promo)|lyft\s+credit|instacart\+?\s+credit|stubhub\s+credit|the\s+edit\s+credit|fine\s+dining\s+credit|splurge\s+credit|blacklane\s+credit|global\s+entry|tsa\s+precheck|nexus\s+(?:fee\s+)?credit|apple\s+subscriptions?\s+credit|peloton\s+credit|united\s+(?:hotels?|travel|purchase)\s+credit|renowned\s+hotels?\s+credit|jsx\s+credit|avis.*credit|budget.*credit|turo\s+credit|google\s+workspace\s+credit|ziprecruiter\s+credit|giftcards\.com\s+credit|vacations\s+credit|bilt\s+(?:travel|hotel|cash)\s+credit|amex\s+[a-z0-9+'&\s]{2,28}\s+credit|platinum\s+[a-z0-9+'&\s]{2,28}\s+credit|rebate|reimbursement)\b/i;
-
-const ISSUER_PATTERNS: ReadonlyArray<[RegExp, string]> = [
-  [/\bamerican\s+express\b|\bamex\b/i, 'American Express'],
-  [/\bchase\b|\bjpmorgan\b/i, 'Chase'],
-  [/\bcapital\s+one\b/i, 'Capital One'],
-  [/\bciti(?:bank|cards)?\b/i, 'Citi'],
-  [/\bbank\s+of\s+america\b|\bbofa\b/i, 'Bank of America'],
-  [/\bu\.?s\.?\s*bank\b/i, 'U.S. Bank'],
-  [/\bwells\s+fargo\b/i, 'Wells Fargo'],
-  [/\bbilt\b/i, 'Bilt'],
-  [/\bhsbc\b/i, 'HSBC'],
-];
-
-const CARD_PRODUCT_PATTERNS: ReadonlyArray<[RegExp, string]> = [
-  [/\bbusiness\s+platinum\b/i, 'American Express Business Platinum Card'],
-  [/\b(?:the\s+)?platinum\s+card\b|\bamex\s+platinum\b/i, 'American Express Platinum Card'],
-  [/\bbusiness\s+gold\b/i, 'American Express Business Gold Card'],
-  [/\b(?:american\s+express\s+)?gold\s+card\b|\bamex\s+gold\b/i, 'American Express Gold Card'],
-  [/\bhilton\s+honors[\s®]*aspire\b|\bamex\s+aspire\b/i, 'Hilton Honors American Express Aspire Card'],
-  [/\bhilton\s+honors[\s®]*surpass\b/i, 'Hilton Honors American Express Surpass Card'],
-  [/\bmarriott\s+bonvoy\s+brilliant\b/i, 'Marriott Bonvoy Brilliant American Express Card'],
-  [/\bdelta\s+skymiles[\s®]*reserve\b/i, 'Delta SkyMiles Reserve American Express Card'],
-  [/\bdelta\s+skymiles[\s®]*platinum\b/i, 'Delta SkyMiles Platinum American Express Card'],
-  [/\bdelta\s+skymiles[\s®]*gold\b/i, 'Delta SkyMiles Gold American Express Card'],
-  [/\bsapphire\s+reserve\s+for\s+business\b/i, 'Chase Sapphire Reserve for Business'],
-  [/\bsapphire\s+reserve\b|\bchase\s+csr\b/i, 'Chase Sapphire Reserve'],
-  [/\bsapphire\s+preferred\b|\bchase\s+csp\b/i, 'Chase Sapphire Preferred'],
-  [/\britz[- ]carlton\b/i, 'The Ritz-Carlton Credit Card'],
-  [/\bventure\s+x\b/i, 'Capital One Venture X'],
-  [/\bstrata\s+elite\b/i, 'Citi Strata Elite'],
-  [/\bbilt\s+palladium\b/i, 'Bilt Palladium Card'],
-  [/\bbilt\s+obsidian\b/i, 'Bilt Obsidian Card'],
-  [/\bbilt\s+blue\b/i, 'Bilt Blue Card'],
-];
-
-export function isBillPaymentOrNoise(description: string): boolean {
-  return BILL_PAYMENT_OR_NOISE_PATTERNS.some((pattern) => pattern.test(description));
-}
-
-export function hasExplicitCreditSignal(description: string): boolean {
-  return EXPLICIT_CREDIT_DESCRIPTION_RE.test(description);
-}
-
-function toIsoDate(year: number, month: number, day: number): string | null {
-  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2100) {
-    return null;
-  }
-  const dt = new Date(Date.UTC(year, month - 1, day));
-  if (
-    dt.getUTCFullYear() !== year ||
-    dt.getUTCMonth() !== month - 1 ||
-    dt.getUTCDate() !== day
-  ) {
-    return null;
-  }
-  return dt.toISOString().slice(0, 10);
-}
-
-function normalizeTwoDigitYear(twoDigit: number): number {
-  return twoDigit >= 70 ? 1900 + twoDigit : 2000 + twoDigit;
-}
-
-export function parseFlexibleStatementDate(
-  raw: string,
-  context: { closingDateIso?: string | null; referenceDate: Date }
-): string | null {
-  const trimmed = raw.trim().replace(/^["']|["']$/g, '');
-  if (!trimmed) return null;
-
-  // YYYY-MM-DD or YYYY/MM/DD
-  const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-  if (isoMatch) {
-    return toIsoDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
-  }
-
-  // MM/DD/YYYY or MM/DD/YY or MM-DD-YYYY
-  const mdyMatch = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
-  if (mdyMatch) {
-    const rawYear = Number(mdyMatch[3]);
-    const year = mdyMatch[3].length === 2 ? normalizeTwoDigitYear(rawYear) : rawYear;
-    return toIsoDate(year, Number(mdyMatch[1]), Number(mdyMatch[2]));
-  }
-
-  // Month name: "Dec 5, 2026" or "December 05 2026" or "Dec 5"
-  const namedMonthFirst = trimmed.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s*(\d{2,4}))?$/);
-  if (namedMonthFirst) {
-    const month = MONTH_INDEX[namedMonthFirst[1].toLowerCase()];
-    if (month) {
-      const day = Number(namedMonthFirst[2]);
-      const year = namedMonthFirst[3]
-        ? namedMonthFirst[3].length === 2
-          ? normalizeTwoDigitYear(Number(namedMonthFirst[3]))
-          : Number(namedMonthFirst[3])
-        : inferYearForMonth(month, context);
-      return toIsoDate(year, month, day);
-    }
-  }
-
-  // Day first: "05 Dec 2026" or "5 Dec"
-  const dayFirst = trimmed.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?(?:,?\s*(\d{2,4}))?$/);
-  if (dayFirst) {
-    const month = MONTH_INDEX[dayFirst[2].toLowerCase()];
-    if (month) {
-      const day = Number(dayFirst[1]);
-      const year = dayFirst[3]
-        ? dayFirst[3].length === 2
-          ? normalizeTwoDigitYear(Number(dayFirst[3]))
-          : Number(dayFirst[3])
-        : inferYearForMonth(month, context);
-      return toIsoDate(year, month, day);
-    }
-  }
-
-  // Short MM/DD without year (common in monthly PDF statements)
-  const shortMd = trimmed.match(/^(\d{1,2})\/(\d{1,2})$/);
-  if (shortMd) {
-    const month = Number(shortMd[1]);
-    const day = Number(shortMd[2]);
-    return toIsoDate(inferYearForMonth(month, context), month, day);
-  }
-
-  return null;
-}
-
-function inferYearForMonth(
-  month: number,
-  context: { closingDateIso?: string | null; referenceDate: Date }
-): number {
-  if (context.closingDateIso) {
-    const closingYear = Number(context.closingDateIso.slice(0, 4));
-    const closingMonth = Number(context.closingDateIso.slice(5, 7));
-    // Handle Jan statement containing Dec transactions from prior year
-    if (closingMonth <= 2 && month >= 11) {
-      return closingYear - 1;
-    }
-    return closingYear;
-  }
-  const refYear = context.referenceDate.getUTCFullYear();
-  const refMonth = context.referenceDate.getUTCMonth() + 1;
-  if (refMonth <= 2 && month >= 11) {
-    return refYear - 1;
-  }
-  return refYear;
-}
-
-export function extractDigitsHintFromText(text: string): string | null {
-  const patterns: readonly RegExp[] = [
-    // Amex format: "Account Ending 4-71005" or "XXXX-XXXXXX-71005"
-    /\b(?:account\s+ending(?:\s+in)?|ending(?:\s+in)?)\s*(?:\d-)?(\d{4,5})\b/i,
-    /\bX{3,4}[- ]X{4,6}[- ](\d{5})\b/i,
-    /\b(?:\*{3,4}|•{3,4}|x{3,4})[- ]?(\d{4,5})\b/i,
-    /(?:^|[\s_-])(?:chase|amex|citi|card|acct|ending)[-_]?(\d{4,5})(?:\b|_|\.)/i,
-  ];
-
-  for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (match?.[1]) return match[1];
-  }
-  return null;
-}
-
-function detectHeaderMetadata(
-  text: string,
-  fileName: string | null,
-  referenceDate: Date
-): Pick<
-  StatementMetadata,
-  | 'detectedCardDigits'
-  | 'detectedIssuer'
-  | 'detectedCardProduct'
-  | 'statementPeriodStart'
-  | 'statementPeriodEnd'
-> {
-  const headerSample = text.slice(0, 5000);
-  const combinedSource = `${fileName ?? ''}\n${headerSample}`;
-
-  const detectedCardDigits =
-    extractDigitsHintFromText(headerSample) ??
-    (fileName ? extractDigitsHintFromText(fileName) : null);
-
-  let detectedIssuer: string | null = null;
-  for (const [pattern, issuer] of ISSUER_PATTERNS) {
-    if (pattern.test(combinedSource)) {
-      detectedIssuer = issuer;
-      break;
-    }
-  }
-
-  let detectedCardProduct: string | null = null;
-  for (const [pattern, product] of CARD_PRODUCT_PATTERNS) {
-    if (pattern.test(combinedSource)) {
-      detectedCardProduct = product;
-      break;
-    }
-  }
-
-  let statementPeriodStart: string | null = null;
-  let statementPeriodEnd: string | null = null;
-
-  // Match e.g. "11/29/2026 - 12/28/2026" or "11/29/26 through 12/28/26"
-  const periodRangeMatch = headerSample.match(
-    /(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})\s*(?:[-–—]|to|through|thru)\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i
-  );
-  if (periodRangeMatch) {
-    statementPeriodEnd = parseFlexibleStatementDate(periodRangeMatch[2], { referenceDate });
-    statementPeriodStart = parseFlexibleStatementDate(periodRangeMatch[1], {
-      closingDateIso: statementPeriodEnd,
-      referenceDate,
-    });
-  } else {
-    const closingMatch = headerSample.match(
-      /(?:closing\s+date|statement\s+date)\s*:?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i
-    );
-    if (closingMatch) {
-      statementPeriodEnd = parseFlexibleStatementDate(closingMatch[1], { referenceDate });
-    }
-  }
-
-  return {
-    detectedCardDigits,
-    detectedIssuer,
-    detectedCardProduct,
-    statementPeriodStart,
-    statementPeriodEnd,
-  };
-}
-
-function computeLineFingerprint(input: {
-  postedDate: string | null;
-  description: string;
-  amount: number;
-  cardDigitsHint: string | null;
-  duplicateIndex: number;
-}): string {
-  const normalizedDesc = input.description
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-  const cents = Math.round(input.amount * 100);
-  const canonical = `${input.postedDate ?? 'undated'}|${normalizedDesc}|${cents}|${input.cardDigitsHint ?? ''}|#${input.duplicateIndex}`;
-  return createHash('sha256').update(canonical).digest('hex').slice(0, 32);
-}
-
-interface ParsedAmountToken {
-  signedAmount: number;
-  magnitude: number;
-  explicitSign: 'negative' | 'positive' | 'cr' | 'parens' | 'none';
-}
-
-function parseCurrencyToken(raw: string): ParsedAmountToken | null {
-  const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
-  if (!cleaned) return null;
-
-  // Parenthesized e.g. ($50.00) or (50.00)
-  const parensMatch = cleaned.match(/^\(\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*\)$/);
-  if (parensMatch) {
-    const value = parseFloat(parensMatch[1].replace(/,/g, ''));
-    if (!Number.isFinite(value) || value <= 0) return null;
-    return { signedAmount: -value, magnitude: value, explicitSign: 'parens' };
-  }
-
-  // Trailing CR e.g. $50.00 CR or 50.00CR
-  const crMatch = cleaned.match(/^[+-]?\s*\$?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*CR$/i);
-  if (crMatch) {
-    const value = parseFloat(crMatch[1].replace(/,/g, ''));
-    if (!Number.isFinite(value) || value <= 0) return null;
-    return { signedAmount: -value, magnitude: value, explicitSign: 'cr' };
-  }
-
-  // Signed or unsigned e.g. -$50.00, $-50.00, - $50.00, +$50.00, 50.00
-  const standardMatch = cleaned.match(
-    /^([+-])?\s*\$?\s*([+-])?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)$/
-  );
-  if (standardMatch) {
-    const signChar = standardMatch[1] || standardMatch[2] || '';
-    const value = parseFloat(standardMatch[3].replace(/,/g, ''));
-    if (!Number.isFinite(value) || value === 0) return null;
-    const isNeg = signChar === '-';
-    return {
-      signedAmount: isNeg ? -value : value,
-      magnitude: value,
-      explicitSign: isNeg ? 'negative' : signChar === '+' ? 'positive' : 'none',
-    };
-  }
-
-  return null;
-}
+const DATE_HEADER_CELL_RE =
+  /^(?:post(?:ed|ing)?\s+date|trans(?:action)?\s+date|date|activity\s+date)$/;
+const VALUE_OR_DESC_HEADER_CELL_RE =
+  /^(?:description|desc|merchant(?:\s+name)?|payee|details|memo|amount|credit|credits|debit|debits|charge|charges|type|transaction\s+type|account(?:\s*#|\s+number)?|card\s*(?:#|no|number|member)|cardholder)$/;
 
 function splitDelimitedRow(line: string, delimiter: ',' | '\t'): string[] {
   const fields: string[] = [];
@@ -358,70 +60,132 @@ function splitDelimitedRow(line: string, delimiter: ',' | '\t'): string[] {
   return fields;
 }
 
-function looksLikeDelimitedTable(lines: string[]): ',' | '\t' | null {
-  const nonEmpty = lines.filter((l) => l.trim().length > 0).slice(0, 12);
-  if (nonEmpty.length < 2) return null;
+function normalizeHeaderCell(cell: string): string {
+  return cell
+    .toLowerCase()
+    .replace(/[^a-z0-9# ]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  for (const delimiter of ['\t', ','] as const) {
-    const firstCols = splitDelimitedRow(nonEmpty[0], delimiter);
-    if (firstCols.length < 3) continue;
-    const headerJoined = firstCols.join(' ').toLowerCase();
-    const hasHeaderSignal =
-      /\b(?:date|description|merchant|amount|credit|debit|category|type|account|card)\b/.test(
-        headerJoined
-      );
-    const secondCols = splitDelimitedRow(nonEmpty[1], delimiter);
-    if (hasHeaderSignal && Math.abs(firstCols.length - secondCols.length) <= 2) {
-      return delimiter;
+/**
+ * Locates the true CSV/TSV column header row across up to 15 non-empty lines so
+ * bank metadata preamble rows (e.g. "Card Account:", "Statement Date:") are skipped.
+ */
+function findDelimitedHeaderRow(lines: string[], delimiter: ',' | '\t'): number | null {
+  const nonEmptyIndices: number[] = [];
+  for (let idx = 0; idx < lines.length && nonEmptyIndices.length < 15; idx++) {
+    if (lines[idx].trim().length > 0) {
+      nonEmptyIndices.push(idx);
     }
   }
+  if (nonEmptyIndices.length < 2) return null;
+
+  for (let pos = 0; pos < nonEmptyIndices.length; pos++) {
+    const lineIdx = nonEmptyIndices[pos];
+    const cols = splitDelimitedRow(lines[lineIdx], delimiter);
+    if (cols.length < 3) continue;
+
+    const cleanCells = cols.map(normalizeHeaderCell);
+    const hasDateHeader = cleanCells.some((c) => c.length <= 28 && DATE_HEADER_CELL_RE.test(c));
+    const hasValueOrDescHeader = cleanCells.some(
+      (c) => c.length <= 28 && VALUE_OR_DESC_HEADER_CELL_RE.test(c)
+    );
+    if (!hasDateHeader || !hasValueOrDescHeader) continue;
+
+    if (pos + 1 < nonEmptyIndices.length) {
+      const nextCols = splitDelimitedRow(lines[nonEmptyIndices[pos + 1]], delimiter);
+      if (nextCols.length < 2 || Math.abs(cols.length - nextCols.length) > 2) {
+        continue;
+      }
+    }
+    return lineIdx;
+  }
+
+  return null;
+}
+
+function detectDelimiter(
+  lines: string[],
+  sourceFormat?: StatementSourceFormat,
+  fileName?: string | null
+): ',' | '\t' | null {
+  // Always check tab-delimited structure before comma so TSV cells containing commas
+  // (e.g. "Dec 5, 2026" or "SAKS FIFTH AVE, NY" or "-$1,250.00") stay tab-split.
+  if (fileName && /\.tsv$/i.test(fileName)) {
+    return '\t';
+  }
+  if (findDelimitedHeaderRow(lines, '\t') !== null) {
+    return '\t';
+  }
+  if (findDelimitedHeaderRow(lines, ',') !== null) {
+    return ',';
+  }
+
+  if (sourceFormat === 'csv' || (fileName && /\.csv$/i.test(fileName))) {
+    const firstNonEmpty = lines.find((l) => l.trim().length > 0) ?? '';
+    const tabCols = splitDelimitedRow(firstNonEmpty, '\t').length;
+    const commaCols = splitDelimitedRow(firstNonEmpty, ',').length;
+    return tabCols >= 3 && tabCols >= commaCols ? '\t' : ',';
+  }
+
   return null;
 }
 
 function parseDelimitedStatement(
   lines: string[],
   delimiter: ',' | '\t',
-  headerMeta: ReturnType<typeof detectHeaderMetadata>,
+  headerMeta: DetectedHeaderMetadata,
   referenceDate: Date
 ): { rowsScanned: number; rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> } {
-  // Locate the header row within the first 10 non-empty rows (some banks put 2-3 metadata rows above CSV header)
-  let headerRowIdx = 0;
-  for (let idx = 0; idx < Math.min(lines.length, 10); idx++) {
-    const cols = splitDelimitedRow(lines[idx], delimiter).map((c) => c.toLowerCase());
-    if (
-      cols.some((c) => c.includes('date')) &&
-      cols.some((c) => c.includes('desc') || c.includes('merchant') || c.includes('amount') || c.includes('credit'))
-    ) {
-      headerRowIdx = idx;
-      break;
-    }
-  }
+  const headerRowIdx =
+    findDelimitedHeaderRow(lines, delimiter) ??
+    Math.max(
+      0,
+      lines.findIndex((l) => l.trim().length > 0)
+    );
 
-  const headers = splitDelimitedRow(lines[headerRowIdx], delimiter).map((h) =>
-    h.toLowerCase().replace(/[^a-z0-9# ]+/g, '').trim()
+  const headers = splitDelimitedRow(lines[headerRowIdx] ?? '', delimiter).map(normalizeHeaderCell);
+
+  const postDateCol = headers.findIndex(
+    (h) => h === 'post date' || h === 'posted date' || h === 'posting date'
   );
-
-  const postDateCol = headers.findIndex((h) => h === 'post date' || h === 'posted date' || h === 'posting date');
-  const transDateCol = headers.findIndex((h) => h === 'transaction date' || h === 'trans date' || h === 'date');
-  const descCol = headers.findIndex((h) => h.includes('description') || h.includes('merchant') || h.includes('payee') || h === 'details');
+  const transDateCol = headers.findIndex(
+    (h) => h === 'transaction date' || h === 'trans date' || h === 'date' || h === 'activity date'
+  );
+  const descCol = headers.findIndex(
+    (h) =>
+      h.includes('description') ||
+      h === 'desc' ||
+      h.includes('merchant') ||
+      h.includes('payee') ||
+      h === 'details'
+  );
   const creditCol = headers.findIndex((h) => h === 'credit' || h === 'credits');
   const debitCol = headers.findIndex((h) => h === 'debit' || h === 'debits' || h === 'charge');
   const amountCol = headers.findIndex((h) => h === 'amount' || h.includes('amount'));
   const typeCol = headers.findIndex((h) => h === 'type' || h === 'transaction type');
   const accountCol = headers.findIndex(
-    (h) => h.includes('account') || h.includes('card no') || h.includes('card number') || h === 'card #'
+    (h) =>
+      h.includes('account') ||
+      h.includes('card no') ||
+      h.includes('card number') ||
+      h === 'card #'
   );
-  const memberCol = headers.findIndex((h) => h.includes('card member') || h.includes('cardholder') || h === 'member');
+  const memberCol = headers.findIndex(
+    (h) => h.includes('card member') || h.includes('cardholder') || h === 'member'
+  );
 
   const dataRows = lines
     .slice(headerRowIdx + 1)
     .map((raw) => ({ raw, cols: splitDelimitedRow(raw, delimiter) }))
     .filter((r) => r.raw.trim().length > 0 && r.cols.length >= 2);
 
-  // Infer sign convention when there is a single `Amount` column and no `Type` column:
+  // Infer sign convention when there is a single `Amount` column and no `Credit` column:
   // Amex CSV: purchases > 0, credits/payments < 0.
   // Chase/Citi CSV: purchases < 0, credits/payments > 0.
-  let negativeMeansCredit = headerMeta.detectedIssuer === 'American Express' || (memberCol >= 0 && accountCol >= 0);
+  let negativeMeansCredit =
+    headerMeta.detectedIssuer === 'American Express' || (memberCol >= 0 && accountCol >= 0);
   if (amountCol >= 0 && creditCol === -1) {
     let negCreditsSignals = 0;
     let posCreditsSignals = 0;
@@ -468,7 +232,12 @@ function parseDelimitedStatement(
     });
 
     const rawType = (typeCol >= 0 ? cols[typeCol] : '')?.trim().toLowerCase() ?? '';
-    if (rawType && /\b(?:sale|purchase|payment|fee|debit)\b/.test(rawType) && !rawType.includes('credit') && !rawType.includes('adjust')) {
+    if (
+      rawType &&
+      /\b(?:sale|purchase|payment|fee|debit)\b/.test(rawType) &&
+      !rawType.includes('credit') &&
+      !rawType.includes('adjust')
+    ) {
       continue;
     }
 
@@ -477,7 +246,11 @@ function parseDelimitedStatement(
     if (creditCol >= 0) {
       const parsedCredit = parseCurrencyToken(cols[creditCol] ?? '');
       const parsedDebit = debitCol >= 0 ? parseCurrencyToken(cols[debitCol] ?? '') : null;
-      if (parsedCredit && parsedCredit.magnitude > 0 && (!parsedDebit || parsedDebit.magnitude === 0)) {
+      if (
+        parsedCredit &&
+        parsedCredit.magnitude > 0 &&
+        (!parsedDebit || parsedDebit.magnitude === 0)
+      ) {
         creditAmount = parsedCredit.magnitude;
       }
     } else if (amountCol >= 0) {
@@ -489,10 +262,7 @@ function parseDelimitedStatement(
 
       if (typeIndicatesCredit) {
         creditAmount = parsedAmount.magnitude;
-      } else if (
-        parsedAmount.explicitSign === 'cr' ||
-        parsedAmount.explicitSign === 'parens'
-      ) {
+      } else if (parsedAmount.explicitSign === 'cr' || parsedAmount.explicitSign === 'parens') {
         creditAmount = parsedAmount.magnitude;
       } else if (negativeMeansCredit && parsedAmount.signedAmount < 0) {
         creditAmount = parsedAmount.magnitude;
@@ -528,15 +298,9 @@ function parseDelimitedStatement(
   return { rowsScanned: dataRows.length, rawCredits };
 }
 
-const LEADING_DATE_TOKEN_SOURCE =
-  '(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}(?:[-/]\\d{2,4})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s*\\d{2,4})?)';
-
-const TRAILING_AMOUNT_RE =
-  /(?:([+-])\s*\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})|\$\s*([+-])\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})|\(\s*\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s*\)|\$?\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s*(CR)|(?:\$\s*)(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}))\s*$/i;
-
 function parseFreeformStatementText(
   lines: string[],
-  headerMeta: ReturnType<typeof detectHeaderMetadata>,
+  headerMeta: DetectedHeaderMetadata,
   referenceDate: Date
 ): { rowsScanned: number; rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> } {
   const rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> = [];
@@ -547,17 +311,13 @@ function parseFreeformStatementText(
     `^(${LEADING_DATE_TOKEN_SOURCE})\\s+(${LEADING_DATE_TOKEN_SOURCE})\\s+(.+)$`,
     'i'
   );
-  const leadingOneDateRe = new RegExp(
-    `^(${LEADING_DATE_TOKEN_SOURCE})\\s+(.+)$`,
-    'i'
-  );
+  const leadingOneDateRe = new RegExp(`^(${LEADING_DATE_TOKEN_SOURCE})\\s+(.+)$`, 'i');
   const standaloneDateRe = new RegExp(`^(${LEADING_DATE_TOKEN_SOURCE})$`, 'i');
 
   let i = 0;
   while (i < trimmedLines.length) {
     const line = trimmedLines[i];
 
-    // Update section-level card ending if a statement subheader switches card/authorized user
     const sectionDigits = extractDigitsHintFromText(line);
     if (sectionDigits && !TRAILING_AMOUNT_RE.test(line)) {
       activeSectionDigits = sectionDigits;
@@ -565,7 +325,7 @@ function parseFreeformStatementText(
 
     // Case 1: Single line containing trailing amount
     const amountMatch = line.match(TRAILING_AMOUNT_RE);
-    if (amountMatch) {
+    if (amountMatch && amountMatch.index !== undefined) {
       const prefix = line.slice(0, amountMatch.index).trim();
       const amountToken = amountMatch[0].trim();
       const parsedAmt = parseCurrencyToken(amountToken);
@@ -576,7 +336,6 @@ function parseFreeformStatementText(
 
         const twoDates = prefix.match(leadingTwoDatesRe);
         if (twoDates) {
-          // Second date on two-date PDF rows is the Post Date
           postedDate =
             parseFlexibleStatementDate(twoDates[2], {
               closingDateIso: headerMeta.statementPeriodEnd,
@@ -598,7 +357,6 @@ function parseFreeformStatementText(
           }
         }
 
-        // Remove any trailing asterisk or reference code clutter while preserving merchant text
         description = description.replace(/\s+/g, ' ').trim();
 
         if (description && !isBillPaymentOrNoise(description)) {
@@ -689,12 +447,9 @@ export function parseStatementContent(input: {
 
   const headerMeta = detectHeaderMetadata(normalizedText, fileName, referenceDate);
   const detectedDelimiter =
-    input.sourceFormat === 'csv' ||
-    (fileName && /\.(?:csv|tsv)$/i.test(fileName))
-      ? normalizedText.includes('\t') && !normalizedText.includes(',')
-        ? '\t'
-        : ','
-      : looksLikeDelimitedTable(rawLines);
+    input.sourceFormat === 'pdf'
+      ? null
+      : detectDelimiter(rawLines, input.sourceFormat, fileName);
 
   const effectiveFormat: StatementSourceFormat =
     input.sourceFormat ?? (detectedDelimiter ? 'csv' : 'text');
@@ -705,7 +460,14 @@ export function parseStatementContent(input: {
 
   const occurrenceCounter = new Map<string, number>();
   const creditLines: ParsedStatementCreditLine[] = rawCredits.map((credit) => {
-    const baseKey = `${credit.postedDate ?? 'undated'}|${credit.description.toLowerCase()}|${Math.round(credit.amount * 100)}|${credit.cardDigitsHint ?? ''}`;
+    // Use the exact normalized fingerprint base key for occurrence counting so rows
+    // differing only in punctuation increment duplicateIndex instead of colliding.
+    const baseKey = computeLineFingerprintBaseKey({
+      postedDate: credit.postedDate,
+      description: credit.description,
+      amount: credit.amount,
+      cardDigitsHint: credit.cardDigitsHint,
+    });
     const duplicateIndex = occurrenceCounter.get(baseKey) ?? 0;
     occurrenceCounter.set(baseKey, duplicateIndex + 1);
 
