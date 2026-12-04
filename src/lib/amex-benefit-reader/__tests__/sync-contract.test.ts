@@ -223,7 +223,7 @@ describe("Amex sync transport contract", () => {
     const latest = v1.cards[cardId].latest!;
     v1.cards[cardId].latest = {
       contractVersion: "amex-benefits/1",
-      issuer: latest.issuer,
+      issuer: "american_express_us",
       localCardId: latest.localCardId,
       productName: latest.productName,
       endingDigits: latest.endingDigits,

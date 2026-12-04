@@ -9,14 +9,14 @@
 import React from 'react';
 import { ErrorInfo, ReactNode } from 'react';
 
-const AMEX_HANDOFF_PATH = '/integrations/amex-sync';
+const SYNC_HANDOFF_PATHS = new Set(['/integrations/amex-sync', '/integrations/chase-sync']);
 
 export function sanitizedClientUrl(): string {
   return typeof window === 'undefined' ? 'server' : `${window.location.origin}${window.location.pathname}`;
 }
 
 function isAmexHandoffPage(): boolean {
-  return typeof window !== 'undefined' && window.location.pathname === AMEX_HANDOFF_PATH;
+  return typeof window !== 'undefined' && SYNC_HANDOFF_PATHS.has(window.location.pathname);
 }
 
 interface ErrorBoundaryState {

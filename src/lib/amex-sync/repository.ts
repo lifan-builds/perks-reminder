@@ -403,8 +403,43 @@ async function loadTransactionalAmexLegacyAuthority(input: {
   });
 }
 
-export async function loadAmexSyncDestinationContext(
+export interface IssuerSyncPersistencePolicy {
+  readonly source: "AMEX" | "CHASE";
+  readonly contractVersion: string;
+  readonly issuerName: string;
+  readonly endingDigitsPattern: RegExp;
+  readonly requireExactSourcePeriodDates: boolean;
+  readonly requireStoredProviderKeys: boolean;
+  verifyDefinitionAuthority(input: {
+    product: DestinationPredefinedCardSnapshot;
+    benefit: DestinationPredefinedBenefitSnapshot;
+    row: AmexSyncPlanRow;
+  }): boolean;
+}
+
+const DEFAULT_AMEX_PERSISTENCE_POLICY: IssuerSyncPersistencePolicy = {
+  source: "AMEX",
+  contractVersion: "amex-benefits/3",
+  issuerName: "American Express",
+  endingDigitsPattern: /^\d{5}$/,
+  requireExactSourcePeriodDates: true,
+  requireStoredProviderKeys: true,
+  verifyDefinitionAuthority({ product, benefit, row }) {
+    const sourceIdentity = resolveAmexGlobalDefinitionAuthority({
+      product,
+      benefit,
+      sourceCreditKey: row.sourceCreditKey,
+    });
+    return Boolean(
+      sourceIdentity
+      && amexDestinationDefinitionFingerprint({ product, benefit, sourceIdentity }) === row.destinationDefinitionFingerprint,
+    );
+  },
+};
+
+export async function loadIssuerSyncDestinationContext(
   userId: string,
+  source: "AMEX" | "CHASE",
   injectedClient?: SyncPrismaClient,
 ): Promise<AmexSyncDestinationContext> {
   // The optional client is a server-internal test/operator seam. Request DTOs and
@@ -463,7 +498,7 @@ export async function loadAmexSyncDestinationContext(
                     isNotUsable: true,
                     updatedAt: true,
                     sourceProvenance: {
-                      where: { source: "AMEX" },
+                      where: { source },
                       take: 1,
                       select: {
                         observedAt: true,
@@ -585,6 +620,13 @@ export async function loadAmexSyncDestinationContext(
   };
 }
 
+export async function loadAmexSyncDestinationContext(
+  userId: string,
+  injectedClient?: SyncPrismaClient,
+): Promise<AmexSyncDestinationContext> {
+  return loadIssuerSyncDestinationContext(userId, "AMEX", injectedClient);
+}
+
 export const AMEX_SYNC_ATTEMPT_LEASE_MS = 60_000;
 
 export interface StoredAttemptResult {
@@ -692,13 +734,19 @@ function auditSnapshot(prefix: "before" | "after", state: StatusStateProjection 
   };
 }
 
-function auditData(attemptId: string, row: AmexSyncPlanRow, disposition: string, reasonCode: string): Record<string, unknown> {
+function auditData(
+  attemptId: string,
+  row: AmexSyncPlanRow,
+  disposition: string,
+  reasonCode: string,
+  contractVersion = "amex-benefits/3",
+): Record<string, unknown> {
   return {
     attemptId,
     sourceRowIdentity: row.sourceRowIdentity,
     sourceObservationIdentity: row.sourceObservationIdentity,
     observedAt: new Date(row.observedAt),
-    contractVersion: "amex-benefits/3",
+    contractVersion,
     parserVersion: row.parserVersion,
     disposition,
     reasonCode,
@@ -736,9 +784,10 @@ function storedResultFromPlan(
 export async function recordNonAppliedAmexSyncRow(
   attemptId: string,
   row: AmexSyncPlanRow,
+  policy: IssuerSyncPersistencePolicy = DEFAULT_AMEX_PERSISTENCE_POLICY,
 ): Promise<StoredRowResult> {
   const disposition = row.disposition === "unchanged" ? "UNCHANGED" : "SKIPPED";
-  const successfulAudit = auditData(attemptId, row, disposition, row.reason);
+  const successfulAudit = auditData(attemptId, row, disposition, row.reason, policy.contractVersion);
   return client().$transaction(async (transaction) => {
     const existingAudit = await transaction.amexSyncRowAudit.findUnique({
       where: { attemptId_sourceRowIdentity: { attemptId, sourceRowIdentity: row.sourceRowIdentity } },
@@ -761,6 +810,7 @@ export async function recordNonAppliedAmexSyncRow(
 function provenanceUpsertArgs(
   attemptId: string,
   row: AmexSyncPlanRow,
+  policy: IssuerSyncPersistencePolicy = DEFAULT_AMEX_PERSISTENCE_POLICY,
 ): { where: Record<string, unknown>; create: Record<string, unknown>; update: Record<string, unknown> } {
   if (!row.destinationStatusId || !row.periodKey) {
     throw new Error("A provenance-bearing sync row is incomplete.");
@@ -769,7 +819,7 @@ function provenanceUpsertArgs(
     sourceObservationIdentity: row.sourceObservationIdentity,
     sourceObservationDigest: row.sourceObservationDigest,
     observedAt: new Date(row.observedAt),
-    contractVersion: "amex-benefits/3",
+    contractVersion: policy.contractVersion,
     parserVersion: row.parserVersion,
     productKey: row.productKey,
     creditFamilyKey: row.creditFamilyKey,
@@ -780,12 +830,12 @@ function provenanceUpsertArgs(
     where: {
       benefitStatusId_source: {
         benefitStatusId: row.destinationStatusId,
-        source: "AMEX",
+        source: policy.source,
       },
     },
     create: {
       benefitStatusId: row.destinationStatusId,
-      source: "AMEX",
+      source: policy.source,
       ...observation,
     },
     update: {
@@ -837,13 +887,14 @@ function stateMatchesProjection(
 async function assertAmexProvenanceCanAdvance(
   transaction: SyncPrismaClient,
   row: AmexSyncPlanRow,
+  source: "AMEX" | "CHASE" = "AMEX",
 ): Promise<void> {
   if (!row.destinationStatusId) throw new Error("conflict_repreview_required");
   const currentProvenance = await transaction.benefitStatusSourceProvenance.findUnique({
     where: {
       benefitStatusId_source: {
         benefitStatusId: row.destinationStatusId,
-        source: "AMEX",
+        source,
       },
     },
     select: {
@@ -873,6 +924,7 @@ async function loadAuthorizedDestinationStatus(
   transaction: SyncPrismaClient,
   userId: string,
   row: AmexSyncPlanRow,
+  policy: IssuerSyncPersistencePolicy = DEFAULT_AMEX_PERSISTENCE_POLICY,
 ): Promise<TransactionalDestinationStatus | null> {
   if (!row.destinationStatusId
     || !row.destinationPredefinedCardId
@@ -961,33 +1013,36 @@ async function loadAuthorizedDestinationStatus(
     || status.occurrenceIndex !== row.destinationOccurrenceIndex
     || status.cycleStartDate.toISOString() !== row.destinationCycleStartInstant
     || status.cycleEndDate.toISOString() !== row.destinationCycleEndInstant
-    || status.cycleStartDate.toISOString().slice(0, 10) !== row.sourcePeriodStartDate
-    || status.cycleEndDate.toISOString().slice(0, 10) !== row.sourcePeriodEndDate
+    || (policy.requireExactSourcePeriodDates
+      && (status.cycleStartDate.toISOString().slice(0, 10) !== row.sourcePeriodStartDate
+        || status.cycleEndDate.toISOString().slice(0, 10) !== row.sourcePeriodEndDate))
     || status.creditCardId !== row.destinationCardId
     || status.predefinedBenefitId !== row.destinationPredefinedBenefitId
     || status.benefitId !== row.destinationBenefitId
     || !status.creditCard
     || status.creditCard.id !== row.destinationCardId
     || status.creditCard.userId !== userId
-    || status.creditCard.issuer !== "American Express"
+    || status.creditCard.issuer !== policy.issuerName
     || status.creditCard.lifecycleStatus !== "ACTIVE"
     || status.creditCard.predefinedCardId !== row.destinationPredefinedCardId
-    || !/^\d{5}$/.test(status.creditCard.lastFourDigits ?? "")
+    || !policy.endingDigitsPattern.test(status.creditCard.lastFourDigits ?? "")
     || status.creditCard.lastFourDigits !== row.sourceEndingDigits
     || !status.creditCard.predefinedCard
     || status.creditCard.predefinedCard.id !== row.destinationPredefinedCardId
     || status.creditCard.predefinedCard.catalogKey !== row.destinationProductCatalogKey
-    || status.creditCard.predefinedCard.productKey !== row.productKey
-    || status.creditCard.predefinedCard.issuer !== "American Express"
+    || (policy.requireStoredProviderKeys && status.creditCard.predefinedCard.productKey !== row.productKey)
+    || status.creditCard.predefinedCard.issuer !== policy.issuerName
     || !status.predefinedBenefit
     || status.predefinedBenefit.id !== row.destinationPredefinedBenefitId
     || status.predefinedBenefit.catalogKey !== row.destinationBenefitCatalogKey
     || status.predefinedBenefit.predefinedCardId !== row.destinationPredefinedCardId
     || status.predefinedBenefit.predefinedCard.id !== row.destinationPredefinedCardId
     || status.predefinedBenefit.predefinedCard.catalogKey !== row.destinationProductCatalogKey
-    || status.predefinedBenefit.productKey !== row.productKey
-    || status.predefinedBenefit.creditFamilyKey !== row.creditFamilyKey
-    || status.predefinedBenefit.periodKey !== row.periodKey) return null;
+    || (policy.requireStoredProviderKeys && (
+      status.predefinedBenefit.productKey !== row.productKey
+      || status.predefinedBenefit.creditFamilyKey !== row.creditFamilyKey
+      || status.predefinedBenefit.periodKey !== row.periodKey
+    ))) return null;
 
   const product: DestinationPredefinedCardSnapshot = {
     ...status.creditCard.predefinedCard,
@@ -997,13 +1052,7 @@ async function loadAuthorizedDestinationStatus(
     ...status.predefinedBenefit,
     statuses: [],
   };
-  const sourceIdentity = resolveAmexGlobalDefinitionAuthority({
-    product,
-    benefit,
-    sourceCreditKey: row.sourceCreditKey,
-  });
-  if (!sourceIdentity
-    || amexDestinationDefinitionFingerprint({ product, benefit, sourceIdentity }) !== row.destinationDefinitionFingerprint) {
+  if (!policy.verifyDefinitionAuthority({ product, benefit, row })) {
     return null;
   }
   const currentLegacyAuthority = await loadTransactionalAmexLegacyAuthority({
@@ -1028,8 +1077,9 @@ export async function recordCurrentAmexSyncRow(input: {
   attemptId: string;
   userId: string;
   row: AmexSyncPlanRow;
+  policy?: IssuerSyncPersistencePolicy;
 }): Promise<StoredRowResult> {
-  const { attemptId, userId, row } = input;
+  const { attemptId, userId, row, policy = DEFAULT_AMEX_PERSISTENCE_POLICY } = input;
   if (row.disposition !== "unchanged"
     || row.reason !== "already_current"
     || !row.destinationStatusId
@@ -1053,17 +1103,17 @@ export async function recordCurrentAmexSyncRow(input: {
     }) as StoredRowResult | null;
     if (existingAudit && existingAudit.disposition !== "FAILED") return existingAudit;
 
-    const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row);
+    const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row, policy);
     if (!stateMatchesProjection(currentStatus, userId, before)) {
       throw new Error("conflict_repreview_required");
     }
 
-    await assertAmexProvenanceCanAdvance(transaction, row);
+    await assertAmexProvenanceCanAdvance(transaction, row, policy.source);
 
     await transaction.benefitStatusSourceProvenance.upsert(
-      provenanceUpsertArgs(attemptId, row),
+      provenanceUpsertArgs(attemptId, row, policy),
     );
-    const successfulAudit = auditData(attemptId, row, "UNCHANGED", row.reason);
+    const successfulAudit = auditData(attemptId, row, "UNCHANGED", row.reason, policy.contractVersion);
     if (existingAudit) {
       await transaction.amexSyncRowAudit.update({
         where: { attemptId_sourceRowIdentity: { attemptId, sourceRowIdentity: row.sourceRowIdentity } },
@@ -1080,8 +1130,9 @@ export async function applyAmexSyncRow(input: {
   attemptId: string;
   userId: string;
   row: AmexSyncPlanRow;
+  policy?: IssuerSyncPersistencePolicy;
 }): Promise<StoredRowResult> {
-  const { attemptId, userId, row } = input;
+  const { attemptId, userId, row, policy = DEFAULT_AMEX_PERSISTENCE_POLICY } = input;
   if (!row.destinationStatusId
     || !row.destinationCardId
     || !row.destinationPredefinedBenefitId
@@ -1103,11 +1154,11 @@ export async function applyAmexSyncRow(input: {
     }) as StoredRowResult | null;
     if (existingAudit && existingAudit.disposition !== "FAILED") return existingAudit;
 
-    const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row);
+    const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row, policy);
     if (!currentStatus || !stateMatchesProjection(currentStatus, userId, before)) {
       throw new Error("conflict_repreview_required");
     }
-    await assertAmexProvenanceCanAdvance(transaction, row);
+    await assertAmexProvenanceCanAdvance(transaction, row, policy.source);
 
     const update = await transaction.benefitStatus.updateMany({
       where: {
@@ -1136,9 +1187,9 @@ export async function applyAmexSyncRow(input: {
     if (update.count !== 1) throw new Error("conflict_repreview_required");
 
     await transaction.benefitStatusSourceProvenance.upsert(
-      provenanceUpsertArgs(attemptId, row),
+      provenanceUpsertArgs(attemptId, row, policy),
     );
-    const successfulAudit = auditData(attemptId, row, "UPDATED", row.reason);
+    const successfulAudit = auditData(attemptId, row, "UPDATED", row.reason, policy.contractVersion);
     if (existingAudit) {
       await transaction.amexSyncRowAudit.update({
         where: { attemptId_sourceRowIdentity: { attemptId, sourceRowIdentity: row.sourceRowIdentity } },
@@ -1155,8 +1206,9 @@ export async function applyAmexSyncGroup(input: {
   attemptId: string;
   userId: string;
   rows: AmexSyncPlanRow[];
+  policy?: IssuerSyncPersistencePolicy;
 }): Promise<StoredRowResult[]> {
-  const { attemptId, userId, rows } = input;
+  const { attemptId, userId, rows, policy = DEFAULT_AMEX_PERSISTENCE_POLICY } = input;
   if (rows.length < 2
     || new Set(rows.map((row) => row.atomicGroupIdentity)).size !== 1
     || rows.some((row) => (row.disposition !== "proposed"
@@ -1190,12 +1242,12 @@ export async function applyAmexSyncGroup(input: {
 
     const currentStatuses: TransactionalDestinationStatus[] = [];
     for (const row of rows) {
-      const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row);
+      const currentStatus = await loadAuthorizedDestinationStatus(transaction, userId, row, policy);
       if (!currentStatus || !stateMatchesProjection(currentStatus, userId, row.before!)) {
         throw new Error("conflict_repreview_required");
       }
       currentStatuses.push(currentStatus);
-      await assertAmexProvenanceCanAdvance(transaction, row);
+      await assertAmexProvenanceCanAdvance(transaction, row, policy.source);
     }
 
     for (let index = 0; index < rows.length; index += 1) {
@@ -1235,10 +1287,10 @@ export async function applyAmexSyncGroup(input: {
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index];
       await transaction.benefitStatusSourceProvenance.upsert(
-        provenanceUpsertArgs(attemptId, row),
+        provenanceUpsertArgs(attemptId, row, policy),
       );
       const disposition = row.disposition === "proposed" ? "UPDATED" : "UNCHANGED";
-      const data = auditData(attemptId, row, disposition, row.reason);
+      const data = auditData(attemptId, row, disposition, row.reason, policy.contractVersion);
       if (existingAudits[index]) {
         await transaction.amexSyncRowAudit.update({
           where: { attemptId_sourceRowIdentity: { attemptId, sourceRowIdentity: row.sourceRowIdentity } },
@@ -1257,10 +1309,11 @@ export async function recordFailedAmexSyncRow(
   attemptId: string,
   row: AmexSyncPlanRow,
   reasonCode: "conflict_repreview_required" | "persistence_failed",
+  policy: IssuerSyncPersistencePolicy = DEFAULT_AMEX_PERSISTENCE_POLICY,
 ): Promise<StoredRowResult> {
   return client().amexSyncRowAudit.upsert({
     where: { attemptId_sourceRowIdentity: { attemptId, sourceRowIdentity: row.sourceRowIdentity } },
-    create: auditData(attemptId, row, "FAILED", reasonCode),
+    create: auditData(attemptId, row, "FAILED", reasonCode, policy.contractVersion),
     // Never downgrade a concurrently successful retry to FAILED.
     update: {},
     select: storedRowResultSelect,

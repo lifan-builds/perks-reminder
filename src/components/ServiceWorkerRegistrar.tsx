@@ -9,7 +9,11 @@ export default function ServiceWorkerRegistrar() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (pathname === '/integrations/amex-sync' || !('serviceWorker' in navigator)) return;
+    if (
+      pathname === '/integrations/amex-sync'
+      || pathname === '/integrations/chase-sync'
+      || !('serviceWorker' in navigator)
+    ) return;
 
     if (process.env.NODE_ENV !== 'production') {
       navigator.serviceWorker.getRegistrations().then((registrations) => {

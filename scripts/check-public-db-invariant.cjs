@@ -28,6 +28,7 @@ const publicSurfaceFiles = [
   'src/lib/format-currency-date.ts',
   'src/lib/household-players.ts',
   'src/app/integrations/amex-sync/setup/page.tsx',
+  'src/app/integrations/chase-sync/setup/page.tsx',
   'src/app/sitemap.ts',
   'src/components/SupportedCreditCards.tsx',
 ];

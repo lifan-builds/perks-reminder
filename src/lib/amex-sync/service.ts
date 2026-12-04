@@ -26,6 +26,7 @@ import {
   recordCurrentAmexSyncRow,
   recordFailedAmexSyncRow,
   recordNonAppliedAmexSyncRow,
+  type IssuerSyncPersistencePolicy,
   type StoredAttemptResult,
   type StoredRowResult,
 } from "./repository";
@@ -305,40 +306,23 @@ async function acquireExistingAttempt(input: {
   return { kind: "claimed", attemptId: attempt.id };
 }
 
-export async function confirmAmexSync(input: {
+export function publicSyncPreviewRows(plan: AmexSyncPlan): PublicAmexSyncRowResult[] {
+  return publicPreviewRows(plan);
+}
+
+export async function executeIssuerPlanConfirmation(input: {
   userId: string;
-  envelope: AmexSyncEnvelope;
-  proposalToken: string;
-  hmacKey: string;
-  now?: Date;
+  proposal: ReturnType<typeof verifyAmexSyncProposal>;
+  plan: AmexSyncPlan;
+  now: Date;
+  policy?: IssuerSyncPersistencePolicy;
 }): Promise<{
   attemptId: string;
   replayed: boolean;
   rows: PublicAmexSyncRowResult[];
   updatedCount: number;
 }> {
-  const now = input.now ?? new Date();
-  const proposal = verifyAmexSyncProposal({
-    token: input.proposalToken,
-    key: input.hmacKey,
-    userId: input.userId,
-    expectedMode: "write",
-    now,
-  });
-  const context = await loadAmexSyncDestinationContext(input.userId);
-  const plan = planAmexSync({
-    envelope: input.envelope,
-    context,
-    userId: input.userId,
-    now,
-    transitionTime: new Date(proposal.transitionTime),
-  });
-  // A completed attempt necessarily changed destination state/provenance, so its
-  // original authority digest no longer matches a fresh plan. Authenticate the
-  // exact envelope and ordered row/group identities first, then return the durable
-  // result before applying the confirmation-time drift checks used by new/retry
-  // writes. This keeps completed replay idempotent without allowing a changed
-  // envelope or changed row expansion to bypass proposal binding.
+  const { proposal, plan, now, policy } = input;
   if (!proposalMatchesRowIdentities(proposal, plan)) throw new Error("conflict_repreview_required");
 
   const idempotencyKey = syncIdempotencyKey(input.userId, plan);
@@ -393,14 +377,18 @@ export async function confirmAmexSync(input: {
       row.disposition === "proposed" || (row.disposition === "unchanged" && row.reason === "already_current"));
     if (isAtomicWriteGroup) {
       try {
-        results.push(...await applyAmexSyncGroup({ attemptId, userId: input.userId, rows: groupRows }));
+        results.push(...await applyAmexSyncGroup(
+          policy ? { attemptId, userId: input.userId, rows: groupRows, policy } : { attemptId, userId: input.userId, rows: groupRows },
+        ));
       } catch (error) {
         const reason = error instanceof Error && error.message === "conflict_repreview_required"
           ? "conflict_repreview_required" as const
           : "persistence_failed" as const;
         for (const row of groupRows) {
           try {
-            results.push(await recordFailedAmexSyncRow(attemptId, row, reason));
+            results.push(await (policy
+              ? recordFailedAmexSyncRow(attemptId, row, reason, policy)
+              : recordFailedAmexSyncRow(attemptId, row, reason)));
           } catch {
             results.push(failedStoredResult(row, reason));
           }
@@ -412,26 +400,28 @@ export async function confirmAmexSync(input: {
     for (const row of groupRows) {
       try {
         if (row.disposition === "skipped" || row.reason === "unchanged_replay") {
-          results.push(await recordNonAppliedAmexSyncRow(attemptId, row));
+          results.push(await (policy
+            ? recordNonAppliedAmexSyncRow(attemptId, row, policy)
+            : recordNonAppliedAmexSyncRow(attemptId, row)));
         } else {
           results.push(row.disposition === "proposed"
-            ? await applyAmexSyncRow({ attemptId, userId: input.userId, row })
-            : await recordCurrentAmexSyncRow({ attemptId, userId: input.userId, row }));
+            ? await applyAmexSyncRow(policy ? { attemptId, userId: input.userId, row, policy } : { attemptId, userId: input.userId, row })
+            : await recordCurrentAmexSyncRow(policy ? { attemptId, userId: input.userId, row, policy } : { attemptId, userId: input.userId, row }));
         }
       } catch (error) {
         const reason = error instanceof Error && error.message === "conflict_repreview_required"
           ? "conflict_repreview_required" as const
           : "persistence_failed" as const;
         try {
-          results.push(await recordFailedAmexSyncRow(attemptId, row, reason));
+          results.push(await (policy
+            ? recordFailedAmexSyncRow(attemptId, row, reason, policy)
+            : recordFailedAmexSyncRow(attemptId, row, reason)));
         } catch {
           results.push(failedStoredResult(row, reason));
         }
       }
     }
   };
-  // Different cards can progress together; groups for one destination card
-  // remain serial so their mapping/provenance writes cannot race each other.
   const byCard = new Map<string, AmexSyncPlan["rows"][]>();
   for (const group of Array.from(groups.values())) {
     const cardKey = group[0].destinationCardId ?? group[0].sourceLocalCardId;
@@ -456,4 +446,40 @@ export async function confirmAmexSync(input: {
     throw new Error("attempt_in_progress");
   }
   return { attemptId, replayed: false, rows, updatedCount: rows.filter((row) => row.disposition === "updated").length };
+}
+
+export async function confirmAmexSync(input: {
+  userId: string;
+  envelope: AmexSyncEnvelope;
+  proposalToken: string;
+  hmacKey: string;
+  now?: Date;
+}): Promise<{
+  attemptId: string;
+  replayed: boolean;
+  rows: PublicAmexSyncRowResult[];
+  updatedCount: number;
+}> {
+  const now = input.now ?? new Date();
+  const proposal = verifyAmexSyncProposal({
+    token: input.proposalToken,
+    key: input.hmacKey,
+    userId: input.userId,
+    expectedMode: "write",
+    now,
+  });
+  const context = await loadAmexSyncDestinationContext(input.userId);
+  const plan = planAmexSync({
+    envelope: input.envelope,
+    context,
+    userId: input.userId,
+    now,
+    transitionTime: new Date(proposal.transitionTime),
+  });
+  return executeIssuerPlanConfirmation({
+    userId: input.userId,
+    proposal,
+    plan,
+    now,
+  });
 }

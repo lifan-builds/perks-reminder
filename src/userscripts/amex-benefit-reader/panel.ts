@@ -35,6 +35,10 @@ export interface PanelActions {
 export interface PanelOptions {
   initiallyCollapsed?: boolean;
   requiresReloadAfterClear?: boolean;
+  hostId?: string;
+  issuerLabel?: string;
+  projectSyncEnvelope?: (store: StoreEnvelopeV1) => SyncEnvelopeProjection<unknown>;
+  coverageLabels?: Readonly<Record<string, string>>;
 }
 
 type BenefitFilter = "remaining" | "used";
@@ -252,9 +256,12 @@ export class AmexBenefitReaderPanel implements ScanReporter {
   private benefitFilter: BenefitFilter = "remaining";
   private searchQuery = "";
   private syncMessage: string | null = null;
-  private syncProjectionCache: { store: StoreEnvelopeV1; projection: SyncEnvelopeProjection } | null = null;
+  private syncProjectionCache: { store: StoreEnvelopeV1; projection: SyncEnvelopeProjection<unknown> } | null = null;
   private collapsed: boolean;
   private readonly requiresReloadAfterClear: boolean;
+  private readonly issuerLabel: string;
+  private readonly projectSyncEnvelopeFn: (store: StoreEnvelopeV1) => SyncEnvelopeProjection<unknown>;
+  private readonly coverageLabels: Readonly<Record<string, string>>;
 
   constructor(
     initialStore: StoreEnvelopeV1,
@@ -264,8 +271,11 @@ export class AmexBenefitReaderPanel implements ScanReporter {
     this.store = initialStore;
     this.collapsed = options.initiallyCollapsed ?? false;
     this.requiresReloadAfterClear = options.requiresReloadAfterClear ?? false;
+    this.issuerLabel = options.issuerLabel ?? "Amex";
+    this.projectSyncEnvelopeFn = options.projectSyncEnvelope ?? projectLatestV3SyncEnvelope;
+    this.coverageLabels = options.coverageLabels ?? SYNC_COVERAGE_LABELS;
     this.host = document.createElement("div");
-    this.host.id = AMEX_READER_HOST_ID;
+    this.host.id = options.hostId ?? AMEX_READER_HOST_ID;
     this.root = this.host.attachShadow({ mode: "open" });
     this.root.addEventListener("keydown", (event) => {
       if ((event as KeyboardEvent).key !== "Escape" || this.collapsed) return;
@@ -574,10 +584,10 @@ export class AmexBenefitReaderPanel implements ScanReporter {
       launcher.type = "button";
       launcher.dataset.focusKey = "visibility";
       launcher.className = "launcher";
-      launcher.setAttribute("aria-label", "Open Perks Reminder Amex benefit reader");
+      launcher.setAttribute("aria-label", `Open Perks Reminder ${this.issuerLabel} benefit reader`);
       launcher.setAttribute("aria-expanded", "false");
       launcher.setAttribute("aria-controls", "pr-reader-panel");
-      launcher.title = this.mode === "scanning" ? this.progress : "Your Amex benefits";
+      launcher.title = this.mode === "scanning" ? this.progress : `Your ${this.issuerLabel} benefits`;
       launcher.innerHTML = PERKS_REMINDER_MARK_SVG;
       launcher.append(element("span", "Benefits"));
       if (this.mode === "scanning" || this.mode === "cancelling") {
@@ -604,7 +614,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
     if (refreshing && !hasBenefits) {
       const workspace = element("section");
       workspace.className = "scan-workspace";
-      const title = element("h2", "Amex benefits");
+      const title = element("h2", `${this.issuerLabel} benefits`);
       title.id = "pr-reader-title";
       const scanHeading = element("div");
       scanHeading.className = "scan-heading";
@@ -612,7 +622,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
       collapse.className = "collapse-button";
       collapse.type = "button";
       collapse.dataset.focusKey = "visibility";
-      collapse.setAttribute("aria-label", "Collapse Perks Reminder Amex benefit reader");
+      collapse.setAttribute("aria-label", `Collapse Perks Reminder ${this.issuerLabel} benefit reader`);
       collapse.addEventListener("click", () => { this.collapsed = true; this.render(); });
       scanHeading.append(title, collapse);
       workspace.append(scanHeading);
@@ -653,7 +663,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
     brandMark.innerHTML = PERKS_REMINDER_MARK_SVG;
     brand.append(brandMark);
     const brandText = element("div");
-    const title = element("h2", "Amex benefits");
+    const title = element("h2", `${this.issuerLabel} benefits`);
     title.id = "pr-reader-title";
     brandText.append(title, element("p", "Perks Reminder"));
     brandText.lastElementChild!.className = "eyebrow";
@@ -663,7 +673,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
       collapse.type = "button";
       collapse.dataset.focusKey = "visibility";
       collapse.className = "collapse-button";
-      collapse.setAttribute("aria-label", "Collapse Perks Reminder Amex benefit reader");
+      collapse.setAttribute("aria-label", `Collapse Perks Reminder ${this.issuerLabel} benefit reader`);
       collapse.setAttribute("aria-expanded", "true");
       collapse.setAttribute("aria-controls", "pr-reader-panel");
       collapse.addEventListener("click", () => {
@@ -715,7 +725,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
       const status = element("p", lastScan.status === "complete"
         ? `Updated ${stamp} · ${lastScan.attemptedCardCount} card${lastScan.attemptedCardCount === 1 ? "" : "s"}`
         : lastScan.status === "interrupted" ? "Refresh stopped. Showing saved benefits."
-          : lastScan.status === "failed" ? "Couldn’t refresh. Sign in to Amex, then try again."
+          : lastScan.status === "failed" ? `Couldn’t refresh. Sign in to ${this.issuerLabel}, then try again.`
             : "Some benefits couldn’t update. Refresh to try again.");
       status.className = `refresh-status ${lastScan.status === "complete" ? "" : "refresh-warning"}`;
       top.append(status);
@@ -723,7 +733,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
 
     if (!refreshing && this.store.lastScan && this.actions.syncReviewed) {
       if (this.syncProjectionCache?.store !== this.store) {
-        this.syncProjectionCache = { store: this.store, projection: projectLatestV3SyncEnvelope(this.store) };
+        this.syncProjectionCache = { store: this.store, projection: this.projectSyncEnvelopeFn(this.store) };
       }
       const { coverage } = this.syncProjectionCache.projection;
       const details = element("details");
@@ -739,7 +749,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
         for (const issue of coverage.issues) {
           const item = element("li");
           item.append(element("strong", formatAmexBenefitTitle(issue.benefitTitle)),
-            element("span", `${issue.cardLabel} · ${SYNC_COVERAGE_LABELS[issue.reason]}`));
+            element("span", `${issue.cardLabel} · ${this.coverageLabels[issue.reason] ?? SYNC_COVERAGE_LABELS[issue.reason] ?? "Not included"}`));
           list.append(item);
         }
         details.append(list);
@@ -866,7 +876,7 @@ export class AmexBenefitReaderPanel implements ScanReporter {
       empty.append(element("strong", canceledCards.length ? "No active cards" : "Your benefits will appear here"));
       empty.append(element("p", canceledCards.length
         ? "You can find your canceled cards below."
-        : "Sign in to Amex. Your cards update automatically, or you can choose Refresh."));
+        : `Sign in to ${this.issuerLabel}. Your cards update automatically, or you can choose Refresh.`));
       empty.className = "empty-state";
       content.append(empty);
     }

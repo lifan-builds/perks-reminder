@@ -4,13 +4,16 @@ body { width:328px; margin:0; color:var(--text); background:var(--surface); }
 main { padding:22px; }
 .brand { display:flex; align-items:center; gap:9px; font-size:12px; font-weight:600; }
 .brand img { width:30px; height:30px; border-radius:9px; }
-h1 { margin:24px 0 10px; font-size:25px; line-height:1.2; letter-spacing:-.035em; }
-p { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+h1 { margin:22px 0 8px; font-size:23px; line-height:1.2; letter-spacing:-.035em; }
+p { margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
 a { color:var(--muted); font-size:12px; text-underline-offset:3px; }
-a.primary { display:flex; align-items:center; justify-content:space-between; margin-top:22px; padding:13px 15px; border-radius:11px; background:var(--accent); color:#fff; text-decoration:none; font-size:14px; font-weight:600; }
-a:hover { filter:brightness(1.15); } a:focus-visible { outline:3px solid #2ca380; outline-offset:3px; }
+.actions { display:flex; flex-direction:column; gap:8px; margin-top:18px; }
+a.primary, a.secondary { display:flex; align-items:center; justify-content:space-between; padding:12px 15px; border-radius:11px; text-decoration:none; font-size:14px; font-weight:600; }
+a.primary { background:var(--accent); color:#fff; }
+a.secondary { border:1px solid var(--line); background:transparent; color:var(--text); }
+a:hover { filter:brightness(1.1); } a:focus-visible { outline:3px solid #2ca380; outline-offset:3px; }
 .hint { margin-top:10px; font-size:11px; }
-.tips { border-top:1px solid var(--line); margin-top:22px; padding-top:16px; }
+.tips { border-top:1px solid var(--line); margin-top:18px; padding-top:14px; }
 .tips strong { font-size:12px; } .tips p { margin-top:5px; font-size:12px; }
-nav { display:flex; justify-content:space-between; margin-top:22px; }
+nav { display:flex; justify-content:space-between; margin-top:18px; }
 @media (prefers-color-scheme:dark) { :root { --text:#f1f5f9; --muted:#a7b3c4; --surface:#1b2535; --line:#344154; --accent:#8fe3c1; } a.primary { color:#122b24; } }

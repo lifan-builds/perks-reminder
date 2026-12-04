@@ -15,6 +15,7 @@ const PUBLIC_ROUTES: Array<{ path: string; heading: RegExp }> = [
   { path: "/referrals", heading: /referral/i },
   { path: "/loyalty-landing", heading: /points|miles/i },
   { path: "/integrations/amex-sync/setup", heading: /amex benefit reader/i },
+  { path: "/integrations/chase-sync/setup", heading: /chase & amex benefit reader/i },
   { path: "/auth/signin", heading: /sign in/i },
   { path: "/auth/signup", heading: /create|sign up/i },
 ];

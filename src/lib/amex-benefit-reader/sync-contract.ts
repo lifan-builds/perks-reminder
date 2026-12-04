@@ -22,7 +22,7 @@ export const AMEX_SYNC_MAX_ROWS = 300;
 export const AMEX_SYNC_MAX_PLANNED_ROWS = AMEX_SYNC_MAX_ROWS + AMEX_SYNC_MAX_CARDS;
 const AMEX_SYNC_MAX_SCAN_AGE_MS = 30 * 60 * 1000;
 
-const transportQuantitySchema = quantitySchema.refine(
+export const transportQuantitySchema = quantitySchema.refine(
   (quantity) => quantity.value.length <= 32,
   "Quantity value is too long.",
 );
@@ -101,7 +101,7 @@ export type AmexSyncEnvelope = z.infer<typeof amexSyncEnvelopeSchema>;
 
 const SYNC_FORBIDDEN_FIELD_PATTERN = /(?:sourcefingerprint|identitysecret|fullcard|cardnumber|accountnumber|accounttoken|opaquetoken|tokenvalue|password|passcode|mfa|cookie|authorization|requestheaders|requestbody|rawrequest|rawresponse|userid|email)/i;
 
-function assertNoSyncForbiddenFieldNames(value: unknown): void {
+export function assertNoSyncForbiddenFieldNames(value: unknown): void {
   assertNoForbiddenFieldNames(value);
   const visit = (candidate: unknown): void => {
     if (Array.isArray(candidate)) return candidate.forEach(visit);
@@ -132,7 +132,7 @@ export function parseAmexSyncEnvelope(value: unknown): AmexSyncEnvelope {
   return envelope;
 }
 
-async function sha256Hex(value: string): Promise<string> {
+export async function sha256Hex(value: string): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -188,9 +188,9 @@ export const SYNC_COVERAGE_LABELS: Record<SyncCoverageReason, string> = {
   unmapped: "No matching credit in Perks Reminder",
 };
 
-export interface SyncEnvelopeProjection {
+export interface SyncEnvelopeProjection<TEnvelope = AmexSyncEnvelope> {
   coverage: SyncCoverage;
-  envelope: AmexSyncEnvelope | null;
+  envelope: TEnvelope | null;
   reason: "ready" | "fresh_v3_scan_required" | "no_complete_cards";
 }
 
@@ -329,7 +329,7 @@ export function projectLatestV3SyncEnvelope(store: StoreEnvelopeV1): SyncEnvelop
   };
 }
 
-export function isSyncEnvelopeFresh(envelope: AmexSyncEnvelope, now: Date): boolean {
+export function isSyncEnvelopeFresh(envelope: { scanFinishedAt: string }, now: Date): boolean {
   const finishedAt = Date.parse(envelope.scanFinishedAt);
   const current = now.getTime();
   return Number.isFinite(finishedAt)

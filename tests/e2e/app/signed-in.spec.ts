@@ -66,6 +66,15 @@ test.describe("signed-in surfaces", () => {
     await expectHealthyPage(page, errors, testInfo);
   });
 
+  test("Chase sync handoff explains a missing handoff instead of failing", async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await signIn(page);
+    await page.goto("/integrations/chase-sync");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/handoff link is missing or invalid/i)).toBeVisible();
+    await expectHealthyPage(page, errors, testInfo);
+  });
+
   test("dashboard suggests the Amex extension to an unsynced two-Amex user until dismissed", async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     await signIn(page);

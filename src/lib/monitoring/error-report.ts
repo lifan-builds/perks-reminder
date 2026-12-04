@@ -2,7 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { z } from 'zod';
 
-const AMEX_HANDOFF_PATH = '/integrations/amex-sync';
+const SYNC_HANDOFF_PATHS = new Set(['/integrations/amex-sync', '/integrations/chase-sync']);
 
 export const MONITORING_ERROR_MAX_BYTES = 32 * 1024;
 
@@ -38,7 +38,7 @@ export function sanitizeMonitoringUrl(value: string | null | undefined): string 
 export function isAmexHandoffUrl(value: string | null | undefined): boolean {
   if (!value) return false;
   try {
-    return new URL(value).pathname === AMEX_HANDOFF_PATH;
+    return SYNC_HANDOFF_PATHS.has(new URL(value).pathname);
   } catch {
     return false;
   }

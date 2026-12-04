@@ -94,6 +94,13 @@ export default async function SettingsPage() {
       description: 'Review benefits you auto-claim or ignore, and return them to normal tracking.',
     },
     {
+      href: '/integrations/chase-sync/setup',
+      icon: <PuzzlePieceIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
+      title: 'Chase & Amex extension setup',
+      description: 'Install Chrome Extension v2.0 to inspect Chase credits, Chase Offers, and Amex benefits locally.',
+      badge: 'New',
+    },
+    {
       href: '/integrations/amex-sync/setup',
       icon: <PuzzlePieceIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
       title: 'Amex reader setup',

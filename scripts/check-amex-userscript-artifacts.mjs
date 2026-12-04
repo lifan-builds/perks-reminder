@@ -85,6 +85,7 @@ const approvedArtifactOrigins = new Set([
 ]);
 const sensitiveMarkers = [
   "AMEX_SYNC_HMAC_KEY",
+  "CHASE_SYNC_HMAC_KEY",
   "DATABASE_URL",
   "DIRECT_URL",
   "NEXTAUTH_SECRET",

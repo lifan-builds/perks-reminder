@@ -152,19 +152,28 @@ export class BrowserMailboxStorage implements MailboxStorage {
 }
 
 export class BrowserCardIdentityService implements CardIdentityService {
-  constructor(protected readonly storage: ReaderStorage) {}
+  constructor(
+    protected readonly storage: ReaderStorage,
+    private readonly secretKey: string = IDENTITY_SECRET_KEY,
+    private readonly fingerprintDomain?: string,
+  ) {}
 
   private async loadSecret(): Promise<string> {
-    const stored = await this.storage.getValue(IDENTITY_SECRET_KEY, null);
+    const stored = await this.storage.getValue(this.secretKey, null);
     if (typeof stored === "string" && /^[a-f0-9]{64}$/.test(stored)) return stored;
     if (stored != null) throw new Error("The local identity secret is malformed.");
     const secret = createInstallationSecret();
-    await this.storage.setValue(IDENTITY_SECRET_KEY, secret);
+    await this.storage.setValue(this.secretKey, secret);
     return secret;
   }
 
   async prepareCard(input: { rawAccountToken: string; productName: string; endingDigits: string }): Promise<PreparedCardIdentity> {
-    const sourceFingerprint = await fingerprintCardToken(await this.loadSecret(), input.rawAccountToken);
+    const sourceFingerprint = await fingerprintCardToken(
+      await this.loadSecret(),
+      input.rawAccountToken,
+      undefined,
+      this.fingerprintDomain,
+    );
     return { sourceFingerprint, productName: input.productName, endingDigits: input.endingDigits };
   }
 }

@@ -439,6 +439,7 @@ describe("Amex reader side panel", () => {
       if (!latest) throw new Error("Expected a synthetic observation.");
       store.cards[localCardId].latest = {
         ...latest,
+        issuer: "american_express_us",
         contractVersion: "amex-benefits/3",
         parserVersion: "amex-api-us/3.0.0",
         scanId: "99999999-9999-4999-8999-999999999999",
@@ -485,6 +486,7 @@ describe("Amex reader side panel", () => {
     if (!latest) throw new Error("Expected a synthetic observation.");
     store.cards[cardOneId].latest = {
       ...latest,
+      issuer: "american_express_us",
       contractVersion: "amex-benefits/2",
       scanId: "99999999-9999-4999-8999-999999999999",
       productKey: "american-express-platinum-card",

@@ -12,6 +12,7 @@ import {
   AMEX_GREASY_FORK_URL,
   AMEX_READER_SETUP_PATH,
   AMEX_READER_SUPPORT_URL,
+  CHASE_READER_SETUP_PATH,
 } from "@/lib/amex-benefit-reader/public-links";
 
 export const metadata: Metadata = {
@@ -79,6 +80,12 @@ export default function AmexReaderSetupPage() {
               Install from Greasy Fork
               <ArrowTopRightOnSquareIcon className="ml-2 h-4 w-4" aria-hidden="true" />
             </a>
+            <Link
+              href={CHASE_READER_SETUP_PATH}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-2 focus:ring-offset-background"
+            >
+              Chase &amp; Chrome Extension v2.0 setup
+            </Link>
             <Link
               href="/privacy"
               className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-2 focus:ring-offset-background"

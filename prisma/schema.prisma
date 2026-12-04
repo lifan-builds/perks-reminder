@@ -671,6 +671,7 @@ enum SubscriptionTier {
 
 enum ExternalSyncSource {
   AMEX
+  CHASE
 }
 
 enum ExternalCardMappingKind {

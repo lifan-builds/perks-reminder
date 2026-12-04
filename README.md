@@ -21,7 +21,7 @@ Perks Reminder is a free, open-source credit card benefit tracker. It tracks rec
 - Benefit Usage Guides with qualification, timing, and caveats
 - Email reminders and loyalty-expiration tracking
 - Data import/export and bulk card onboarding
-- Optional manual AMEX Observation and confirmation workflow
+- Optional read-only Chrome Extension v2.0 (AMEX + Chase Benefit & Offer Reader) and Greasy Fork AMEX userscript with local preview and user-confirmed sync
 - Installable PWA and focused Capacitor iOS shell
 
 ## Technology

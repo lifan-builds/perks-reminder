@@ -8,7 +8,11 @@ import {
   type AmexSyncPlan,
 } from "./authority";
 
-const AMEX_SYNC_PROPOSAL_PURPOSE = "amex-sync-confirm" as const;
+export const AMEX_SYNC_PROPOSAL_PURPOSE = "amex-sync-confirm" as const;
+export const CHASE_SYNC_PROPOSAL_PURPOSE = "chase-sync-confirm" as const;
+export type IssuerSyncProposalPurpose =
+  | typeof AMEX_SYNC_PROPOSAL_PURPOSE
+  | typeof CHASE_SYNC_PROPOSAL_PURPOSE;
 const AMEX_SYNC_PROPOSAL_TTL_MS = 5 * 60 * 1000;
 export const AMEX_SYNC_PROPOSAL_MAX_LENGTH = 16_384;
 const SHA256_BYTES = 32;
@@ -16,7 +20,7 @@ const MAX_ROWS = AMEX_SYNC_MAX_PLANNED_ROWS;
 
 const proposalBodySchema = z.object({
   version: z.literal(3),
-  purpose: z.literal(AMEX_SYNC_PROPOSAL_PURPOSE),
+  purpose: z.enum([AMEX_SYNC_PROPOSAL_PURPOSE, CHASE_SYNC_PROPOSAL_PURPOSE]),
   userId: z.string().min(1).max(128),
   mode: z.enum(["preview", "write"]),
   envelopeDigest: z.string().regex(/^[a-f0-9]{64}$/),
@@ -71,13 +75,14 @@ export function createAmexSyncProposal(input: {
   key: string;
   now: Date;
   scanFinishedAt: string;
+  purpose?: IssuerSyncProposalPurpose;
 }): { token: string; body: AmexSyncProposalBody } {
   const scanDeadline = Date.parse(input.scanFinishedAt) + 30 * 60 * 1000;
   const expiresAt = Math.min(input.now.getTime() + AMEX_SYNC_PROPOSAL_TTL_MS, scanDeadline);
   if (!Number.isFinite(scanDeadline) || expiresAt <= input.now.getTime()) throw new Error("The reviewed scan has expired.");
   const body = proposalBodySchema.parse({
     version: 3,
-    purpose: AMEX_SYNC_PROPOSAL_PURPOSE,
+    purpose: input.purpose ?? AMEX_SYNC_PROPOSAL_PURPOSE,
     userId: input.userId,
     mode: input.mode,
     envelopeDigest: input.plan.envelopeDigest,
@@ -112,6 +117,7 @@ export function verifyAmexSyncProposal(input: {
   userId: string;
   expectedMode: "write";
   now: Date;
+  expectedPurpose?: IssuerSyncProposalPurpose;
 }): AmexSyncProposalBody {
   if (!input.token || input.token.length > AMEX_SYNC_PROPOSAL_MAX_LENGTH) {
     throw new Error("proposal_invalid");
@@ -133,7 +139,13 @@ export function verifyAmexSyncProposal(input: {
     throw new Error("proposal_invalid");
   }
   const body = proposalBodySchema.parse(bodyValue);
-  if (body.userId !== input.userId || body.mode !== input.expectedMode || Date.parse(body.expiresAt) <= input.now.getTime()) {
+  const expectedPurpose = input.expectedPurpose ?? AMEX_SYNC_PROPOSAL_PURPOSE;
+  if (
+    body.purpose !== expectedPurpose
+    || body.userId !== input.userId
+    || body.mode !== input.expectedMode
+    || Date.parse(body.expiresAt) <= input.now.getTime()
+  ) {
     throw new Error("proposal_invalid");
   }
   return body;

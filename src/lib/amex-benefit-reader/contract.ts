@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { z } from "zod";
+import { CHASE_PRODUCT_KEYS } from "@/lib/chase-catalog/catalog-registry";
 
 export const OBSERVATION_CONTRACT_VERSION = "amex-benefits/1" as const;
 export const OBSERVATION_CONTRACT_VERSION_V2 = "amex-benefits/2" as const;
 export const OBSERVATION_CONTRACT_VERSION_V3 = "amex-benefits/3" as const;
+export const CHASE_OBSERVATION_CONTRACT_VERSION_V1 = "chase-benefits/1" as const;
 export const STORAGE_SCHEMA_VERSION = 1 as const;
 export const PARSER_VERSION = "amex-api-us/3.0.0" as const;
+export const CHASE_PARSER_VERSION = "chase-reader-us/2.0.0" as const;
 
 const issueCodeSchema = z.enum([
   "unknown_account_variant",
@@ -145,6 +148,9 @@ export const amexProductKeySchema = z.enum([
 ]);
 export type AmexProductKey = z.infer<typeof amexProductKeySchema>;
 
+export const chaseProductKeySchema = z.enum(CHASE_PRODUCT_KEYS);
+export type ChaseProductKey = z.infer<typeof chaseProductKeySchema>;
+
 export const creditFamilyKeySchema = z.string()
   .min(8)
   .max(120)
@@ -218,15 +224,33 @@ export const normalizedCardObservationV3Schema = z.object({
   benefits: z.array(normalizedBenefitObservationV3Schema).max(300),
 }).strict().superRefine(requireUniqueBenefitKeys);
 export type NormalizedCardObservationV3 = z.infer<typeof normalizedCardObservationV3Schema>;
+
+export const normalizedChaseCardObservationV1Schema = z.object({
+  contractVersion: z.literal(CHASE_OBSERVATION_CONTRACT_VERSION_V1),
+  issuer: z.literal("chase_us"),
+  localCardId: z.string().uuid(),
+  productName: approvedVisibleText(160),
+  endingDigits: z.string().regex(/^\d{4}$/),
+  observedAt: z.string().datetime({ offset: true }),
+  parserVersion: z.string().min(1).max(80),
+  scanId: z.string().uuid(),
+  completeness: z.enum(["complete", "partial"]),
+  issueCodes: z.array(issueCodeSchema).max(30),
+  benefits: z.array(normalizedBenefitObservationV3Schema).max(300),
+}).strict().superRefine(requireUniqueBenefitKeys);
+export type NormalizedChaseCardObservationV1 = z.infer<typeof normalizedChaseCardObservationV1Schema>;
+
 export type NormalizedCardObservation =
   | NormalizedCardObservationV1
   | NormalizedCardObservationV2
-  | NormalizedCardObservationV3;
+  | NormalizedCardObservationV3
+  | NormalizedChaseCardObservationV1;
 
 const normalizedCardObservationAnySchema = z.union([
   normalizedCardObservationSchema,
   normalizedCardObservationV2Schema,
   normalizedCardObservationV3Schema,
+  normalizedChaseCardObservationV1Schema,
 ]);
 
 const redactedErrorSchema = z.object({

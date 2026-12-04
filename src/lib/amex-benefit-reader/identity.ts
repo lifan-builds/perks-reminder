@@ -3,6 +3,7 @@
 import type { StoredCardRecordV1 } from "./contract";
 
 const CARD_FINGERPRINT_DOMAIN = "amex-us-card-v1\0";
+export const CHASE_CARD_FINGERPRINT_DOMAIN = "chase-us-card-v1\0";
 
 function utf8Bytes(value: string): Uint8Array {
   const bytes: number[] = [];
@@ -37,6 +38,7 @@ export async function fingerprintCardToken(
   secret: string,
   rawToken: string,
   cryptoApi: Crypto = crypto,
+  domain: string = CARD_FINGERPRINT_DOMAIN,
 ): Promise<string> {
   if (!rawToken) throw new Error("A stable card token is required.");
   const key = await cryptoApi.subtle.importKey(
@@ -49,7 +51,7 @@ export async function fingerprintCardToken(
   const signature = await cryptoApi.subtle.sign(
     "HMAC",
     key,
-    utf8Bytes(`${CARD_FINGERPRINT_DOMAIN}${rawToken}`),
+    utf8Bytes(`${domain}${rawToken}`),
   );
   return bytesToHex(new Uint8Array(signature));
 }

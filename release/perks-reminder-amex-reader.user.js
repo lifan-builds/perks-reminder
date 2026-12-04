@@ -28,30 +28,6 @@
       __defProp(target, name, { get: all[name], enumerable: true });
   };
 
-  // src/lib/amex-benefit-reader/handoff-target.ts
-  function resolveAmexSyncHandoffTarget(name) {
-    if (name === "production") return PRODUCTION_AMEX_SYNC_HANDOFF_TARGET;
-    if (name === "local") return LOCAL_AMEX_SYNC_HANDOFF_TARGET;
-    throw new Error("Unsupported Amex sync handoff target.");
-  }
-  var AMEX_SYNC_HANDOFF_PATH, PRODUCTION_AMEX_SYNC_HANDOFF_TARGET, LOCAL_AMEX_SYNC_HANDOFF_TARGET;
-  var init_handoff_target = __esm({
-    "src/lib/amex-benefit-reader/handoff-target.ts"() {
-      "use strict";
-      AMEX_SYNC_HANDOFF_PATH = "/integrations/amex-sync";
-      PRODUCTION_AMEX_SYNC_HANDOFF_TARGET = Object.freeze({
-        name: "production",
-        origin: "https://www.perks-reminder.com",
-        path: AMEX_SYNC_HANDOFF_PATH
-      });
-      LOCAL_AMEX_SYNC_HANDOFF_TARGET = Object.freeze({
-        name: "local",
-        origin: "http://localhost:3000",
-        path: AMEX_SYNC_HANDOFF_PATH
-      });
-    }
-  });
-
   // node_modules/zod/lib/index.mjs
   function setErrorMap(map) {
     overrideErrorMap = map;
@@ -4111,6 +4087,327 @@
     }
   });
 
+  // src/lib/chase-catalog/catalog-registry.ts
+  var usage, excluded, CHASE_CATALOG_IDENTITY_REGISTRY, CHASE_PRODUCT_KEYS, CHASE_WRITABLE_DESTINATIONS;
+  var init_catalog_registry = __esm({
+    "src/lib/chase-catalog/catalog-registry.ts"() {
+      "use strict";
+      usage = (catalogKey, parentCatalogKey, family, periodKey, options) => ({
+        catalogKey,
+        parentCatalogKey,
+        creditFamilyKey: family,
+        periodKey,
+        sourceSemantics: "usage",
+        sourceCreditKey: options?.sourceCreditKey ?? family,
+        ...options?.occurrencesInCycle ? { occurrencesInCycle: options.occurrencesInCycle } : {},
+        ...options?.unitMaxMinor ? { unitMaxMinor: options.unitMaxMinor } : {}
+      });
+      excluded = (catalogKey, parentCatalogKey, family, periodKey, sourceSemantics) => ({
+        catalogKey,
+        parentCatalogKey,
+        creditFamilyKey: family,
+        periodKey,
+        sourceSemantics,
+        sourceCreditKey: null
+      });
+      CHASE_CATALOG_IDENTITY_REGISTRY = {
+        "Chase Sapphire Preferred": {
+          catalogKey: "card:csp",
+          productKey: "chase-sapphire-preferred",
+          exactAliases: [
+            "Chase Sapphire Preferred",
+            "Chase Sapphire Preferred®",
+            "Chase Sapphire Preferred Card",
+            "Sapphire Preferred",
+            "Sapphire Preferred®"
+          ],
+          benefits: [
+            usage("benefit:csp:100-annual-hotel-credit-booked-through-chase-travel", "card:csp", "chase-sapphire-preferred:hotel", "card-anniversary-year"),
+            usage("benefit:csp:10-monthly-doordash-credit", "card:csp", "chase-sapphire-preferred:doordash", "calendar-month"),
+            usage("benefit:csp:120-global-entry-tsa-precheck-or-nexus-credit-every-4-years", "card:csp", "chase-sapphire-preferred:global-entry", "card-anniversary-quadrennial")
+          ]
+        },
+        "Chase Sapphire Reserve": {
+          catalogKey: "card:csr",
+          productKey: "chase-sapphire-reserve",
+          exactAliases: [
+            "Chase Sapphire Reserve",
+            "Chase Sapphire Reserve®",
+            "Chase Sapphire Reserve Card",
+            "Sapphire Reserve",
+            "Sapphire Reserve®"
+          ],
+          benefits: [
+            usage("benefit:csr:300-annual-travel-credit", "card:csr", "chase-sapphire-reserve:travel", "card-anniversary-year"),
+            usage("benefit:csr:150-semi-annual-fine-dining-credit-select-restaurants-jan-jun", "card:csr", "chase-sapphire-reserve:fine-dining", "calendar-half-h1"),
+            usage("benefit:csr:150-semi-annual-fine-dining-credit-select-restaurants-jul-dec", "card:csr", "chase-sapphire-reserve:fine-dining", "calendar-half-h2"),
+            usage("benefit:csr:250-the-edit-credit-up-to-2-prepaid-bookings-annually", "card:csr", "chase-sapphire-reserve:the-edit", "card-anniversary-year", {
+              occurrencesInCycle: 2,
+              unitMaxMinor: 25e3
+            }),
+            usage("benefit:csr:250-select-chase-travel-hotel-credit-through-12-31-2026", "card:csr", "chase-sapphire-reserve:chase-travel-hotel", "calendar-year"),
+            usage("benefit:csr:150-semi-annual-stubhub-credit-event-tickets-jan-jun", "card:csr", "chase-sapphire-reserve:stubhub", "calendar-half-h1"),
+            usage("benefit:csr:150-semi-annual-stubhub-credit-event-tickets-jul-dec", "card:csr", "chase-sapphire-reserve:stubhub", "calendar-half-h2"),
+            usage("benefit:csr:25-monthly-doordash-promo-credits", "card:csr", "chase-sapphire-reserve:doordash", "calendar-month"),
+            usage("benefit:csr:10-monthly-lyft-credit", "card:csr", "chase-sapphire-reserve:lyft", "calendar-month"),
+            usage("benefit:csr:20-83-monthly-apple-subscriptions-tv-and-music", "card:csr", "chase-sapphire-reserve:apple-subscriptions", "calendar-month"),
+            usage("benefit:csr:10-monthly-peloton-credit", "card:csr", "chase-sapphire-reserve:peloton", "calendar-month"),
+            usage("benefit:csr:120-global-entry-tsa-precheck-or-nexus-credit-every-4-years", "card:csr", "chase-sapphire-reserve:global-entry", "card-anniversary-quadrennial"),
+            excluded("benefit:csr:points-boost-up-to-2c-per-point-on-select-chase-travel-bookings", "card:csr", "chase-sapphire-reserve:points-boost", "card-anniversary-year", "status_or_access")
+          ]
+        },
+        "Sapphire Reserve for Business": {
+          catalogKey: "card:sapphire-reserve-business",
+          productKey: "sapphire-reserve-for-business",
+          exactAliases: [
+            "Sapphire Reserve for Business",
+            "Sapphire Reserve for Business℠",
+            "Chase Sapphire Reserve for Business",
+            "Ink Sapphire Reserve"
+          ],
+          benefits: [
+            usage("benefit:sapphire-reserve-business:300-annual-travel-credit", "card:sapphire-reserve-business", "sapphire-reserve-for-business:travel", "card-anniversary-year"),
+            usage("benefit:sapphire-reserve-business:250-select-chase-travel-hotel-credit-through-2026-12-31", "card:sapphire-reserve-business", "sapphire-reserve-for-business:chase-travel-hotel", "calendar-year"),
+            usage("benefit:sapphire-reserve-business:500-the-edit-credit", "card:sapphire-reserve-business", "sapphire-reserve-for-business:the-edit", "calendar-year"),
+            usage("benefit:sapphire-reserve-business:120-global-entry-tsa-precheck-or-nexus-credit-every-4-years", "card:sapphire-reserve-business", "sapphire-reserve-for-business:global-entry", "card-anniversary-quadrennial"),
+            usage("benefit:sapphire-reserve-business:200-annual-google-workspace-credit", "card:sapphire-reserve-business", "sapphire-reserve-for-business:google-workspace", "calendar-year"),
+            usage("benefit:sapphire-reserve-business:200-ziprecruiter-credit-jan-jun", "card:sapphire-reserve-business", "sapphire-reserve-for-business:ziprecruiter", "calendar-half-h1"),
+            usage("benefit:sapphire-reserve-business:200-ziprecruiter-credit-jul-dec", "card:sapphire-reserve-business", "sapphire-reserve-for-business:ziprecruiter", "calendar-half-h2"),
+            usage("benefit:sapphire-reserve-business:10-monthly-lyft-credit", "card:sapphire-reserve-business", "sapphire-reserve-for-business:lyft", "calendar-month"),
+            usage("benefit:sapphire-reserve-business:25-monthly-doordash-promos", "card:sapphire-reserve-business", "sapphire-reserve-for-business:doordash", "calendar-month"),
+            usage("benefit:sapphire-reserve-business:50-curated-gift-card-credit-jan-jun", "card:sapphire-reserve-business", "sapphire-reserve-for-business:curated-gift-card", "calendar-half-h1"),
+            usage("benefit:sapphire-reserve-business:50-curated-gift-card-credit-jul-dec", "card:sapphire-reserve-business", "sapphire-reserve-for-business:curated-gift-card", "calendar-half-h2")
+          ]
+        },
+        "The Ritz-Carlton Credit Card": {
+          catalogKey: "card:ritz-carlton",
+          productKey: "the-ritz-carlton-credit-card",
+          exactAliases: [
+            "The Ritz-Carlton Credit Card",
+            "The Ritz-Carlton™ Credit Card",
+            "Ritz-Carlton Credit Card",
+            "Chase Ritz-Carlton Credit Card"
+          ],
+          benefits: [
+            usage("benefit:ritz-carlton:300-annual-travel-credit", "card:ritz-carlton", "the-ritz-carlton-credit-card:travel", "card-anniversary-year"),
+            excluded("benefit:ritz-carlton:annual-free-night-award-up-to-85-000-points", "card:ritz-carlton", "the-ritz-carlton-credit-card:free-night", "card-anniversary-year", "certificate"),
+            usage("benefit:ritz-carlton:100-hotel-credit-the-ritz-carlton-and-st-regis-hotels", "card:ritz-carlton", "the-ritz-carlton-credit-card:hotel", "card-anniversary-year"),
+            excluded("benefit:ritz-carlton:priority-pass-select-membership", "card:ritz-carlton", "the-ritz-carlton-credit-card:priority-pass", "card-anniversary-year", "status_or_access"),
+            usage("benefit:ritz-carlton:global-entry-tsa-precheck-credit-every-4-years", "card:ritz-carlton", "the-ritz-carlton-credit-card:global-entry", "card-anniversary-quadrennial")
+          ]
+        },
+        "Chase Freedom Flex": {
+          catalogKey: "card:freedom-flex",
+          productKey: "chase-freedom-flex",
+          exactAliases: [
+            "Chase Freedom Flex",
+            "Chase Freedom Flex℠",
+            "Chase Freedom Flex®",
+            "Freedom Flex",
+            "Chase Freedom",
+            "Chase Freedom®"
+          ],
+          benefits: [
+            usage("benefit:freedom-flex:activate-5-quarterly-categories-up-to-1-500-spend", "card:freedom-flex", "chase-freedom-flex:quarterly-5-percent", "calendar-quarter")
+          ]
+        },
+        "Chase Ink Business Preferred": {
+          catalogKey: "card:ink-business-preferred",
+          productKey: "chase-ink-business-preferred",
+          exactAliases: [
+            "Chase Ink Business Preferred",
+            "Chase Ink Business Preferred®",
+            "Ink Business Preferred",
+            "Ink Business Preferred®",
+            "Ink Business Preferred Credit Card"
+          ],
+          benefits: []
+        },
+        "Chase United Explorer Card": {
+          catalogKey: "card:united-explorer",
+          productKey: "chase-united-explorer-card",
+          exactAliases: [
+            "Chase United Explorer Card",
+            "United Explorer Card",
+            "United℠ Explorer Card",
+            "United Explorer"
+          ],
+          benefits: [
+            excluded("benefit:united-explorer:2-united-club-one-time-passes", "card:united-explorer", "chase-united-explorer-card:united-club-passes", "card-anniversary-year", "certificate"),
+            usage("benefit:united-explorer:50-united-hotels-credit", "card:united-explorer", "chase-united-explorer-card:united-hotels", "card-anniversary-year", {
+              occurrencesInCycle: 2,
+              unitMaxMinor: 5e3
+            }),
+            usage("benefit:united-explorer:5-monthly-rideshare-credit", "card:united-explorer", "chase-united-explorer-card:rideshare", "calendar-month"),
+            usage("benefit:united-explorer:50-avis-budget-car-rental-credit", "card:united-explorer", "chase-united-explorer-card:avis-budget", "card-anniversary-year"),
+            usage("benefit:united-explorer:100-jsx-credit", "card:united-explorer", "chase-united-explorer-card:jsx", "card-anniversary-year"),
+            usage("benefit:united-explorer:10-monthly-instacart-credit", "card:united-explorer", "chase-united-explorer-card:instacart", "calendar-month")
+          ]
+        },
+        "Chase United Quest Card": {
+          catalogKey: "card:united-quest",
+          productKey: "chase-united-quest-card",
+          exactAliases: [
+            "Chase United Quest Card",
+            "United Quest Card",
+            "United Quest℠ Card",
+            "United Quest"
+          ],
+          benefits: [
+            usage("benefit:united-quest:125-annual-united-purchase-credit", "card:united-quest", "chase-united-quest-card:united-purchase", "card-anniversary-year"),
+            excluded("benefit:united-quest:5-000-mile-anniversary-award-flight-credit", "card:united-quest", "chase-united-quest-card:award-flight-miles", "card-anniversary-year", "certificate"),
+            usage("benefit:united-quest:150-renowned-hotels-credit", "card:united-quest", "chase-united-quest-card:renowned-hotels", "card-anniversary-year"),
+            usage("benefit:united-quest:8-monthly-rideshare-credit", "card:united-quest", "chase-united-quest-card:rideshare", "calendar-month"),
+            usage("benefit:united-quest:50-avis-budget-car-rental-credit", "card:united-quest", "chase-united-quest-card:avis-budget", "card-anniversary-year"),
+            usage("benefit:united-quest:100-jsx-credit", "card:united-quest", "chase-united-quest-card:jsx", "card-anniversary-year"),
+            usage("benefit:united-quest:15-monthly-instacart-credit", "card:united-quest", "chase-united-quest-card:instacart", "calendar-month")
+          ]
+        },
+        "Chase United Business Card": {
+          catalogKey: "card:united-business",
+          productKey: "chase-united-business-card",
+          exactAliases: [
+            "Chase United Business Card",
+            "United Business Card",
+            "United℠ Business Card"
+          ],
+          benefits: [
+            excluded("benefit:united-business:2-united-club-one-time-passes", "card:united-business", "chase-united-business-card:united-club-passes", "card-anniversary-year", "certificate"),
+            usage("benefit:united-business:100-united-travel-credit", "card:united-business", "chase-united-business-card:united-travel", "card-anniversary-year"),
+            usage("benefit:united-business:50-united-hotels-credit", "card:united-business", "chase-united-business-card:united-hotels", "card-anniversary-year", {
+              occurrencesInCycle: 2,
+              unitMaxMinor: 5e3
+            }),
+            usage("benefit:united-business:5-monthly-rideshare-credit", "card:united-business", "chase-united-business-card:rideshare", "calendar-month"),
+            usage("benefit:united-business:50-avis-budget-car-rental-credit", "card:united-business", "chase-united-business-card:avis-budget", "card-anniversary-year"),
+            usage("benefit:united-business:100-jsx-credit", "card:united-business", "chase-united-business-card:jsx", "card-anniversary-year"),
+            usage("benefit:united-business:10-monthly-instacart-credit", "card:united-business", "chase-united-business-card:instacart", "calendar-month"),
+            usage("benefit:united-business:25-farelock-credit", "card:united-business", "chase-united-business-card:farelock", "card-anniversary-year")
+          ]
+        },
+        "Chase Southwest Rapid Rewards Plus Card": {
+          catalogKey: "card:southwest-plus",
+          productKey: "chase-southwest-rapid-rewards-plus-card",
+          exactAliases: [
+            "Chase Southwest Rapid Rewards Plus Card",
+            "Southwest Rapid Rewards Plus Credit Card",
+            "Southwest Rapid Rewards® Plus Credit Card",
+            "Southwest Plus Card"
+          ],
+          benefits: [
+            excluded("benefit:southwest-plus:3-000-anniversary-bonus-points", "card:southwest-plus", "chase-southwest-rapid-rewards-plus-card:anniversary-points", "card-anniversary-year", "certificate"),
+            usage("benefit:southwest-plus:two-earlybird-check-in-credits-per-year", "card:southwest-plus", "chase-southwest-rapid-rewards-plus-card:earlybird-check-in", "card-anniversary-year")
+          ]
+        },
+        "Southwest Rapid Rewards Priority Credit Card": {
+          catalogKey: "card:southwest-priority",
+          productKey: "southwest-rapid-rewards-priority-credit-card",
+          exactAliases: [
+            "Southwest Rapid Rewards Priority Credit Card",
+            "Southwest Rapid Rewards® Priority Credit Card",
+            "Chase Southwest Rapid Rewards Priority Card",
+            "Southwest Priority Card"
+          ],
+          benefits: [
+            usage("benefit:southwest-priority:75-southwest-annual-travel-credit", "card:southwest-priority", "southwest-rapid-rewards-priority-credit-card:southwest-travel", "card-anniversary-year"),
+            usage("benefit:southwest-priority:4-upgraded-boardings-per-year", "card:southwest-priority", "southwest-rapid-rewards-priority-credit-card:upgraded-boardings", "card-anniversary-year")
+          ]
+        },
+        "Southwest Rapid Rewards Premier Credit Card": {
+          catalogKey: "card:southwest-premier",
+          productKey: "southwest-rapid-rewards-premier-credit-card",
+          exactAliases: [
+            "Southwest Rapid Rewards Premier Credit Card",
+            "Southwest Rapid Rewards® Premier Credit Card",
+            "Chase Southwest Rapid Rewards Premier Card",
+            "Southwest Premier Card"
+          ],
+          benefits: [
+            excluded("benefit:southwest-premier:6-000-anniversary-points", "card:southwest-premier", "southwest-rapid-rewards-premier-credit-card:anniversary-points", "card-anniversary-year", "certificate"),
+            usage("benefit:southwest-premier:2-earlybird-check-in-credits-per-year", "card:southwest-premier", "southwest-rapid-rewards-premier-credit-card:earlybird-check-in", "card-anniversary-year")
+          ]
+        },
+        "Southwest Rapid Rewards Performance Business Card": {
+          catalogKey: "card:southwest-performance-business",
+          productKey: "southwest-rapid-rewards-performance-business-card",
+          exactAliases: [
+            "Southwest Rapid Rewards Performance Business Card",
+            "Southwest Rapid Rewards® Performance Business Credit Card",
+            "Chase Southwest Performance Business Card"
+          ],
+          benefits: [
+            excluded("benefit:southwest-performance-business:9000-anniversary-points", "card:southwest-performance-business", "southwest-rapid-rewards-performance-business-card:anniversary-points", "card-anniversary-year", "certificate"),
+            usage("benefit:southwest-performance-business:120-global-entry-tsa-precheck-or-nexus-credit-every-4-years", "card:southwest-performance-business", "southwest-rapid-rewards-performance-business-card:global-entry", "card-anniversary-quadrennial"),
+            excluded("benefit:southwest-performance-business:10000-companion-pass-qualifying-points", "card:southwest-performance-business", "southwest-rapid-rewards-performance-business-card:companion-pass-points", "calendar-year", "certificate")
+          ]
+        },
+        "IHG One Rewards Premier Credit Card": {
+          catalogKey: "card:ihg-premier",
+          productKey: "ihg-one-rewards-premier-credit-card",
+          exactAliases: [
+            "IHG One Rewards Premier Credit Card",
+            "IHG One Rewards Premier Card",
+            "Chase IHG One Rewards Premier Credit Card"
+          ],
+          benefits: [
+            excluded("benefit:ihg-premier:annual-anniversary-free-night-up-to-40k-points", "card:ihg-premier", "ihg-one-rewards-premier-credit-card:free-night", "card-anniversary-year", "certificate")
+          ]
+        },
+        "IHG One Rewards Premier Business Credit Card": {
+          catalogKey: "card:ihg-premier-business",
+          productKey: "ihg-one-rewards-premier-business-credit-card",
+          exactAliases: [
+            "IHG One Rewards Premier Business Credit Card",
+            "IHG One Rewards Premier Business Card",
+            "Chase IHG One Rewards Premier Business Credit Card"
+          ],
+          benefits: [
+            excluded("benefit:ihg-premier-business:annual-anniversary-free-night-up-to-40k-points", "card:ihg-premier-business", "ihg-one-rewards-premier-business-credit-card:free-night", "card-anniversary-year", "certificate")
+          ]
+        },
+        "Marriott Bonvoy Boundless Credit Card": {
+          catalogKey: "card:marriott-boundless",
+          productKey: "marriott-bonvoy-boundless-credit-card",
+          exactAliases: [
+            "Marriott Bonvoy Boundless Credit Card",
+            "Marriott Bonvoy Boundless® Credit Card",
+            "Chase Marriott Bonvoy Boundless Credit Card"
+          ],
+          benefits: [
+            excluded("benefit:marriott-boundless:annual-free-night-award-up-to-35k-points", "card:marriott-boundless", "marriott-bonvoy-boundless-credit-card:free-night", "card-anniversary-year", "certificate")
+          ]
+        }
+      };
+      CHASE_PRODUCT_KEYS = [
+        "chase-sapphire-preferred",
+        "chase-sapphire-reserve",
+        "sapphire-reserve-for-business",
+        "the-ritz-carlton-credit-card",
+        "chase-freedom-flex",
+        "chase-ink-business-preferred",
+        "chase-united-explorer-card",
+        "chase-united-quest-card",
+        "chase-united-business-card",
+        "chase-southwest-rapid-rewards-plus-card",
+        "southwest-rapid-rewards-priority-credit-card",
+        "southwest-rapid-rewards-premier-credit-card",
+        "southwest-rapid-rewards-performance-business-card",
+        "ihg-one-rewards-premier-credit-card",
+        "ihg-one-rewards-premier-business-credit-card",
+        "marriott-bonvoy-boundless-credit-card"
+      ];
+      CHASE_WRITABLE_DESTINATIONS = Object.values(CHASE_CATALOG_IDENTITY_REGISTRY).flatMap((product) => product.benefits.flatMap((benefit) => benefit.sourceSemantics === "usage" && benefit.sourceCreditKey ? [{
+        productKey: product.productKey,
+        catalogKey: product.catalogKey,
+        benefitCatalogKey: benefit.catalogKey,
+        creditFamilyKey: benefit.creditFamilyKey,
+        periodKey: benefit.periodKey,
+        sourceCreditKey: benefit.sourceCreditKey,
+        occurrencesInCycle: benefit.occurrencesInCycle ?? 1
+      }] : []));
+    }
+  });
+
   // src/lib/amex-benefit-reader/contract.ts
   function approvedVisibleText(maxLength) {
     return z.string().trim().min(1).max(maxLength).refine(
@@ -4164,14 +4461,16 @@
     assertNoForbiddenFieldNames(value);
     return storeEnvelopeSchema.parse(value);
   }
-  var OBSERVATION_CONTRACT_VERSION, OBSERVATION_CONTRACT_VERSION_V2, OBSERVATION_CONTRACT_VERSION_V3, STORAGE_SCHEMA_VERSION, PARSER_VERSION, issueCodeSchema, quantitySchema, POSSIBLE_FULL_CARD_NUMBER, activityKindSchema, benefitObservationFields, normalizedBenefitObservationSchema, DATE_ONLY, utcDateOnlySchema, sourcePeriodV2Schema, amexProductKeySchema, creditFamilyKeySchema, normalizedBenefitObservationV2Schema, normalizedBenefitObservationV3Schema, cardObservationFields, normalizedCardObservationSchema, normalizedCardObservationV2Schema, normalizedCardObservationV3Schema, normalizedCardObservationAnySchema, redactedErrorSchema, storedCardRecordSchema, scanCardDispositionSchema, scanSummarySchema, storeEnvelopeSchema, FORBIDDEN_FIELD_PATTERN;
+  var OBSERVATION_CONTRACT_VERSION, OBSERVATION_CONTRACT_VERSION_V2, OBSERVATION_CONTRACT_VERSION_V3, CHASE_OBSERVATION_CONTRACT_VERSION_V1, STORAGE_SCHEMA_VERSION, PARSER_VERSION, issueCodeSchema, quantitySchema, POSSIBLE_FULL_CARD_NUMBER, activityKindSchema, benefitObservationFields, normalizedBenefitObservationSchema, DATE_ONLY, utcDateOnlySchema, sourcePeriodV2Schema, amexProductKeySchema, chaseProductKeySchema, creditFamilyKeySchema, normalizedBenefitObservationV2Schema, normalizedBenefitObservationV3Schema, cardObservationFields, normalizedCardObservationSchema, normalizedCardObservationV2Schema, normalizedCardObservationV3Schema, normalizedChaseCardObservationV1Schema, normalizedCardObservationAnySchema, redactedErrorSchema, storedCardRecordSchema, scanCardDispositionSchema, scanSummarySchema, storeEnvelopeSchema, FORBIDDEN_FIELD_PATTERN;
   var init_contract = __esm({
     "src/lib/amex-benefit-reader/contract.ts"() {
       "use strict";
       init_lib();
+      init_catalog_registry();
       OBSERVATION_CONTRACT_VERSION = "amex-benefits/1";
       OBSERVATION_CONTRACT_VERSION_V2 = "amex-benefits/2";
       OBSERVATION_CONTRACT_VERSION_V3 = "amex-benefits/3";
+      CHASE_OBSERVATION_CONTRACT_VERSION_V1 = "chase-benefits/1";
       STORAGE_SCHEMA_VERSION = 1;
       PARSER_VERSION = "amex-api-us/3.0.0";
       issueCodeSchema = z.enum([
@@ -4266,6 +4565,7 @@
         "marriott-bonvoy-brilliant-american-express-card",
         "marriott-bonvoy-business-american-express-card"
       ]);
+      chaseProductKeySchema = z.enum(CHASE_PRODUCT_KEYS);
       creditFamilyKeySchema = z.string().min(8).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?::[a-z0-9]+(?:-[a-z0-9]+)*)$/);
       normalizedBenefitObservationV2Schema = z.object({
         ...benefitObservationFields,
@@ -4304,10 +4604,24 @@
         scanId: z.string().uuid(),
         benefits: z.array(normalizedBenefitObservationV3Schema).max(300)
       }).strict().superRefine(requireUniqueBenefitKeys);
+      normalizedChaseCardObservationV1Schema = z.object({
+        contractVersion: z.literal(CHASE_OBSERVATION_CONTRACT_VERSION_V1),
+        issuer: z.literal("chase_us"),
+        localCardId: z.string().uuid(),
+        productName: approvedVisibleText(160),
+        endingDigits: z.string().regex(/^\d{4}$/),
+        observedAt: z.string().datetime({ offset: true }),
+        parserVersion: z.string().min(1).max(80),
+        scanId: z.string().uuid(),
+        completeness: z.enum(["complete", "partial"]),
+        issueCodes: z.array(issueCodeSchema).max(30),
+        benefits: z.array(normalizedBenefitObservationV3Schema).max(300)
+      }).strict().superRefine(requireUniqueBenefitKeys);
       normalizedCardObservationAnySchema = z.union([
         normalizedCardObservationSchema,
         normalizedCardObservationV2Schema,
-        normalizedCardObservationV3Schema
+        normalizedCardObservationV3Schema,
+        normalizedChaseCardObservationV1Schema
       ]);
       redactedErrorSchema = z.object({
         code: issueCodeSchema,
@@ -4374,11 +4688,11 @@
   });
 
   // src/lib/amex-catalog/catalog-registry.ts
-  var usage, excluded, AMEX_CATALOG_IDENTITY_REGISTRY, AMEX_WRITABLE_DESTINATIONS;
-  var init_catalog_registry = __esm({
+  var usage2, excluded2, AMEX_CATALOG_IDENTITY_REGISTRY, AMEX_WRITABLE_DESTINATIONS;
+  var init_catalog_registry2 = __esm({
     "src/lib/amex-catalog/catalog-registry.ts"() {
       "use strict";
-      usage = (catalogKey, parentCatalogKey, family, periodKey, sourceCreditKey = family) => ({
+      usage2 = (catalogKey, parentCatalogKey, family, periodKey, sourceCreditKey = family) => ({
         catalogKey,
         parentCatalogKey,
         creditFamilyKey: family,
@@ -4386,7 +4700,7 @@
         sourceSemantics: "usage",
         sourceCreditKey
       });
-      excluded = (catalogKey, parentCatalogKey, family, periodKey, sourceSemantics) => ({
+      excluded2 = (catalogKey, parentCatalogKey, family, periodKey, sourceSemantics) => ({
         catalogKey,
         parentCatalogKey,
         creditFamilyKey: family,
@@ -4400,11 +4714,11 @@
           productKey: "american-express-gold-card",
           exactAliases: ["American Express Gold Card", "American Express Gold Card®", "Amex Gold Card"],
           benefits: [
-            usage("benefit:american-express-gold-card:uber-cash:calendar-month", "card:american-express-gold-card", "american-express-gold-card:uber-cash", "calendar-month"),
-            usage("benefit:american-express-gold-card:dining:calendar-month", "card:american-express-gold-card", "american-express-gold-card:dining", "calendar-month"),
-            usage("benefit:american-express-gold-card:dunkin:calendar-month", "card:american-express-gold-card", "american-express-gold-card:dunkin", "calendar-month"),
-            usage("benefit:american-express-gold-card:resy:calendar-half-h1", "card:american-express-gold-card", "american-express-gold-card:resy", "calendar-half-h1"),
-            usage("benefit:american-express-gold-card:resy:calendar-half-h2", "card:american-express-gold-card", "american-express-gold-card:resy", "calendar-half-h2")
+            usage2("benefit:american-express-gold-card:uber-cash:calendar-month", "card:american-express-gold-card", "american-express-gold-card:uber-cash", "calendar-month"),
+            usage2("benefit:american-express-gold-card:dining:calendar-month", "card:american-express-gold-card", "american-express-gold-card:dining", "calendar-month"),
+            usage2("benefit:american-express-gold-card:dunkin:calendar-month", "card:american-express-gold-card", "american-express-gold-card:dunkin", "calendar-month"),
+            usage2("benefit:american-express-gold-card:resy:calendar-half-h1", "card:american-express-gold-card", "american-express-gold-card:resy", "calendar-half-h1"),
+            usage2("benefit:american-express-gold-card:resy:calendar-half-h2", "card:american-express-gold-card", "american-express-gold-card:resy", "calendar-half-h2")
           ]
         },
         "American Express Platinum Card": {
@@ -4413,27 +4727,27 @@
           exactAliases: ["American Express Platinum Card", "The Platinum Card from American Express", "Platinum Card®"],
           affiliationAliases: ["Morgan Stanley Platinum", "Morgan Stanley Platinum Card®", "The Platinum Card from American Express Exclusively for Morgan Stanley"],
           benefits: [
-            usage("benefit:american-express-platinum-card:airline-fee:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:airline-fee", "calendar-year"),
-            usage("benefit:american-express-platinum-card:uber-cash:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:uber-cash", "calendar-month"),
-            usage("benefit:american-express-platinum-card:uber-cash-december-bonus:calendar-month-december", "card:american-express-platinum-card", "american-express-platinum-card:uber-cash-december-bonus", "calendar-month-december", "american-express-platinum-card:uber-cash"),
-            usage("benefit:american-express-platinum-card:saks:calendar-half-h1", "card:american-express-platinum-card", "american-express-platinum-card:saks", "calendar-half-h1"),
-            usage("benefit:american-express-platinum-card:saks:calendar-half-h2", "card:american-express-platinum-card", "american-express-platinum-card:saks", "calendar-half-h2"),
-            usage("benefit:american-express-platinum-card:resy:calendar-quarter-q1", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q1"),
-            usage("benefit:american-express-platinum-card:resy:calendar-quarter-q2", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q2"),
-            usage("benefit:american-express-platinum-card:resy:calendar-quarter-q3", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q3"),
-            usage("benefit:american-express-platinum-card:resy:calendar-quarter-q4", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q4"),
-            usage("benefit:american-express-platinum-card:lululemon:calendar-quarter-q1", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q1"),
-            usage("benefit:american-express-platinum-card:lululemon:calendar-quarter-q2", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q2"),
-            usage("benefit:american-express-platinum-card:lululemon:calendar-quarter-q3", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q3"),
-            usage("benefit:american-express-platinum-card:lululemon:calendar-quarter-q4", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q4"),
-            usage("benefit:american-express-platinum-card:hotel:calendar-half-h1", "card:american-express-platinum-card", "american-express-platinum-card:hotel", "calendar-half-h1"),
-            usage("benefit:american-express-platinum-card:hotel:calendar-half-h2", "card:american-express-platinum-card", "american-express-platinum-card:hotel", "calendar-half-h2"),
-            usage("benefit:american-express-platinum-card:digital-entertainment:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:digital-entertainment", "calendar-month"),
-            usage("benefit:american-express-platinum-card:uber-one:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:uber-one", "calendar-year"),
-            usage("benefit:american-express-platinum-card:oura:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:oura", "calendar-year"),
-            usage("benefit:american-express-platinum-card:walmart-plus:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:walmart-plus", "calendar-month"),
-            usage("benefit:american-express-platinum-card:clear-plus:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:clear-plus", "calendar-year"),
-            usage("benefit:american-express-platinum-card:equinox:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:equinox", "calendar-year")
+            usage2("benefit:american-express-platinum-card:airline-fee:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:airline-fee", "calendar-year"),
+            usage2("benefit:american-express-platinum-card:uber-cash:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:uber-cash", "calendar-month"),
+            usage2("benefit:american-express-platinum-card:uber-cash-december-bonus:calendar-month-december", "card:american-express-platinum-card", "american-express-platinum-card:uber-cash-december-bonus", "calendar-month-december", "american-express-platinum-card:uber-cash"),
+            usage2("benefit:american-express-platinum-card:saks:calendar-half-h1", "card:american-express-platinum-card", "american-express-platinum-card:saks", "calendar-half-h1"),
+            usage2("benefit:american-express-platinum-card:saks:calendar-half-h2", "card:american-express-platinum-card", "american-express-platinum-card:saks", "calendar-half-h2"),
+            usage2("benefit:american-express-platinum-card:resy:calendar-quarter-q1", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q1"),
+            usage2("benefit:american-express-platinum-card:resy:calendar-quarter-q2", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q2"),
+            usage2("benefit:american-express-platinum-card:resy:calendar-quarter-q3", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q3"),
+            usage2("benefit:american-express-platinum-card:resy:calendar-quarter-q4", "card:american-express-platinum-card", "american-express-platinum-card:resy", "calendar-quarter-q4"),
+            usage2("benefit:american-express-platinum-card:lululemon:calendar-quarter-q1", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q1"),
+            usage2("benefit:american-express-platinum-card:lululemon:calendar-quarter-q2", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q2"),
+            usage2("benefit:american-express-platinum-card:lululemon:calendar-quarter-q3", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q3"),
+            usage2("benefit:american-express-platinum-card:lululemon:calendar-quarter-q4", "card:american-express-platinum-card", "american-express-platinum-card:lululemon", "calendar-quarter-q4"),
+            usage2("benefit:american-express-platinum-card:hotel:calendar-half-h1", "card:american-express-platinum-card", "american-express-platinum-card:hotel", "calendar-half-h1"),
+            usage2("benefit:american-express-platinum-card:hotel:calendar-half-h2", "card:american-express-platinum-card", "american-express-platinum-card:hotel", "calendar-half-h2"),
+            usage2("benefit:american-express-platinum-card:digital-entertainment:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:digital-entertainment", "calendar-month"),
+            usage2("benefit:american-express-platinum-card:uber-one:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:uber-one", "calendar-year"),
+            usage2("benefit:american-express-platinum-card:oura:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:oura", "calendar-year"),
+            usage2("benefit:american-express-platinum-card:walmart-plus:calendar-month", "card:american-express-platinum-card", "american-express-platinum-card:walmart-plus", "calendar-month"),
+            usage2("benefit:american-express-platinum-card:clear-plus:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:clear-plus", "calendar-year"),
+            usage2("benefit:american-express-platinum-card:equinox:calendar-year", "card:american-express-platinum-card", "american-express-platinum-card:equinox", "calendar-year")
           ]
         },
         "American Express Business Platinum Card": {
@@ -4441,17 +4755,17 @@
           productKey: "american-express-business-platinum-card",
           exactAliases: ["American Express Business Platinum Card", "Business Platinum Card from American Express", "Business Platinum Card®"],
           benefits: [
-            usage("benefit:american-express-business-platinum-card:airline-fee:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:airline-fee", "calendar-year"),
-            usage("benefit:american-express-business-platinum-card:hotel:calendar-half-h1", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hotel", "calendar-half-h1"),
-            usage("benefit:american-express-business-platinum-card:hotel:calendar-half-h2", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hotel", "calendar-half-h2"),
-            usage("benefit:american-express-business-platinum-card:dell:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:dell", "calendar-year"),
-            excluded("benefit:american-express-business-platinum-card:adobe:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:adobe", "calendar-year", "spend"),
-            excluded("benefit:american-express-business-platinum-card:amex-travel-flight:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:amex-travel-flight", "calendar-year", "spend"),
-            excluded("benefit:american-express-business-platinum-card:one-ap:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:one-ap", "calendar-year", "spend"),
-            usage("benefit:american-express-business-platinum-card:hilton:card-anniversary-quarter", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hilton", "card-anniversary-quarter"),
-            usage("benefit:american-express-business-platinum-card:indeed:calendar-quarter", "card:american-express-business-platinum-card", "american-express-business-platinum-card:indeed", "calendar-quarter"),
-            usage("benefit:american-express-business-platinum-card:wireless:calendar-month", "card:american-express-business-platinum-card", "american-express-business-platinum-card:wireless", "calendar-month"),
-            usage("benefit:american-express-business-platinum-card:chatgpt-business:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:chatgpt-business", "calendar-year")
+            usage2("benefit:american-express-business-platinum-card:airline-fee:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:airline-fee", "calendar-year"),
+            usage2("benefit:american-express-business-platinum-card:hotel:calendar-half-h1", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hotel", "calendar-half-h1"),
+            usage2("benefit:american-express-business-platinum-card:hotel:calendar-half-h2", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hotel", "calendar-half-h2"),
+            usage2("benefit:american-express-business-platinum-card:dell:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:dell", "calendar-year"),
+            excluded2("benefit:american-express-business-platinum-card:adobe:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:adobe", "calendar-year", "spend"),
+            excluded2("benefit:american-express-business-platinum-card:amex-travel-flight:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:amex-travel-flight", "calendar-year", "spend"),
+            excluded2("benefit:american-express-business-platinum-card:one-ap:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:one-ap", "calendar-year", "spend"),
+            usage2("benefit:american-express-business-platinum-card:hilton:card-anniversary-quarter", "card:american-express-business-platinum-card", "american-express-business-platinum-card:hilton", "card-anniversary-quarter"),
+            usage2("benefit:american-express-business-platinum-card:indeed:calendar-quarter", "card:american-express-business-platinum-card", "american-express-business-platinum-card:indeed", "calendar-quarter"),
+            usage2("benefit:american-express-business-platinum-card:wireless:calendar-month", "card:american-express-business-platinum-card", "american-express-business-platinum-card:wireless", "calendar-month"),
+            usage2("benefit:american-express-business-platinum-card:chatgpt-business:calendar-year", "card:american-express-business-platinum-card", "american-express-business-platinum-card:chatgpt-business", "calendar-year")
           ]
         },
         "American Express Business Gold Card": {
@@ -4459,8 +4773,8 @@
           productKey: "american-express-business-gold-card",
           exactAliases: ["American Express Business Gold Card", "Business Gold Card from American Express", "Amex Business Gold Card"],
           benefits: [
-            usage("benefit:american-express-business-gold-card:flexible-business:calendar-month", "card:american-express-business-gold-card", "american-express-business-gold-card:flexible-business", "calendar-month"),
-            usage("benefit:american-express-business-gold-card:walmart-plus:calendar-month", "card:american-express-business-gold-card", "american-express-business-gold-card:walmart-plus", "calendar-month")
+            usage2("benefit:american-express-business-gold-card:flexible-business:calendar-month", "card:american-express-business-gold-card", "american-express-business-gold-card:flexible-business", "calendar-month"),
+            usage2("benefit:american-express-business-gold-card:walmart-plus:calendar-month", "card:american-express-business-gold-card", "american-express-business-gold-card:walmart-plus", "calendar-month")
           ]
         },
         "Hilton Honors American Express Aspire Card": {
@@ -4468,32 +4782,32 @@
           productKey: "hilton-honors-american-express-aspire-card",
           exactAliases: ["Hilton Honors American Express Aspire Card", "Hilton Honors Aspire Card"],
           benefits: [
-            excluded("benefit:hilton-honors-american-express-aspire-card:free-night:card-anniversary-year", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:free-night", "card-anniversary-year", "certificate"),
-            usage("benefit:hilton-honors-american-express-aspire-card:flight:calendar-quarter", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:flight", "calendar-quarter"),
-            usage("benefit:hilton-honors-american-express-aspire-card:hilton-resort:calendar-half-h1", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:hilton-resort", "calendar-half-h1"),
-            usage("benefit:hilton-honors-american-express-aspire-card:hilton-resort:calendar-half-h2", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:hilton-resort", "calendar-half-h2"),
-            usage("benefit:hilton-honors-american-express-aspire-card:clear-plus:calendar-year", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:clear-plus", "calendar-year")
+            excluded2("benefit:hilton-honors-american-express-aspire-card:free-night:card-anniversary-year", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:free-night", "card-anniversary-year", "certificate"),
+            usage2("benefit:hilton-honors-american-express-aspire-card:flight:calendar-quarter", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:flight", "calendar-quarter"),
+            usage2("benefit:hilton-honors-american-express-aspire-card:hilton-resort:calendar-half-h1", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:hilton-resort", "calendar-half-h1"),
+            usage2("benefit:hilton-honors-american-express-aspire-card:hilton-resort:calendar-half-h2", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:hilton-resort", "calendar-half-h2"),
+            usage2("benefit:hilton-honors-american-express-aspire-card:clear-plus:calendar-year", "card:hilton-honors-american-express-aspire-card", "hilton-honors-american-express-aspire-card:clear-plus", "calendar-year")
           ]
         },
         "Hilton Honors American Express Surpass Card": {
           catalogKey: "card:hilton-honors-american-express-surpass-card",
           productKey: "hilton-honors-american-express-surpass-card",
           exactAliases: ["Hilton Honors American Express Surpass Card", "Hilton Honors Surpass Card"],
-          benefits: [usage("benefit:hilton-honors-american-express-surpass-card:hilton:calendar-quarter", "card:hilton-honors-american-express-surpass-card", "hilton-honors-american-express-surpass-card:hilton", "calendar-quarter")]
+          benefits: [usage2("benefit:hilton-honors-american-express-surpass-card:hilton:calendar-quarter", "card:hilton-honors-american-express-surpass-card", "hilton-honors-american-express-surpass-card:hilton", "calendar-quarter")]
         },
         "Hilton Honors American Express Business Card": {
           catalogKey: "card:hilton-honors-american-express-business-card",
           productKey: "hilton-honors-american-express-business-card",
           exactAliases: ["Hilton Honors American Express Business Card", "Hilton Honors Business Card"],
-          benefits: [usage("benefit:hilton-honors-american-express-business-card:hilton:card-anniversary-quarter", "card:hilton-honors-american-express-business-card", "hilton-honors-american-express-business-card:hilton", "card-anniversary-quarter")]
+          benefits: [usage2("benefit:hilton-honors-american-express-business-card:hilton:card-anniversary-quarter", "card:hilton-honors-american-express-business-card", "hilton-honors-american-express-business-card:hilton", "card-anniversary-quarter")]
         },
         "Delta SkyMiles Gold American Express Card": {
           catalogKey: "card:delta-skymiles-gold-american-express-card",
           productKey: "delta-skymiles-gold-american-express-card",
           exactAliases: ["Delta SkyMiles Gold American Express Card", "Delta SkyMiles Gold Amex Card"],
           benefits: [
-            excluded("benefit:delta-skymiles-gold-american-express-card:delta-flight:card-anniversary-year", "card:delta-skymiles-gold-american-express-card", "delta-skymiles-gold-american-express-card:delta-flight", "card-anniversary-year", "spend"),
-            usage("benefit:delta-skymiles-gold-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-gold-american-express-card", "delta-skymiles-gold-american-express-card:delta-stays", "card-anniversary-year")
+            excluded2("benefit:delta-skymiles-gold-american-express-card:delta-flight:card-anniversary-year", "card:delta-skymiles-gold-american-express-card", "delta-skymiles-gold-american-express-card:delta-flight", "card-anniversary-year", "spend"),
+            usage2("benefit:delta-skymiles-gold-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-gold-american-express-card", "delta-skymiles-gold-american-express-card:delta-stays", "card-anniversary-year")
           ]
         },
         "Delta SkyMiles Platinum American Express Card": {
@@ -4501,9 +4815,9 @@
           productKey: "delta-skymiles-platinum-american-express-card",
           exactAliases: ["Delta SkyMiles Platinum American Express Card", "Delta SkyMiles Platinum Amex Card"],
           benefits: [
-            usage("benefit:delta-skymiles-platinum-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:delta-stays", "card-anniversary-year"),
-            usage("benefit:delta-skymiles-platinum-american-express-card:resy:calendar-month", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:resy", "calendar-month"),
-            usage("benefit:delta-skymiles-platinum-american-express-card:rideshare:calendar-month", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:rideshare", "calendar-month")
+            usage2("benefit:delta-skymiles-platinum-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:delta-stays", "card-anniversary-year"),
+            usage2("benefit:delta-skymiles-platinum-american-express-card:resy:calendar-month", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:resy", "calendar-month"),
+            usage2("benefit:delta-skymiles-platinum-american-express-card:rideshare:calendar-month", "card:delta-skymiles-platinum-american-express-card", "delta-skymiles-platinum-american-express-card:rideshare", "calendar-month")
           ]
         },
         "Delta SkyMiles Reserve American Express Card": {
@@ -4511,9 +4825,9 @@
           productKey: "delta-skymiles-reserve-american-express-card",
           exactAliases: ["Delta SkyMiles Reserve American Express Card", "Delta SkyMiles Reserve Amex Card"],
           benefits: [
-            usage("benefit:delta-skymiles-reserve-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:delta-stays", "card-anniversary-year"),
-            usage("benefit:delta-skymiles-reserve-american-express-card:resy:calendar-month", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:resy", "calendar-month"),
-            usage("benefit:delta-skymiles-reserve-american-express-card:rideshare:calendar-month", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:rideshare", "calendar-month")
+            usage2("benefit:delta-skymiles-reserve-american-express-card:delta-stays:card-anniversary-year", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:delta-stays", "card-anniversary-year"),
+            usage2("benefit:delta-skymiles-reserve-american-express-card:resy:calendar-month", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:resy", "calendar-month"),
+            usage2("benefit:delta-skymiles-reserve-american-express-card:rideshare:calendar-month", "card:delta-skymiles-reserve-american-express-card", "delta-skymiles-reserve-american-express-card:rideshare", "calendar-month")
           ]
         },
         "Marriott Bonvoy Brilliant American Express Card": {
@@ -4521,8 +4835,8 @@
           productKey: "marriott-bonvoy-brilliant-american-express-card",
           exactAliases: ["Marriott Bonvoy Brilliant American Express Card", "Marriott Bonvoy Brilliant Card"],
           benefits: [
-            excluded("benefit:marriott-bonvoy-brilliant-american-express-card:free-night:card-anniversary-year", "card:marriott-bonvoy-brilliant-american-express-card", "marriott-bonvoy-brilliant-american-express-card:free-night", "card-anniversary-year", "certificate"),
-            usage("benefit:marriott-bonvoy-brilliant-american-express-card:dining:calendar-month", "card:marriott-bonvoy-brilliant-american-express-card", "marriott-bonvoy-brilliant-american-express-card:dining", "calendar-month")
+            excluded2("benefit:marriott-bonvoy-brilliant-american-express-card:free-night:card-anniversary-year", "card:marriott-bonvoy-brilliant-american-express-card", "marriott-bonvoy-brilliant-american-express-card:free-night", "card-anniversary-year", "certificate"),
+            usage2("benefit:marriott-bonvoy-brilliant-american-express-card:dining:calendar-month", "card:marriott-bonvoy-brilliant-american-express-card", "marriott-bonvoy-brilliant-american-express-card:dining", "calendar-month")
           ]
         },
         "Marriott Bonvoy Business American Express Card": {
@@ -4530,9 +4844,9 @@
           productKey: "marriott-bonvoy-business-american-express-card",
           exactAliases: ["Marriott Bonvoy Business American Express Card", "Marriott Bonvoy Business Card"],
           benefits: [
-            excluded("benefit:marriott-bonvoy-business-american-express-card:free-night:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:free-night", "card-anniversary-year", "certificate"),
-            excluded("benefit:marriott-bonvoy-business-american-express-card:elite-night-credits:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:elite-night-credits", "card-anniversary-year", "status_or_access"),
-            excluded("benefit:marriott-bonvoy-business-american-express-card:gold-elite-status:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:gold-elite-status", "card-anniversary-year", "status_or_access")
+            excluded2("benefit:marriott-bonvoy-business-american-express-card:free-night:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:free-night", "card-anniversary-year", "certificate"),
+            excluded2("benefit:marriott-bonvoy-business-american-express-card:elite-night-credits:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:elite-night-credits", "card-anniversary-year", "status_or_access"),
+            excluded2("benefit:marriott-bonvoy-business-american-express-card:gold-elite-status:card-anniversary-year", "card:marriott-bonvoy-business-american-express-card", "marriott-bonvoy-business-american-express-card:gold-elite-status", "card-anniversary-year", "status_or_access")
           ]
         }
       };
@@ -4550,7 +4864,7 @@
   var init_american_express_card_catalog = __esm({
     "src/lib/american-express-card-catalog.ts"() {
       "use strict";
-      init_catalog_registry();
+      init_catalog_registry2();
       americanExpressCardCatalogBase = {
         "American Express Gold Card": {
           catalogKey: "card:american-express-gold-card",
@@ -5418,52 +5732,6 @@
     }
   });
 
-  // src/lib/amex-catalog/normalization.ts
-  function normalizeAmexSelectionText(value) {
-    return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/\+/g, " plus ").replace(/\bamex\b/gi, " american express ").replace(/[^a-zA-Z0-9]+/g, " ").trim().toLocaleLowerCase("en-US").replace(/\s+/g, " ");
-  }
-  function evaluateAmexProductScores(bestScore, runnerUpScore) {
-    if (bestScore < AMEX_PRODUCT_MATCH_MIN_SCORE) return "low_confidence";
-    if (bestScore - runnerUpScore + Number.EPSILON < AMEX_PRODUCT_MATCH_MIN_MARGIN) return "ambiguous";
-    return "accepted";
-  }
-  function productTokenSet(value, noise = PRODUCT_NOISE) {
-    return new Set(normalizeAmexSelectionText(value).split(" ").filter((token) => token && !noise.has(token)));
-  }
-  function weightedAmexProductTokenScore(left, right) {
-    const a = productTokenSet(left);
-    const b = productTokenSet(right);
-    const union = /* @__PURE__ */ new Set([...Array.from(a), ...Array.from(b)]);
-    if (!union.size) return 0;
-    let shared = 0;
-    union.forEach((token) => {
-      if (a.has(token) && b.has(token)) shared += 1;
-    });
-    return shared / union.size;
-  }
-  function hasHardAmexProductConflict(source, candidate) {
-    const sourceTokens = productTokenSet(source, /* @__PURE__ */ new Set());
-    const candidateTokens = productTokenSet(candidate, /* @__PURE__ */ new Set());
-    if (sourceTokens.has("business") !== candidateTokens.has("business")) return true;
-    const sourceCobrand = COBRANDS.find((token) => sourceTokens.has(token));
-    const candidateCobrand = COBRANDS.find((token) => candidateTokens.has(token));
-    if (sourceCobrand !== candidateCobrand) return true;
-    const sourceTier = TIERS.find((token) => sourceTokens.has(token));
-    const candidateTier = TIERS.find((token) => candidateTokens.has(token));
-    return Boolean(sourceTier && candidateTier && sourceTier !== candidateTier);
-  }
-  var AMEX_PRODUCT_MATCH_MIN_SCORE, AMEX_PRODUCT_MATCH_MIN_MARGIN, PRODUCT_NOISE, COBRANDS, TIERS;
-  var init_normalization = __esm({
-    "src/lib/amex-catalog/normalization.ts"() {
-      "use strict";
-      AMEX_PRODUCT_MATCH_MIN_SCORE = 0.88;
-      AMEX_PRODUCT_MATCH_MIN_MARGIN = 0.1;
-      PRODUCT_NOISE = /* @__PURE__ */ new Set(["american", "express", "card", "the", "from"]);
-      COBRANDS = ["hilton", "delta", "marriott"];
-      TIERS = ["gold", "platinum", "reserve", "aspire", "surpass", "brilliant"];
-    }
-  });
-
   // src/lib/amex-benefit-reader/presentation.ts
   function isUnicodeScalarValue(value) {
     return Number.isInteger(value) && value > 0 && value <= 1114111 && (value < 55296 || value > 57343);
@@ -5554,7 +5822,40 @@
     }
   });
 
-  // src/lib/amex-catalog/period-resolution.ts
+  // src/lib/amex-catalog/source-credit-policy.ts
+  function normalizeAmexSelectionText(value) {
+    return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/\+/g, " plus ").replace(/\bamex\b/gi, " american express ").replace(/[^a-zA-Z0-9]+/g, " ").trim().toLocaleLowerCase("en-US").replace(/\s+/g, " ");
+  }
+  function evaluateAmexProductScores(bestScore, runnerUpScore) {
+    if (bestScore < AMEX_PRODUCT_MATCH_MIN_SCORE) return "low_confidence";
+    if (bestScore - runnerUpScore + Number.EPSILON < AMEX_PRODUCT_MATCH_MIN_MARGIN) return "ambiguous";
+    return "accepted";
+  }
+  function productTokenSet(value, noise = PRODUCT_NOISE) {
+    return new Set(normalizeAmexSelectionText(value).split(" ").filter((token) => token && !noise.has(token)));
+  }
+  function weightedAmexProductTokenScore(left, right) {
+    const a = productTokenSet(left);
+    const b = productTokenSet(right);
+    const union = /* @__PURE__ */ new Set([...Array.from(a), ...Array.from(b)]);
+    if (!union.size) return 0;
+    let shared = 0;
+    union.forEach((token) => {
+      if (a.has(token) && b.has(token)) shared += 1;
+    });
+    return shared / union.size;
+  }
+  function hasHardAmexProductConflict(source, candidate) {
+    const sourceTokens = productTokenSet(source, /* @__PURE__ */ new Set());
+    const candidateTokens = productTokenSet(candidate, /* @__PURE__ */ new Set());
+    if (sourceTokens.has("business") !== candidateTokens.has("business")) return true;
+    const sourceCobrand = COBRANDS.find((token) => sourceTokens.has(token));
+    const candidateCobrand = COBRANDS.find((token) => candidateTokens.has(token));
+    if (sourceCobrand !== candidateCobrand) return true;
+    const sourceTier = TIERS.find((token) => sourceTokens.has(token));
+    const candidateTier = TIERS.find((token) => candidateTokens.has(token));
+    return Boolean(sourceTier && candidateTier && sourceTier !== candidateTier);
+  }
   function periodKeysForExactRange(startDate, endDate) {
     const start = /* @__PURE__ */ new Date(`${startDate}T00:00:00.000Z`);
     const end = /* @__PURE__ */ new Date(`${endDate}T00:00:00.000Z`);
@@ -5587,13 +5888,6 @@
     if (plusYear.getTime() === end.getTime() && !keys.includes("card-anniversary-year")) keys.push("card-anniversary-year");
     return keys;
   }
-  var init_period_resolution = __esm({
-    "src/lib/amex-catalog/period-resolution.ts"() {
-      "use strict";
-    }
-  });
-
-  // src/lib/amex-catalog/source-credit-policy.ts
   function normalizedTokens(value) {
     return new Set(normalizeAmexSelectionText(value).split(" ").filter(Boolean));
   }
@@ -5635,12 +5929,15 @@
     if (exact.length === 1) return exact[0];
     return exact.length > 1 || candidates.length !== 1 ? null : candidates[0];
   }
-  var GENERIC_FORBIDDEN_AMEX_CREDIT_TOKEN_GROUPS;
+  var AMEX_PRODUCT_MATCH_MIN_SCORE, AMEX_PRODUCT_MATCH_MIN_MARGIN, PRODUCT_NOISE, COBRANDS, TIERS, GENERIC_FORBIDDEN_AMEX_CREDIT_TOKEN_GROUPS;
   var init_source_credit_policy = __esm({
     "src/lib/amex-catalog/source-credit-policy.ts"() {
       "use strict";
-      init_normalization();
-      init_period_resolution();
+      AMEX_PRODUCT_MATCH_MIN_SCORE = 0.88;
+      AMEX_PRODUCT_MATCH_MIN_MARGIN = 0.1;
+      PRODUCT_NOISE = /* @__PURE__ */ new Set(["american", "express", "card", "the", "from"]);
+      COBRANDS = ["hilton", "delta", "marriott"];
+      TIERS = ["gold", "platinum", "reserve", "aspire", "surpass", "brilliant"];
       GENERIC_FORBIDDEN_AMEX_CREDIT_TOKEN_GROUPS = [
         ["spend"],
         ["free", "night"],
@@ -5713,8 +6010,7 @@
     "src/lib/amex-benefit-reader/supported-card-credits.ts"() {
       "use strict";
       init_american_express_card_catalog();
-      init_catalog_registry();
-      init_normalization();
+      init_catalog_registry2();
       init_presentation();
       init_source_credit_policy();
       EXCLUDED_NON_CREDIT_TITLE_PHRASES = [
@@ -5981,7 +6277,7 @@
       })
     };
   }
-  var AMEX_SYNC_ENVELOPE_VERSION, AMEX_SYNC_MAX_BYTES, AMEX_SYNC_MAX_CARDS, AMEX_SYNC_MAX_ROWS, AMEX_SYNC_MAX_SCAN_AGE_MS, transportQuantitySchema, syncExclusionReasonSchema, amexSyncRowSchema, amexSyncCardSchema, amexSyncEnvelopeSchema, SYNC_FORBIDDEN_FIELD_PATTERN, SYNC_COVERAGE_LABELS;
+  var AMEX_SYNC_ENVELOPE_VERSION, AMEX_SYNC_MAX_BYTES, AMEX_SYNC_MAX_CARDS, AMEX_SYNC_MAX_ROWS, AMEX_SYNC_MAX_PLANNED_ROWS, AMEX_SYNC_MAX_SCAN_AGE_MS, transportQuantitySchema, syncExclusionReasonSchema, amexSyncRowSchema, amexSyncCardSchema, amexSyncEnvelopeSchema, SYNC_FORBIDDEN_FIELD_PATTERN, SYNC_COVERAGE_LABELS;
   var init_sync_contract = __esm({
     "src/lib/amex-benefit-reader/sync-contract.ts"() {
       "use strict";
@@ -5992,6 +6288,7 @@
       AMEX_SYNC_MAX_BYTES = 256 * 1024;
       AMEX_SYNC_MAX_CARDS = 50;
       AMEX_SYNC_MAX_ROWS = 300;
+      AMEX_SYNC_MAX_PLANNED_ROWS = AMEX_SYNC_MAX_ROWS + AMEX_SYNC_MAX_CARDS;
       AMEX_SYNC_MAX_SCAN_AGE_MS = 30 * 60 * 1e3;
       transportQuantitySchema = quantitySchema.refine(
         (quantity) => quantity.value.length <= 32,
@@ -6081,6 +6378,11 @@
   });
 
   // src/lib/amex-benefit-reader/sync-mailbox.ts
+  function resolveAmexSyncHandoffTarget(name) {
+    if (name === "production") return PRODUCTION_AMEX_SYNC_HANDOFF_TARGET;
+    if (name === "local") return LOCAL_AMEX_SYNC_HANDOFF_TARGET;
+    throw new Error("Unsupported Amex sync handoff target.");
+  }
   function randomOpaqueId() {
     const bytes = new Uint8Array(16);
     globalThis.crypto.getRandomValues(bytes);
@@ -6107,52 +6409,122 @@
     return `${target.origin}${target.path}?transfer=${validated}`;
   }
   async function storeAmexSyncMailbox(storage2, mailbox, now = /* @__PURE__ */ new Date()) {
+    const validatedMailbox = amexSyncMailboxSchema.parse(mailbox);
+    if (new TextEncoder().encode(canonicalJson(validatedMailbox)).byteLength > AMEX_SYNC_MAX_BYTES + 2048) {
+      throw new Error("The sync mailbox exceeds its byte limit.");
+    }
     const existingValue = await storage2.getValue(AMEX_SYNC_MAILBOX_KEY, null);
     if (existingValue != null) {
       const existing = amexSyncMailboxSchema.safeParse(existingValue);
       if (existing.success && Date.parse(existing.data.expiresAt) > now.getTime()) {
         throw new Error("A sync handoff is already waiting. Cancel it or wait for it to expire.");
       }
-      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      if (existing.success) {
+        await clearAmexSyncMailbox(storage2, existing.data.transferId);
+      } else {
+        await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      }
     }
-    if (new TextEncoder().encode(canonicalJson(mailbox)).byteLength > AMEX_SYNC_MAX_BYTES + 2048) {
-      throw new Error("The sync mailbox exceeds its byte limit.");
-    }
-    await storage2.setValue(AMEX_SYNC_MAILBOX_KEY, amexSyncMailboxSchema.parse(mailbox));
+    await storage2.setValue(AMEX_SYNC_MAILBOX_KEY, validatedMailbox);
   }
   async function loadAmexSyncMailbox(storage2, transferId, now = /* @__PURE__ */ new Date()) {
     const validatedTransferId = opaqueIdSchema.parse(transferId);
     const raw = await storage2.getValue(AMEX_SYNC_MAILBOX_KEY, null);
+    if (raw == null) {
+      throw new Error("The sync handoff is invalid or already consumed.");
+    }
     const parsed = amexSyncMailboxSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.transferId !== validatedTransferId) {
+    if (!parsed.success) {
       await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
       throw new Error("The sync handoff is invalid or already consumed.");
     }
+    if (parsed.data.transferId !== validatedTransferId) {
+      throw new Error("The sync handoff is invalid or already consumed.");
+    }
     if (Date.parse(parsed.data.expiresAt) <= now.getTime()) {
-      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      await clearAmexSyncMailbox(storage2, validatedTransferId);
       throw new Error("The sync handoff expired.");
     }
     if (Date.parse(parsed.data.createdAt) > now.getTime() + 6e4) {
-      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      await clearAmexSyncMailbox(storage2, validatedTransferId);
       throw new Error("The sync handoff has an invalid creation time.");
     }
     const digest = await digestAmexSyncEnvelope(parsed.data.envelope);
     if (digest !== parsed.data.digest) {
-      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      await clearAmexSyncMailbox(storage2, validatedTransferId);
       throw new Error("The sync handoff failed its integrity check.");
     }
     return parsed.data;
   }
-  async function clearAmexSyncMailbox(storage2) {
-    await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+  async function clearAmexSyncMailbox(storage2, expectedTransferId) {
+    if (expectedTransferId === void 0) {
+      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+      return;
+    }
+    const validatedTransferId = opaqueIdSchema.parse(expectedTransferId);
+    const raw = await storage2.getValue(AMEX_SYNC_MAILBOX_KEY, null);
+    const parsed = amexSyncMailboxSchema.safeParse(raw);
+    if (parsed.success && parsed.data.transferId === validatedTransferId) {
+      await storage2.deleteValue(AMEX_SYNC_MAILBOX_KEY);
+    }
   }
-  var LEGACY_AMEX_SYNC_MAILBOX_KEY, AMEX_SYNC_MAILBOX_KEY, AMEX_SYNC_MAILBOX_VERSION, AMEX_SYNC_MAILBOX_TTL_MS, opaqueIdSchema, amexSyncMailboxSchema, handoffReadyMessageSchema, handoffPayloadMessageSchema, handoffAcceptedMessageSchema;
+  function mountAmexSyncHandoffBridge(target, storage2, pageWindow = window) {
+    let activeMailbox = null;
+    let clearTimer = null;
+    let loading = false;
+    const finish = () => {
+      if (clearTimer !== null) window.clearTimeout(clearTimer);
+      pageWindow.removeEventListener("message", receiveMessage);
+    };
+    const expire = (transferId) => {
+      activeMailbox = null;
+      void clearAmexSyncMailbox(storage2, transferId).finally(finish);
+    };
+    const receiveMessage = (event) => {
+      if (event.source !== pageWindow || event.origin !== target.origin) return;
+      const accepted = handoffAcceptedMessageSchema.safeParse(event.data);
+      if (accepted.success && activeMailbox && accepted.data.transferId === activeMailbox.transferId && accepted.data.nonce === activeMailbox.nonce) {
+        const acceptedTransferId = activeMailbox.transferId;
+        activeMailbox = null;
+        void clearAmexSyncMailbox(storage2, acceptedTransferId).finally(finish);
+        return;
+      }
+      const ready = handoffReadyMessageSchema.safeParse(event.data);
+      if (!ready.success || loading || activeMailbox) return;
+      loading = true;
+      void loadAmexSyncMailbox(storage2, ready.data.transferId).then((mailbox) => {
+        activeMailbox = mailbox;
+        pageWindow.postMessage({
+          type: "perks-reminder:amex-sync-payload",
+          transferId: mailbox.transferId,
+          nonce: mailbox.nonce,
+          digest: mailbox.digest,
+          envelope: mailbox.envelope
+        }, target.origin);
+        clearTimer = window.setTimeout(() => expire(mailbox.transferId), 2e4);
+      }).catch(finish).finally(() => {
+        loading = false;
+      });
+    };
+    pageWindow.addEventListener("message", receiveMessage);
+  }
+  var AMEX_SYNC_HANDOFF_PATH, PRODUCTION_AMEX_SYNC_HANDOFF_TARGET, LOCAL_AMEX_SYNC_HANDOFF_TARGET, LEGACY_AMEX_SYNC_MAILBOX_KEY, AMEX_SYNC_MAILBOX_KEY, AMEX_SYNC_MAILBOX_VERSION, AMEX_SYNC_MAILBOX_TTL_MS, opaqueIdSchema, amexSyncMailboxSchema, handoffReadyMessageSchema, handoffPayloadMessageSchema, handoffAcceptedMessageSchema;
   var init_sync_mailbox = __esm({
     "src/lib/amex-benefit-reader/sync-mailbox.ts"() {
       "use strict";
       init_lib();
-      init_handoff_target();
       init_sync_contract();
+      AMEX_SYNC_HANDOFF_PATH = "/integrations/amex-sync";
+      PRODUCTION_AMEX_SYNC_HANDOFF_TARGET = Object.freeze({
+        name: "production",
+        origin: "https://www.perks-reminder.com",
+        path: AMEX_SYNC_HANDOFF_PATH
+      });
+      LOCAL_AMEX_SYNC_HANDOFF_TARGET = Object.freeze({
+        name: "local",
+        origin: "http://localhost:3000",
+        path: AMEX_SYNC_HANDOFF_PATH
+      });
       LEGACY_AMEX_SYNC_MAILBOX_KEY = "perksReminder.amexBenefitReader.syncMailbox.v1";
       AMEX_SYNC_MAILBOX_KEY = "perksReminder.amexBenefitReader.syncMailbox.v2";
       AMEX_SYNC_MAILBOX_VERSION = "amex-sync-mailbox/2";
@@ -6223,7 +6595,7 @@
     cryptoApi.getRandomValues(bytes);
     return bytesToHex(bytes);
   }
-  async function fingerprintCardToken(secret, rawToken, cryptoApi = crypto) {
+  async function fingerprintCardToken(secret, rawToken, cryptoApi = crypto, domain = CARD_FINGERPRINT_DOMAIN) {
     if (!rawToken) throw new Error("A stable card token is required.");
     const key = await cryptoApi.subtle.importKey(
       "raw",
@@ -6235,7 +6607,7 @@
     const signature = await cryptoApi.subtle.sign(
       "HMAC",
       key,
-      utf8Bytes(`${CARD_FINGERPRINT_DOMAIN}${rawToken}`)
+      utf8Bytes(`${domain}${rawToken}`)
     );
     return bytesToHex(new Uint8Array(signature));
   }
@@ -6548,19 +6920,26 @@
         }
       };
       BrowserCardIdentityService = class {
-        constructor(storage2) {
+        constructor(storage2, secretKey = IDENTITY_SECRET_KEY, fingerprintDomain) {
           this.storage = storage2;
+          this.secretKey = secretKey;
+          this.fingerprintDomain = fingerprintDomain;
         }
         async loadSecret() {
-          const stored = await this.storage.getValue(IDENTITY_SECRET_KEY, null);
+          const stored = await this.storage.getValue(this.secretKey, null);
           if (typeof stored === "string" && /^[a-f0-9]{64}$/.test(stored)) return stored;
           if (stored != null) throw new Error("The local identity secret is malformed.");
           const secret = createInstallationSecret();
-          await this.storage.setValue(IDENTITY_SECRET_KEY, secret);
+          await this.storage.setValue(this.secretKey, secret);
           return secret;
         }
         async prepareCard(input) {
-          const sourceFingerprint = await fingerprintCardToken(await this.loadSecret(), input.rawAccountToken);
+          const sourceFingerprint = await fingerprintCardToken(
+            await this.loadSecret(),
+            input.rawAccountToken,
+            void 0,
+            this.fingerprintDomain
+          );
           return { sourceFingerprint, productName: input.productName, endingDigits: input.endingDigits };
         }
       };
@@ -7420,313 +7799,326 @@
           if (this.activeController) throw new Error("A scan is already active in this tab.");
           const controller = new AbortController();
           this.activeController = controller;
-          const signal = controller.signal;
-          const startedAt = this.clock.now().toISOString();
-          const scanId = createScanId();
-          const dispositions = [];
-          let capturedContext = null;
-          let discovery = null;
-          let attemptedCardCount = 0;
-          let discoveredCardCount = 0;
-          let unknownAccountVariantCount = 0;
-          let interrupted = false;
-          let discoveryFailed = false;
-          let processingFailed = false;
-          let retainedUnseenCard = false;
-          let visibleContextResult = "unavailable";
-          this.reporter.report({ type: "started" });
           try {
+            const signal = controller.signal;
+            const startedAt = this.clock.now().toISOString();
+            const scanId = createScanId();
+            const dispositions = [];
+            let capturedContext = null;
+            let discovery = null;
+            let attemptedCardCount = 0;
+            let discoveredCardCount = 0;
+            let unknownAccountVariantCount = 0;
+            let interrupted = false;
+            let discoveryFailed = false;
+            let processingFailed = false;
+            let retainedUnseenCard = false;
+            let visibleContextResult = "unavailable";
+            this.reporter.report({ type: "started" });
             try {
-              capturedContext = this.visibleContext.capture();
-            } catch {
-              capturedContext = null;
-            }
-            throwIfAborted(signal);
-            const initialStore = await this.store.load();
-            await this.store.recordScanSummary({
-              scanId,
-              startedAt,
-              finishedAt: this.clock.now().toISOString(),
-              status: "interrupted",
-              discoveredCardCount: 0,
-              attemptedCardCount: 0,
-              unknownAccountVariantCount: 0,
-              cards: [],
-              visibleContext: "unavailable"
-            });
-            let memberResponse = await this.client.discoverAccounts(signal);
-            try {
-              discovery = parseAccountDiscovery(memberResponse);
-            } finally {
-              memberResponse = null;
-            }
-            discoveredCardCount = discovery.cards.length;
-            unknownAccountVariantCount = discovery.unknownVariantCount;
-            this.reporter.report({
-              type: "discovered",
-              cardCount: discoveredCardCount,
-              unknownEntryCount: unknownAccountVariantCount
-            });
-            const claimed = /* @__PURE__ */ new Set();
-            await this.recordInterruptionCheckpoint(scanId, startedAt, discovery, attemptedCardCount, dispositions);
-            const discovered = discovery;
-            let activeReads = 0;
-            const waitingReads = [];
-            const read = async (operation) => {
-              if (activeReads >= 4) await new Promise((resolve) => waitingReads.push(resolve));
-              else activeReads += 1;
               try {
-                throwIfAborted(signal);
-                return await operation();
-              } finally {
-                const next = waitingReads.shift();
-                if (next) next();
-                else activeReads -= 1;
+                capturedContext = this.visibleContext.capture();
+              } catch {
+                capturedContext = null;
               }
-            };
-            let writeTail = Promise.resolve();
-            const persist = (operation) => {
-              const pending = writeTail.then(operation);
-              writeTail = pending.then(() => void 0, () => void 0);
-              return pending;
-            };
-            const commitCard = (result) => persist(async () => {
               throwIfAborted(signal);
-              const disposition = {
-                localCardId: result.identity.localCardId,
-                result: result.disposition === "failed" && result.errorCode === "account_canceled" ? "skipped" : result.disposition,
-                issueCode: result.disposition === "failed" ? result.errorCode : result.observation.issueCodes[0] ?? null
-              };
-              const record = await this.store.commitCard(result, {
+              const initialStore = await this.store.load();
+              await this.store.recordScanSummary({
                 scanId,
                 startedAt,
                 finishedAt: this.clock.now().toISOString(),
                 status: "interrupted",
-                discoveredCardCount: discovered.cards.length,
-                attemptedCardCount,
-                unknownAccountVariantCount: discovered.unknownVariantCount,
-                cards: [...dispositions, disposition],
+                discoveredCardCount: 0,
+                attemptedCardCount: 0,
+                unknownAccountVariantCount: 0,
+                cards: [],
                 visibleContext: "unavailable"
               });
-              dispositions.push(disposition);
-              return record;
-            });
-            const checkpoint = () => {
-              return persist(() => this.recordInterruptionCheckpoint(scanId, startedAt, discovered, attemptedCardCount, dispositions));
-            };
-            const processCard = async (index) => {
-              throwIfAborted(signal);
-              const transientCard = discovered.cards[index];
-              let rawAccountToken = transientCard.rawAccountToken;
-              transientCard.rawAccountToken = "";
-              if (!transientCard.canceled) attemptedCardCount += 1;
-              let prepared;
+              let memberResponse = await this.client.discoverAccounts(signal);
               try {
-                prepared = await this.identity.prepareCard({
-                  rawAccountToken,
-                  productName: transientCard.productName,
-                  endingDigits: transientCard.endingDigits
-                });
-              } catch {
-                rawAccountToken = "";
-                dispositions.push({ localCardId: null, result: "failed", issueCode: "identity_unavailable" });
-                await checkpoint();
-                return;
-              }
-              const resolution = reconcileCardIdentity({
-                sourceFingerprint: prepared.sourceFingerprint,
-                productName: prepared.productName,
-                endingDigits: prepared.endingDigits,
-                records: initialStore.cards,
-                claimedLocalCardIds: claimed
-              });
-              if (resolution.kind === "ambiguous" || resolution.kind === "conflict") {
-                rawAccountToken = "";
-                dispositions.push({
-                  localCardId: null,
-                  result: "failed",
-                  issueCode: resolution.kind === "ambiguous" ? "identity_ambiguous" : "identity_conflict"
-                });
-                await checkpoint();
-                return;
-              }
-              const localCardId = resolution.localCardId;
-              claimed.add(localCardId);
-              const identity = {
-                localCardId,
-                sourceFingerprint: prepared.sourceFingerprint,
-                productName: prepared.productName,
-                endingDigits: prepared.endingDigits
-              };
-              if (transientCard.canceled) {
-                rawAccountToken = "";
-                const record = await commitCard({
-                  disposition: "failed",
-                  identity,
-                  attemptedAt: this.clock.now().toISOString(),
-                  errorCode: "account_canceled"
-                });
-                this.reporter.report({ type: "card_committed", record, conflictDiagnostics: [], conflictDetails: { details: [], totalCount: 0, truncated: false } });
-                return;
-              }
-              let trackerResponse = null;
-              let catalogResponse = null;
-              let catalogIssueCode = null;
-              try {
-                this.reporter.report({
-                  type: "card",
-                  cardIndex: index + 1,
-                  cardCount: discovered.cards.length,
-                  productName: prepared.productName,
-                  endingDigits: prepared.endingDigits,
-                  phase: "trackers"
-                });
-                const reads = await Promise.allSettled([
-                  read(() => this.client.readBenefitTrackers(rawAccountToken, signal)),
-                  read(() => this.client.readBenefitCatalog(rawAccountToken, signal))
-                ]);
-                throwIfAborted(signal);
-                if (reads[0].status === "rejected") throw reads[0].reason;
-                trackerResponse = reads[0].value;
-                if (reads[1].status === "fulfilled") {
-                  catalogResponse = reads[1].value;
-                } else {
-                  const code = issueFromError(reads[1].reason);
-                  if (!CATALOG_PARTIAL_ISSUES.has(code)) throw reads[1].reason;
-                  catalogIssueCode = code;
-                  catalogResponse = { benefits: {} };
-                }
-                throwIfAborted(signal);
-                this.reporter.report({
-                  type: "card",
-                  cardIndex: index + 1,
-                  cardCount: discovered.cards.length,
-                  productName: prepared.productName,
-                  endingDigits: prepared.endingDigits,
-                  phase: "normalizing"
-                });
-                const normalized = normalizeBenefits({
-                  productName: prepared.productName,
-                  trackerResponse,
-                  catalogResponse
-                });
-                const issueCodes = Array.from(/* @__PURE__ */ new Set([
-                  ...normalized.issueCodes,
-                  ...catalogIssueCode ? [catalogIssueCode] : [],
-                  ...resolution.kind === "reconciled" ? ["display_reconciled"] : []
-                ]));
-                const disposition = issueCodes.length ? "partial" : "complete";
-                const observedAt = this.clock.now().toISOString();
-                const observation = {
-                  contractVersion: OBSERVATION_CONTRACT_VERSION_V3,
-                  issuer: "american_express_us",
-                  localCardId,
-                  productName: prepared.productName,
-                  endingDigits: prepared.endingDigits,
-                  observedAt,
-                  parserVersion: PARSER_VERSION,
-                  scanId,
-                  completeness: disposition,
-                  issueCodes,
-                  benefits: normalized.benefits
-                };
-                const record = await commitCard({
-                  disposition,
-                  identity,
-                  attemptedAt: observedAt,
-                  observation
-                });
-                this.reporter.report({
-                  type: "card_committed",
-                  record,
-                  conflictDiagnostics: normalized.conflictDiagnostics,
-                  conflictDetails: normalized.conflictDetails
-                });
-              } catch (error) {
-                const code = issueFromError(error);
-                if (code === "scan_cancelled") {
-                  interrupted = true;
-                  controller.abort();
-                  throw error;
-                }
-                const attemptedAt = this.clock.now().toISOString();
-                const record = await commitCard({
-                  disposition: "failed",
-                  identity,
-                  attemptedAt,
-                  errorCode: code
-                });
-                this.reporter.report({ type: "card_committed", record, conflictDiagnostics: [], conflictDetails: { details: [], totalCount: 0, truncated: false } });
+                discovery = parseAccountDiscovery(memberResponse);
               } finally {
-                trackerResponse = null;
-                catalogResponse = null;
-                rawAccountToken = "";
+                memberResponse = null;
               }
-            };
-            const workers = await Promise.allSettled(discovered.cards.map((_, index) => processCard(index)));
-            const rejected = workers.find((result) => result.status === "rejected");
-            if (rejected) throw rejected.reason;
-            for (const record of Object.values(initialStore.cards)) {
-              if (claimed.has(record.localCardId)) continue;
-              if (record.error?.code === "account_canceled") continue;
-              retainedUnseenCard = true;
-              const attemptedAt = this.clock.now().toISOString();
-              const staleRecord = await this.store.commitCard({
-                disposition: "failed",
-                identity: {
-                  localCardId: record.localCardId,
-                  sourceFingerprint: record.identity.sourceFingerprint,
-                  productName: record.identity.productName,
-                  endingDigits: record.identity.endingDigits
-                },
-                attemptedAt,
-                errorCode: "identity_ambiguous"
+              discoveredCardCount = discovery.cards.length;
+              unknownAccountVariantCount = discovery.unknownVariantCount;
+              this.reporter.report({
+                type: "discovered",
+                cardCount: discoveredCardCount,
+                unknownEntryCount: unknownAccountVariantCount
               });
-              this.reporter.report({ type: "card_committed", record: staleRecord, conflictDiagnostics: [], conflictDetails: { details: [], totalCount: 0, truncated: false } });
-            }
-          } catch (error) {
-            const code = issueFromError(error);
-            if (code === "scan_cancelled") interrupted = true;
-            else {
-              discoveryFailed = discovery === null;
-              processingFailed = discovery !== null;
-              if (discoveryFailed) dispositions.push({ localCardId: null, result: "failed", issueCode: code });
-            }
-          } finally {
-            discovery?.cards.forEach((card) => {
-              card.rawAccountToken = "";
-            });
-            discovery = null;
-            this.reporter.report({ type: "verifying_context" });
-            if (capturedContext) {
-              try {
-                visibleContextResult = this.visibleContext.verifyUnchanged(capturedContext) ? "unchanged" : "changed";
-              } catch {
-                visibleContextResult = "unavailable";
+              const claimed = /* @__PURE__ */ new Set();
+              await this.recordInterruptionCheckpoint(scanId, startedAt, discovery, attemptedCardCount, dispositions);
+              const discovered = discovery;
+              let activeReads = 0;
+              const waitingReads = [];
+              const read = async (operation) => {
+                if (activeReads >= 4) await new Promise((resolve) => waitingReads.push(resolve));
+                else activeReads += 1;
+                try {
+                  throwIfAborted(signal);
+                  return await operation();
+                } finally {
+                  const next = waitingReads.shift();
+                  if (next) next();
+                  else activeReads -= 1;
+                }
+              };
+              let writeTail = Promise.resolve();
+              const persist = (operation) => {
+                const pending = writeTail.then(operation);
+                writeTail = pending.then(() => void 0, () => void 0);
+                return pending;
+              };
+              const commitCard = (result) => persist(async () => {
+                throwIfAborted(signal);
+                const disposition = {
+                  localCardId: result.identity.localCardId,
+                  result: result.disposition === "failed" && result.errorCode === "account_canceled" ? "skipped" : result.disposition,
+                  issueCode: result.disposition === "failed" ? result.errorCode : result.observation.issueCodes[0] ?? null
+                };
+                const record = await this.store.commitCard(result, {
+                  scanId,
+                  startedAt,
+                  finishedAt: this.clock.now().toISOString(),
+                  status: "interrupted",
+                  discoveredCardCount: discovered.cards.length,
+                  attemptedCardCount,
+                  unknownAccountVariantCount: discovered.unknownVariantCount,
+                  cards: [...dispositions, disposition],
+                  visibleContext: "unavailable"
+                });
+                dispositions.push(disposition);
+                return record;
+              });
+              const checkpoint = () => {
+                return persist(() => this.recordInterruptionCheckpoint(scanId, startedAt, discovered, attemptedCardCount, dispositions));
+              };
+              const processCard = async (index) => {
+                throwIfAborted(signal);
+                const transientCard = discovered.cards[index];
+                let rawAccountToken = transientCard.rawAccountToken;
+                transientCard.rawAccountToken = "";
+                if (!transientCard.canceled) attemptedCardCount += 1;
+                let prepared;
+                try {
+                  prepared = await this.identity.prepareCard({
+                    rawAccountToken,
+                    productName: transientCard.productName,
+                    endingDigits: transientCard.endingDigits
+                  });
+                } catch {
+                  rawAccountToken = "";
+                  dispositions.push({ localCardId: null, result: "failed", issueCode: "identity_unavailable" });
+                  await checkpoint();
+                  return;
+                }
+                const resolution = reconcileCardIdentity({
+                  sourceFingerprint: prepared.sourceFingerprint,
+                  productName: prepared.productName,
+                  endingDigits: prepared.endingDigits,
+                  records: initialStore.cards,
+                  claimedLocalCardIds: claimed
+                });
+                if (resolution.kind === "ambiguous" || resolution.kind === "conflict") {
+                  rawAccountToken = "";
+                  dispositions.push({
+                    localCardId: null,
+                    result: "failed",
+                    issueCode: resolution.kind === "ambiguous" ? "identity_ambiguous" : "identity_conflict"
+                  });
+                  await checkpoint();
+                  return;
+                }
+                const localCardId = resolution.localCardId;
+                claimed.add(localCardId);
+                const identity = {
+                  localCardId,
+                  sourceFingerprint: prepared.sourceFingerprint,
+                  productName: prepared.productName,
+                  endingDigits: prepared.endingDigits
+                };
+                if (transientCard.canceled) {
+                  rawAccountToken = "";
+                  const record = await commitCard({
+                    disposition: "failed",
+                    identity,
+                    attemptedAt: this.clock.now().toISOString(),
+                    errorCode: "account_canceled"
+                  });
+                  this.reportCardCommitted(record);
+                  return;
+                }
+                let trackerResponse = null;
+                let catalogResponse = null;
+                let catalogIssueCode = null;
+                let committedRecord = null;
+                let committedDiagnostics = [];
+                let committedDetails = { details: [], totalCount: 0, truncated: false };
+                try {
+                  this.reporter.report({
+                    type: "card",
+                    cardIndex: index + 1,
+                    cardCount: discovered.cards.length,
+                    productName: prepared.productName,
+                    endingDigits: prepared.endingDigits,
+                    phase: "trackers"
+                  });
+                  const reads = await Promise.allSettled([
+                    read(() => this.client.readBenefitTrackers(rawAccountToken, signal)),
+                    read(() => this.client.readBenefitCatalog(rawAccountToken, signal))
+                  ]);
+                  throwIfAborted(signal);
+                  if (reads[0].status === "rejected") throw reads[0].reason;
+                  trackerResponse = reads[0].value;
+                  if (reads[1].status === "fulfilled") {
+                    catalogResponse = reads[1].value;
+                  } else {
+                    const code = issueFromError(reads[1].reason);
+                    if (!CATALOG_PARTIAL_ISSUES.has(code)) throw reads[1].reason;
+                    catalogIssueCode = code;
+                    catalogResponse = { benefits: {} };
+                  }
+                  throwIfAborted(signal);
+                  this.reporter.report({
+                    type: "card",
+                    cardIndex: index + 1,
+                    cardCount: discovered.cards.length,
+                    productName: prepared.productName,
+                    endingDigits: prepared.endingDigits,
+                    phase: "normalizing"
+                  });
+                  const normalized = normalizeBenefits({
+                    productName: prepared.productName,
+                    trackerResponse,
+                    catalogResponse
+                  });
+                  const issueCodes = Array.from(/* @__PURE__ */ new Set([
+                    ...normalized.issueCodes,
+                    ...catalogIssueCode ? [catalogIssueCode] : [],
+                    ...resolution.kind === "reconciled" ? ["display_reconciled"] : []
+                  ]));
+                  const disposition = issueCodes.length ? "partial" : "complete";
+                  const observedAt = this.clock.now().toISOString();
+                  const observation = {
+                    contractVersion: OBSERVATION_CONTRACT_VERSION_V3,
+                    issuer: "american_express_us",
+                    localCardId,
+                    productName: prepared.productName,
+                    endingDigits: prepared.endingDigits,
+                    observedAt,
+                    parserVersion: PARSER_VERSION,
+                    scanId,
+                    completeness: disposition,
+                    issueCodes,
+                    benefits: normalized.benefits
+                  };
+                  committedRecord = await commitCard({
+                    disposition,
+                    identity,
+                    attemptedAt: observedAt,
+                    observation
+                  });
+                  committedDiagnostics = normalized.conflictDiagnostics;
+                  committedDetails = normalized.conflictDetails;
+                } catch (error) {
+                  const code = issueFromError(error);
+                  if (code === "scan_cancelled") {
+                    interrupted = true;
+                    controller.abort();
+                    throw error;
+                  }
+                  const attemptedAt = this.clock.now().toISOString();
+                  committedRecord = await commitCard({
+                    disposition: "failed",
+                    identity,
+                    attemptedAt,
+                    errorCode: code
+                  });
+                } finally {
+                  trackerResponse = null;
+                  catalogResponse = null;
+                  rawAccountToken = "";
+                }
+                if (committedRecord) {
+                  this.reportCardCommitted(committedRecord, committedDiagnostics, committedDetails);
+                }
+              };
+              const workers = await Promise.allSettled(discovered.cards.map((_, index) => processCard(index)));
+              const rejected = workers.find((result) => result.status === "rejected");
+              if (rejected) throw rejected.reason;
+              for (const record of Object.values(initialStore.cards)) {
+                throwIfAborted(signal);
+                if (claimed.has(record.localCardId)) continue;
+                if (record.error?.code === "account_canceled") continue;
+                retainedUnseenCard = true;
+                const attemptedAt = this.clock.now().toISOString();
+                const staleRecord = await this.store.commitCard({
+                  disposition: "failed",
+                  identity: {
+                    localCardId: record.localCardId,
+                    sourceFingerprint: record.identity.sourceFingerprint,
+                    productName: record.identity.productName,
+                    endingDigits: record.identity.endingDigits
+                  },
+                  attemptedAt,
+                  errorCode: "identity_ambiguous"
+                });
+                this.reportCardCommitted(staleRecord);
+              }
+            } catch (error) {
+              const code = issueFromError(error);
+              if (code === "scan_cancelled") interrupted = true;
+              else {
+                discoveryFailed = discovery === null;
+                processingFailed = discovery !== null;
+                if (discoveryFailed) dispositions.push({ localCardId: null, result: "failed", issueCode: code });
+              }
+            } finally {
+              discovery?.cards.forEach((card) => {
+                card.rawAccountToken = "";
+              });
+              discovery = null;
+              this.reporter.report({ type: "verifying_context" });
+              if (capturedContext) {
+                try {
+                  visibleContextResult = this.visibleContext.verifyUnchanged(capturedContext) ? "unchanged" : "changed";
+                } catch {
+                  visibleContextResult = "unavailable";
+                }
               }
             }
-          }
-          const hasFailure = dispositions.some((item) => item.result === "failed");
-          const hasPartial = dispositions.some((item) => item.result === "partial");
-          const noSuccessfulCards = discoveredCardCount > 0 && !dispositions.some((item) => item.result === "complete" || item.result === "partial" || item.result === "skipped");
-          const status = interrupted ? "interrupted" : discoveryFailed || discoveredCardCount === 0 || noSuccessfulCards ? "failed" : processingFailed || hasFailure || hasPartial || retainedUnseenCard || unknownAccountVariantCount > 0 || visibleContextResult !== "unchanged" ? "partial" : "complete";
-          const summary = {
-            scanId,
-            startedAt,
-            finishedAt: this.clock.now().toISOString(),
-            status,
-            discoveredCardCount,
-            attemptedCardCount,
-            unknownAccountVariantCount,
-            cards: dispositions,
-            visibleContext: visibleContextResult
-          };
-          try {
+            const hasFailure = dispositions.some((item) => item.result === "failed");
+            const hasPartial = dispositions.some((item) => item.result === "partial");
+            const noSuccessfulCards = discoveredCardCount > 0 && !dispositions.some((item) => item.result === "complete" || item.result === "partial" || item.result === "skipped");
+            const status = interrupted ? "interrupted" : discoveryFailed || discoveredCardCount === 0 || noSuccessfulCards ? "failed" : processingFailed || hasFailure || hasPartial || retainedUnseenCard || unknownAccountVariantCount > 0 || visibleContextResult !== "unchanged" ? "partial" : "complete";
+            const summary = {
+              scanId,
+              startedAt,
+              finishedAt: this.clock.now().toISOString(),
+              status,
+              discoveredCardCount,
+              attemptedCardCount,
+              unknownAccountVariantCount,
+              cards: dispositions,
+              visibleContext: visibleContextResult
+            };
             await this.store.recordScanSummary(summary);
             this.reporter.report({ type: "finished", summary });
             return summary;
           } finally {
             this.activeController = null;
+          }
+        }
+        reportCardCommitted(record, conflictDiagnostics = [], conflictDetails = { details: [], totalCount: 0, truncated: false }) {
+          try {
+            this.reporter.report({
+              type: "card_committed",
+              record,
+              conflictDiagnostics,
+              conflictDetails
+            });
+          } catch {
           }
         }
         async recordInterruptionCheckpoint(scanId, startedAt, discovery, attemptedCardCount, cards) {
@@ -7902,8 +8294,11 @@
           this.store = initialStore;
           this.collapsed = options.initiallyCollapsed ?? false;
           this.requiresReloadAfterClear = options.requiresReloadAfterClear ?? false;
+          this.issuerLabel = options.issuerLabel ?? "Amex";
+          this.projectSyncEnvelopeFn = options.projectSyncEnvelope ?? projectLatestV3SyncEnvelope;
+          this.coverageLabels = options.coverageLabels ?? SYNC_COVERAGE_LABELS;
           this.host = document.createElement("div");
-          this.host.id = AMEX_READER_HOST_ID;
+          this.host.id = options.hostId ?? AMEX_READER_HOST_ID;
           this.root = this.host.attachShadow({ mode: "open" });
           this.root.addEventListener("keydown", (event) => {
             if (event.key !== "Escape" || this.collapsed) return;
@@ -8182,10 +8577,10 @@
             launcher.type = "button";
             launcher.dataset.focusKey = "visibility";
             launcher.className = "launcher";
-            launcher.setAttribute("aria-label", "Open Perks Reminder Amex benefit reader");
+            launcher.setAttribute("aria-label", `Open Perks Reminder ${this.issuerLabel} benefit reader`);
             launcher.setAttribute("aria-expanded", "false");
             launcher.setAttribute("aria-controls", "pr-reader-panel");
-            launcher.title = this.mode === "scanning" ? this.progress : "Your Amex benefits";
+            launcher.title = this.mode === "scanning" ? this.progress : `Your ${this.issuerLabel} benefits`;
             launcher.innerHTML = PERKS_REMINDER_MARK_SVG;
             launcher.append(element("span", "Benefits"));
             if (this.mode === "scanning" || this.mode === "cancelling") {
@@ -8210,7 +8605,7 @@
           if (refreshing && !hasBenefits) {
             const workspace = element("section");
             workspace.className = "scan-workspace";
-            const title2 = element("h2", "Amex benefits");
+            const title2 = element("h2", `${this.issuerLabel} benefits`);
             title2.id = "pr-reader-title";
             const scanHeading = element("div");
             scanHeading.className = "scan-heading";
@@ -8218,7 +8613,7 @@
             collapse.className = "collapse-button";
             collapse.type = "button";
             collapse.dataset.focusKey = "visibility";
-            collapse.setAttribute("aria-label", "Collapse Perks Reminder Amex benefit reader");
+            collapse.setAttribute("aria-label", `Collapse Perks Reminder ${this.issuerLabel} benefit reader`);
             collapse.addEventListener("click", () => {
               this.collapsed = true;
               this.render();
@@ -8261,7 +8656,7 @@
           brandMark.innerHTML = PERKS_REMINDER_MARK_SVG;
           brand.append(brandMark);
           const brandText = element("div");
-          const title = element("h2", "Amex benefits");
+          const title = element("h2", `${this.issuerLabel} benefits`);
           title.id = "pr-reader-title";
           brandText.append(title, element("p", "Perks Reminder"));
           brandText.lastElementChild.className = "eyebrow";
@@ -8271,7 +8666,7 @@
             collapse.type = "button";
             collapse.dataset.focusKey = "visibility";
             collapse.className = "collapse-button";
-            collapse.setAttribute("aria-label", "Collapse Perks Reminder Amex benefit reader");
+            collapse.setAttribute("aria-label", `Collapse Perks Reminder ${this.issuerLabel} benefit reader`);
             collapse.setAttribute("aria-expanded", "true");
             collapse.setAttribute("aria-controls", "pr-reader-panel");
             collapse.addEventListener("click", () => {
@@ -8319,13 +8714,13 @@
           if (this.store.lastScan) {
             const lastScan = this.store.lastScan;
             const stamp = new Date(lastScan.finishedAt).toLocaleString(void 0, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-            const status = element("p", lastScan.status === "complete" ? `Updated ${stamp} · ${lastScan.attemptedCardCount} card${lastScan.attemptedCardCount === 1 ? "" : "s"}` : lastScan.status === "interrupted" ? "Refresh stopped. Showing saved benefits." : lastScan.status === "failed" ? "Couldn’t refresh. Sign in to Amex, then try again." : "Some benefits couldn’t update. Refresh to try again.");
+            const status = element("p", lastScan.status === "complete" ? `Updated ${stamp} · ${lastScan.attemptedCardCount} card${lastScan.attemptedCardCount === 1 ? "" : "s"}` : lastScan.status === "interrupted" ? "Refresh stopped. Showing saved benefits." : lastScan.status === "failed" ? `Couldn’t refresh. Sign in to ${this.issuerLabel}, then try again.` : "Some benefits couldn’t update. Refresh to try again.");
             status.className = `refresh-status ${lastScan.status === "complete" ? "" : "refresh-warning"}`;
             top.append(status);
           }
           if (!refreshing && this.store.lastScan && this.actions.syncReviewed) {
             if (this.syncProjectionCache?.store !== this.store) {
-              this.syncProjectionCache = { store: this.store, projection: projectLatestV3SyncEnvelope(this.store) };
+              this.syncProjectionCache = { store: this.store, projection: this.projectSyncEnvelopeFn(this.store) };
             }
             const { coverage: coverage2 } = this.syncProjectionCache.projection;
             const details = element("details");
@@ -8342,7 +8737,7 @@
                 const item = element("li");
                 item.append(
                   element("strong", formatAmexBenefitTitle(issue.benefitTitle)),
-                  element("span", `${issue.cardLabel} · ${SYNC_COVERAGE_LABELS[issue.reason]}`)
+                  element("span", `${issue.cardLabel} · ${this.coverageLabels[issue.reason] ?? SYNC_COVERAGE_LABELS[issue.reason] ?? "Not included"}`)
                 );
                 list.append(item);
               }
@@ -8461,7 +8856,7 @@
             content.append(art);
             const empty = element("div");
             empty.append(element("strong", canceledCards.length ? "No active cards" : "Your benefits will appear here"));
-            empty.append(element("p", canceledCards.length ? "You can find your canceled cards below." : "Sign in to Amex. Your cards update automatically, or you can choose Refresh."));
+            empty.append(element("p", canceledCards.length ? "You can find your canceled cards below." : `Sign in to ${this.issuerLabel}. Your cards update automatically, or you can choose Refresh.`));
             empty.className = "empty-state";
             content.append(empty);
           }
@@ -8544,7 +8939,12 @@
     }
   });
 
-  // src/userscripts/amex-benefit-reader/login-scan.ts
+  // src/userscripts/amex-benefit-reader/reader-runtime.ts
+  var reader_runtime_exports = {};
+  __export(reader_runtime_exports, {
+    mountAmexBenefitReader: () => mountAmexBenefitReader,
+    watchAmexLogin: () => watchAmexLogin
+  });
   function watchAmexLogin(options) {
     const root = options.root ?? document;
     const location = options.location ?? window.location;
@@ -8584,18 +8984,6 @@
       window.removeEventListener("focus", schedule);
     };
   }
-  var init_login_scan = __esm({
-    "src/userscripts/amex-benefit-reader/login-scan.ts"() {
-      "use strict";
-      init_visible_context();
-    }
-  });
-
-  // src/userscripts/amex-benefit-reader/reader-runtime.ts
-  var reader_runtime_exports = {};
-  __export(reader_runtime_exports, {
-    mountAmexBenefitReader: () => mountAmexBenefitReader
-  });
   function markMountedReaderVersion(version) {
     document.getElementById(AMEX_READER_HOST_ID)?.setAttribute("data-reader-version", version);
   }
@@ -8674,57 +9062,13 @@
       init_sync_mailbox();
       init_sync_contract();
       init_panel();
-      init_login_scan();
       init_tampermonkey_storage();
       init_visible_context();
     }
   });
 
   // src/userscripts/amex-benefit-reader.user.ts
-  init_handoff_target();
-
-  // src/userscripts/amex-benefit-reader/handoff-runtime.ts
   init_sync_mailbox();
-  function mountAmexSyncHandoffBridge(target, storage2, pageWindow = window) {
-    let activeMailbox = null;
-    let clearTimer = null;
-    let loading = false;
-    const finish = () => {
-      if (clearTimer !== null) window.clearTimeout(clearTimer);
-      pageWindow.removeEventListener("message", receiveMessage);
-    };
-    const expire = () => {
-      void clearAmexSyncMailbox(storage2).finally(finish);
-    };
-    const receiveMessage = (event) => {
-      if (event.source !== pageWindow || event.origin !== target.origin) return;
-      const accepted = handoffAcceptedMessageSchema.safeParse(event.data);
-      if (accepted.success && activeMailbox && accepted.data.transferId === activeMailbox.transferId && accepted.data.nonce === activeMailbox.nonce) {
-        activeMailbox = null;
-        void clearAmexSyncMailbox(storage2).finally(finish);
-        return;
-      }
-      const ready = handoffReadyMessageSchema.safeParse(event.data);
-      if (!ready.success || loading || activeMailbox) return;
-      loading = true;
-      void loadAmexSyncMailbox(storage2, ready.data.transferId).then((mailbox) => {
-        activeMailbox = mailbox;
-        pageWindow.postMessage({
-          type: "perks-reminder:amex-sync-payload",
-          transferId: mailbox.transferId,
-          nonce: mailbox.nonce,
-          digest: mailbox.digest,
-          envelope: mailbox.envelope
-        }, target.origin);
-        clearTimer = window.setTimeout(expire, 2e4);
-      }).catch(finish).finally(() => {
-        loading = false;
-      });
-    };
-    pageWindow.addEventListener("message", receiveMessage);
-  }
-
-  // src/userscripts/amex-benefit-reader.user.ts
   init_tampermonkey_storage();
   var AMEX_READER_ORIGIN = "https://global.americanexpress.com";
   var AMEX_SYNC_HANDOFF_TARGET = resolveAmexSyncHandoffTarget("production");

@@ -12,7 +12,7 @@ function ThrowingChild(): React.ReactNode {
   throw new Error("synthetic render failure");
 }
 
-describe("Amex handoff monitoring privacy", () => {
+describe("Amex & Chase handoff monitoring privacy", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
     global.fetch = jest.fn();
@@ -28,9 +28,11 @@ describe("Amex handoff monitoring privacy", () => {
     expect(sanitizeMonitoringUrl("not a url?private=locator")).toBe("unknown");
   });
 
-  it("recognizes the exact handoff independent of its locator query", () => {
+  it("recognizes exact Amex and Chase handoff paths independent of locator queries", () => {
     expect(isAmexHandoffUrl("https://www.perks-reminder.com/integrations/amex-sync?transfer=private")).toBe(true);
+    expect(isAmexHandoffUrl("https://www.perks-reminder.com/integrations/chase-sync?transfer=private")).toBe(true);
     expect(isAmexHandoffUrl("https://www.perks-reminder.com/integrations/amex-sync-history?transfer=private")).toBe(false);
+    expect(isAmexHandoffUrl("https://www.perks-reminder.com/integrations/chase-sync/setup")).toBe(false);
   });
 
   it("accepts only strict bounded monitoring fields", () => {
@@ -46,7 +48,7 @@ describe("Amex handoff monitoring privacy", () => {
     expect(parseMonitoringErrorReport({ ...valid, url: "javascript:alert(1)" })).toBeNull();
   });
 
-  it("does not send automatic or custom error monitoring from the exact handoff", () => {
+  it("does not send automatic or custom error monitoring from exact Amex or Chase handoffs", () => {
     window.history.replaceState(null, "", "/integrations/amex-sync?transfer=private-locator");
     const onError = jest.fn();
     const view = render(<ErrorBoundary onError={onError}><ThrowingChild /></ErrorBoundary>);
@@ -57,5 +59,11 @@ describe("Amex handoff monitoring privacy", () => {
       "Error Boundary caught an error:",
       expect.anything(),
     );
+
+    window.history.replaceState(null, "", "/integrations/chase-sync?transfer=private-chase-locator");
+    const chaseView = render(<ErrorBoundary onError={onError}><ThrowingChild /></ErrorBoundary>);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(chaseView.container).not.toHaveTextContent("synthetic render failure");
   });
 });

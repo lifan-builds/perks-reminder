@@ -1,7 +1,7 @@
-# Perks Reminder AMEX reader release
+# Perks Reminder AMEX & Chase reader release
 
-Version 1.5.0 opens earlier, keeps saved benefits browsable during refresh, and keeps up to four benefit requests in flight. Coverage shows how many benefits are included for sync and explains every exclusion. Benefits stay first: a compact header, search by card or benefit, Remaining and Used filters, and a clear Refresh action. Sync to Perks Reminder opens a separate tab where users choose what to add. The Chrome popup opens the Amex benefits page directly.
+Chrome Extension version 2.0.0 expands the Perks Reminder browser reader from AMEX-only (1.5.0) to Multi-Issuer (American Express + Chase). On Chase (`*.chase.com`), the reader inspects authenticated card benefit trackers (Sapphire Reserve, Sapphire Preferred, Sapphire Reserve for Business, Ritz-Carlton, Freedom 5% quarterly categories, Ink, United, and Southwest) and Chase Offers locally with zero bank credential storage, showing a local review drawer before optional user-confirmed sync to Perks Reminder (`/integrations/chase-sync`).
 
-Cards update automatically after sign-in. Canceled cards keep their saved history. Existing reader data is preserved during the update. Enable one edition at a time.
+All existing American Express reader and `/integrations/amex-sync` handoff behavior is preserved 100%, and the Greasy Fork AMEX userscript remains published alongside the unpacked Chrome extension and upload-ready Chrome ZIP (`perks-reminder-amex-reader-chrome-2.0.0.zip`). Enable one edition at a time.
 
-Build with `npm run build:amex-reader-extension`. This directory contains the Chrome ZIP, unpacked Chrome extension, and Tampermonkey userscript. Building does not publish them.
+Build with `npm run build:amex-reader-extension` and verify with `npm run check:amex-reader-extension`. Building does not publish artifacts externally.
