@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   ALL_PLAYERS_FILTER,
   UNASSIGNED_PLAYER_FILTER,
+  buildHouseholdPlayerOptions,
   matchesPlayerFilter,
   normalizePlayerLabel,
   resolveCardPlayerLabel,
@@ -72,6 +73,19 @@ describe('household-players helpers', () => {
       hasAnyPlayerLabels: true,
       hasMultiplePlayers: true,
     });
+
+    expect(buildHouseholdPlayerOptions(summary)).toEqual([
+      { value: 'ALL', label: 'All household', count: 5 },
+      { value: 'P1', label: 'P1', count: 1 },
+      { value: 'P2', label: 'P2', count: 2 },
+      { value: 'Sam', label: 'Sam', count: 1 },
+      { value: 'UNASSIGNED', label: 'Unassigned', count: 1 },
+    ]);
+
+    const unlabeledOnly = summarizeHouseholdPlayers([{ playerLabel: null }]);
+    expect(buildHouseholdPlayerOptions(unlabeledOnly)).toEqual([
+      { value: 'ALL', label: 'All household', count: 1 },
+    ]);
   });
 
   it('disambiguates duplicate household cards in generateCardDisplayNames while keeping unlabeled behavior unchanged', () => {

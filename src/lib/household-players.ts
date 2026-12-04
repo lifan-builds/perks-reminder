@@ -30,6 +30,12 @@ export interface HouseholdPlayerSummary {
   hasMultiplePlayers: boolean;
 }
 
+export interface HouseholdPlayerFilterOption {
+  value: string;
+  label: string;
+  count: number;
+}
+
 const CANONICAL_PLAYER_RE = /^p(?:layer)?\s*([1-9])$/i;
 const LEGACY_NICKNAME_PLAYER_RE = /(?:^|[\s\-:·(])(P[1-4])(?:$|[\s\-:·)])/i;
 
@@ -125,4 +131,58 @@ export function summarizeHouseholdPlayers(
     hasAnyPlayerLabels: players.length > 0,
     hasMultiplePlayers: distinctBuckets >= 2,
   };
+}
+
+/**
+ * Builds the canonical ordered list of household player filter options
+ * (`All household`, `P1`/`P2` presets when active, alphabetical custom players,
+ * and `Unassigned` when unlabeled cards coexist with labeled ones).
+ */
+export function buildHouseholdPlayerOptions(
+  summary: HouseholdPlayerSummary
+): HouseholdPlayerFilterOption[] {
+  const options: HouseholdPlayerFilterOption[] = [
+    { value: ALL_PLAYERS_FILTER, label: 'All household', count: summary.totalCount },
+  ];
+
+  if (!summary.hasAnyPlayerLabels) {
+    return options;
+  }
+
+  const byKey = new Map(summary.players.map((p) => [p.label.toLowerCase(), p]));
+  const hasP1OrP2 = summary.players.some((p) => p.label === 'P1' || p.label === 'P2');
+  const seenKeys = new Set<string>();
+
+  if (hasP1OrP2) {
+    for (const preset of PRESET_PLAYER_LABELS) {
+      const key = preset.toLowerCase();
+      seenKeys.add(key);
+      options.push({
+        value: preset,
+        label: preset,
+        count: byKey.get(key)?.cardCount ?? 0,
+      });
+    }
+  }
+
+  for (const player of summary.players) {
+    const key = player.label.toLowerCase();
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    options.push({
+      value: player.label,
+      label: player.label,
+      count: player.cardCount,
+    });
+  }
+
+  if (summary.unassignedCount > 0) {
+    options.push({
+      value: UNASSIGNED_PLAYER_FILTER,
+      label: 'Unassigned',
+      count: summary.unassignedCount,
+    });
+  }
+
+  return options;
 }

@@ -99,10 +99,13 @@ test.describe("signed-in surfaces", () => {
     await expect(page.getByRole("region", { name: /sync your amex benefits/i })).toHaveCount(0);
   });
 
-  test("statement credit reconciler previews matched and unposted Dec 31 credits cleanly", async ({ page }, testInfo) => {
+  test("statement credit reconciler previews matched and unposted Dec 31 credits cleanly and restores trigger focus", async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     await signIn(page);
-    await page.goto("/benefits?reconcile=1");
+    await page.goto("/benefits");
+    const reconcileButton = page.getByRole("button", { name: "Reconcile statement" }).first();
+    await reconcileButton.click();
+
     const dialog = page.getByRole("dialog", { name: /reconcile statement credits/i });
     await expect(dialog).toBeVisible();
 
@@ -110,7 +113,7 @@ test.describe("signed-in surfaces", () => {
     const scanButton = dialog.getByRole("button", { name: "Scan statement" });
     await expect(async () => {
       await textarea.fill(
-        "12/05/2026  PLATINUM SAKS CREDIT  -$50.00\n12/09/2026  AMEX AIRLINE FEE REIMBURSEMENT  -$100.00"
+        "12/05/2026  PLATINUM SAKS CREDIT  -$50\n12/09/2026  AMEX AIRLINE FEE REIMBURSEMENT  -$100.00"
       );
       await scanButton.click({ timeout: 1_500 });
       await expect(
@@ -118,6 +121,10 @@ test.describe("signed-in surfaces", () => {
       ).toBeVisible({ timeout: 4_000 });
     }).toPass({ timeout: 20_000 });
     await expect(dialog.getByText(/Saks Fifth Avenue Credit/i).first()).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(reconcileButton).toBeFocused();
     await expectHealthyPage(page, errors, testInfo);
   });
 });

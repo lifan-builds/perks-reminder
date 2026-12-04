@@ -263,20 +263,16 @@ export default function BenefitsDisplayClient({
       // Move to completed if now fully complete
       handleStatusChange(statusId, true, newUsedAmount);
     } else {
-      // Stay in upcoming but update usedAmount
-      setLocalUpcomingBenefits(prev => prev.map(b => {
-        if (b.id === statusId) {
-          const previousUsedAmount = b.usedAmount ?? 0;
-          const addedValue = newUsedAmount - previousUsedAmount;
-          
-          // Update totals
-          setLocalTotalUsedValue(v => v + addedValue);
-          setLocalTotalUnusedValue(v => v - addedValue);
-          
-          return { ...b, usedAmount: newUsedAmount };
-        }
-        return b;
-      }));
+      const benefitToUpdate = localUpcomingBenefits.find((b) => b.id === statusId);
+      if (!benefitToUpdate) return;
+      const previousUsedAmount = benefitToUpdate.usedAmount ?? 0;
+      const addedValue = newUsedAmount - previousUsedAmount;
+
+      setLocalUpcomingBenefits((prev) =>
+        prev.map((b) => (b.id === statusId ? { ...b, usedAmount: newUsedAmount } : b))
+      );
+      setLocalTotalUsedValue((v) => v + addedValue);
+      setLocalTotalUnusedValue((v) => v - addedValue);
     }
   };
 

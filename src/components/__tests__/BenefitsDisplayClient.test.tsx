@@ -23,11 +23,13 @@ jest.mock('../CategoryBenefitsGroup', () => ({
     category,
     benefits,
     onStatusChange,
+    onPartialCompletionChange,
     onTrackingModeChange,
   }: {
     category: string;
     benefits: DisplayBenefitStatus[];
     onStatusChange?: (statusId: string, newIsCompleted: boolean, newUsedAmount?: number) => void;
+    onPartialCompletionChange?: (statusId: string, newUsedAmount: number, isNowComplete: boolean) => void;
     onTrackingModeChange?: (statusId: string, previousMode: 'TRACK' | 'AUTO_CLAIM' | 'IGNORE', mode: 'TRACK' | 'AUTO_CLAIM' | 'IGNORE') => void;
   }) {
     return (
@@ -42,6 +44,12 @@ jest.mock('../CategoryBenefitsGroup', () => ({
               onClick={() => onStatusChange?.(b.id, !b.isCompleted)}
             >
               {b.isCompleted ? `Restore ${b.benefit.description}` : `Complete ${b.benefit.description}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onPartialCompletionChange?.(b.id, 40, false)}
+            >
+              {`Partial ${b.benefit.description}`}
             </button>
             <button type="button" onClick={() => onTrackingModeChange?.(b.id, 'TRACK', 'AUTO_CLAIM')}>Auto claim</button>
             <button type="button" onClick={() => onTrackingModeChange?.(b.id, 'TRACK', 'IGNORE')}>Ignore</button>
@@ -373,5 +381,23 @@ describe('BenefitsDisplayClient', () => {
     expect(screen.getByRole('button', { name: /Upcoming \(0\)/i })).toBeInTheDocument();
     expect(screen.getByText('Upcoming Benefits')).toBeInTheDocument();
     expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
+  });
+
+  it('does not double-count partial completion totals under React.StrictMode', () => {
+    render(
+      <React.StrictMode>
+        <BenefitsDisplayClient
+          {...defaultProps}
+          upcomingBenefits={[benefitStatus('partial-1', 'Airline Fee Credit', 'YEARLY')]}
+          totalUnusedValue={100}
+          totalUsedValue={0}
+        />
+      </React.StrictMode>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Partial Airline Fee Credit' }));
+
+    expect(screen.getByText('$60.00')).toBeInTheDocument();
+    expect(screen.getByText(/\$40\.00 claimed vs \$0\.00 fees/)).toBeInTheDocument();
   });
 });

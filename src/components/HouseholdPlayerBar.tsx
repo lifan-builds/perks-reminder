@@ -7,8 +7,7 @@ import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import {
   ALL_PLAYERS_FILTER,
-  PRESET_PLAYER_LABELS,
-  UNASSIGNED_PLAYER_FILTER,
+  buildHouseholdPlayerOptions,
   type HouseholdPlayerSummary,
 } from '@/lib/household-players';
 
@@ -19,12 +18,6 @@ interface HouseholdPlayerBarProps {
   buildHref?: (player: string) => string;
   manageHref?: string;
   className?: string;
-}
-
-interface PillItem {
-  value: string;
-  label: string;
-  count: number;
 }
 
 export default function HouseholdPlayerBar({
@@ -61,45 +54,7 @@ export default function HouseholdPlayerBar({
     );
   }
 
-  const byKey = new Map(summary.players.map((p) => [p.label.toLowerCase(), p]));
-  const orderedLabels: PillItem[] = [
-    { value: ALL_PLAYERS_FILTER, label: 'All household', count: summary.totalCount },
-  ];
-
-  // Ensure both P1 and P2 appear together once household mode is active with either P1 or P2
-  const hasP1OrP2 = summary.players.some((p) => p.label === 'P1' || p.label === 'P2');
-  const seenKeys = new Set<string>();
-
-  if (hasP1OrP2) {
-    for (const preset of PRESET_PLAYER_LABELS) {
-      const existing = byKey.get(preset.toLowerCase());
-      orderedLabels.push({
-        value: preset,
-        label: preset,
-        count: existing?.cardCount ?? 0,
-      });
-      seenKeys.add(preset.toLowerCase());
-    }
-  }
-
-  for (const player of summary.players) {
-    const key = player.label.toLowerCase();
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    orderedLabels.push({
-      value: player.label,
-      label: player.label,
-      count: player.cardCount,
-    });
-  }
-
-  if (summary.unassignedCount > 0) {
-    orderedLabels.push({
-      value: UNASSIGNED_PLAYER_FILTER,
-      label: 'Unassigned',
-      count: summary.unassignedCount,
-    });
-  }
+  const orderedLabels = buildHouseholdPlayerOptions(summary);
 
   return (
     <div

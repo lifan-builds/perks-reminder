@@ -11,15 +11,18 @@ import {
   buildRescueCardSummary,
   buildRescueIcsCalendar,
   buildRescueShareUrl,
+  canvasToPngBlob,
   drawRescueCardCanvas,
   escapeIcsText,
   foldIcsLine,
   parseRescueQueryParams,
-  renderRescueCardSvg,
   RESCUE_CARD_HEIGHT,
   RESCUE_CARD_WIDTH,
   RESCUE_FOOTER_URL,
+  sanitizeIcsUidToken,
+  sanitizeIcsUri,
   serializeRescueQueryParams,
+  shareRescueCard,
   type ScopedRescueCredit,
 } from '@/lib/year-end-rescue-export';
 
@@ -65,11 +68,72 @@ describe('year-end rescue export helpers', () => {
     });
   });
 
-  describe('RFC 5545 ICS escaping, folding, and generation', () => {
+  describe('RFC 5545 ICS escaping, folding, UID collision safety, and generation', () => {
     it('escapes backslashes, commas, semicolons, and newlines per RFC 5545 §3.3.11', () => {
       expect(escapeIcsText('Line 1\nLine 2; a, b\\c\r\nLine 3\rLine 4')).toBe(
         'Line 1\\nLine 2\\; a\\, b\\\\c\\nLine 3\\nLine 4'
       );
+    });
+
+    it('strips CR/LF from URL property values to prevent ICS header injection', () => {
+      expect(
+        sanitizeIcsUri('https://www.perks-reminder.com/expiring\r\nX-INJECTED:evil\n')
+      ).toBe('https://www.perks-reminder.com/expiringX-INJECTED:evil');
+
+      const creditWithNoGuide: ScopedRescueCredit = {
+        key: 'benefit:custom:test',
+        instanceKey: 'benefit:custom:test',
+        playerLabel: null,
+        cardCatalogKey: 'card:csr',
+        cardName: 'Chase Sapphire Reserve',
+        issuer: 'Chase',
+        imageUrl: null,
+        description: 'Custom Credit',
+        category: 'Travel',
+        amount: 50,
+        window: 'calendar-year',
+        endsForGood: false,
+        changeNote: null,
+        usageGuide: null,
+      };
+      const ics = buildRescueIcsCalendar({
+        credits: [creditWithNoGuide],
+        year: 2026,
+        shareUrl: 'https://www.perks-reminder.com/expiring?cards=csr\r\nATTENDEE:mailto:bad@example.com',
+        now: new Date('2026-12-03T18:30:00.000Z'),
+      });
+      const unfolded = unfoldIcs(ics);
+      expect(unfolded.some((line) => line.startsWith('ATTENDEE:'))).toBe(false);
+    });
+
+    it('appends deterministic short hash suffix when truncating >80-char ICS UIDs (fixing Citi AAdvantage Executive H1/H2 collision)', () => {
+      const citiH1 =
+        'benefit:citi-aadvantage-executive:american-airlines-vacations-credit:calendar-half-h1';
+      const citiH2 =
+        'benefit:citi-aadvantage-executive:american-airlines-vacations-credit:calendar-half-h2';
+
+      const tokenH1 = sanitizeIcsUidToken(citiH1);
+      const tokenH2 = sanitizeIcsUidToken(citiH2);
+
+      expect(tokenH1.length).toBeLessThanOrEqual(80);
+      expect(tokenH2.length).toBeLessThanOrEqual(80);
+      expect(tokenH1).not.toBe(tokenH2);
+      expect(sanitizeIcsUidToken(citiH1)).toBe(tokenH1);
+
+      // Verify zero UID collisions across the entire catalog for P1 + P2 household wallets
+      const rescue = buildYearEndRescue(cards, 2026, benefitUsageWays);
+      const allHouseholdCredits: ScopedRescueCredit[] = [
+        ...rescue.credits.map((c) => ({ ...c, instanceKey: `P1:${c.key}`, playerLabel: 'P1' as const })),
+        ...rescue.credits.map((c) => ({ ...c, instanceKey: `P2:${c.key}`, playerLabel: 'P2' as const })),
+      ];
+      const ics = buildRescueIcsCalendar({
+        credits: allHouseholdCredits,
+        year: 2026,
+        now: new Date('2026-12-03T18:30:00.000Z'),
+      });
+      const uidLines = unfoldIcs(ics).filter((l) => l.startsWith('UID:'));
+      expect(uidLines).toHaveLength(allHouseholdCredits.length);
+      expect(new Set(uidLines).size).toBe(allHouseholdCredits.length);
     });
 
     it('folds lines strictly at <= 75 UTF-8 octets without splitting multi-byte characters', () => {
@@ -85,11 +149,10 @@ describe('year-end rescue export helpers', () => {
         expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75);
         expect(line).not.toContain('\uFFFD');
       }
-      // Unfolding restores the exact original line.
       expect(folded.replace(/\r\n /g, '')).toBe(longWithUnicode);
     });
 
-    it('generates a valid RFC 5545 VCALENDAR with safe-by dates, VALARMs, amounts, and trigger instructions', () => {
+    it('generates a valid RFC 5545 VCALENDAR with safe-by dates, 9 AM VALARMs (-P1DT15H & PT9H), amounts, and trigger instructions', () => {
       const sampleCredits: ScopedRescueCredit[] = [
         {
           key: 'benefit:amex-plat:saks',
@@ -135,11 +198,9 @@ describe('year-end rescue export helpers', () => {
         now: new Date('2026-12-03T18:30:00.000Z'),
       });
 
-      // Strict CRLF line endings everywhere (no bare LF).
       expect(ics.endsWith('\r\n')).toBe(true);
       expect(ics.replace(/\r\n/g, '')).not.toContain('\n');
 
-      // Every single physical line respects the 75-octet RFC 5545 limit.
       for (const physicalLine of ics.split('\r\n')) {
         expect(Buffer.byteLength(physicalLine, 'utf8')).toBeLessThanOrEqual(75);
       }
@@ -168,7 +229,8 @@ describe('year-end rescue export helpers', () => {
       expect(saksDesc).toContain('How to trigger: Enroll in Amex Offers first.');
       expect(saksDesc).toContain('https://www.perks-reminder.com/benefits/how-to-use/saks-credit');
       expect(saksLines.filter((l) => l === 'BEGIN:VALARM')).toHaveLength(2);
-      expect(saksLines).toContain('TRIGGER:-P2D');
+      expect(saksLines).toContain('TRIGGER:-P1DT15H');
+      expect(saksLines).not.toContain('TRIGGER:-P2D');
       expect(saksLines).toContain('TRIGGER:PT9H');
 
       // Event 2: Resy (standard -> Dec 27..Dec 28, P2 tag, endsForGood + changeNote)
@@ -238,7 +300,7 @@ describe('year-end rescue export helpers', () => {
     });
   });
 
-  describe('rescue card summary math and rendering', () => {
+  describe('rescue card summary math, canvas rendering, async toBlob, and Web Share fallback', () => {
     const rescue = buildYearEndRescue(cards, 2026, benefitUsageWays);
     const platCredits: ScopedRescueCredit[] = rescue.credits
       .filter((c) => c.cardCatalogKey === 'card:american-express-platinum-card')
@@ -288,37 +350,6 @@ describe('year-end rescue export helpers', () => {
       expect(summary.totalAmount).toBe(Math.round(platCredits[0].amount * 2 * 100) / 100);
     });
 
-    it('renders crisp XML-escaped SVG with totals, top credits, safe-by dates, and footer URL', () => {
-      const summary = buildRescueCardSummary({
-        credits: platCredits,
-        year: 2026,
-        baseBufferDays: 4,
-        selectedCardNames: ['American Express Platinum Card'],
-        shareUrl: 'https://www.perks-reminder.com/expiring?cards=american-express-platinum-card',
-      });
-
-      const svg = renderRescueCardSvg(summary);
-      expect(svg).toContain(`width="${RESCUE_CARD_WIDTH}"`);
-      expect(svg).toContain(`height="${RESCUE_CARD_HEIGHT}"`);
-      expect(svg).toContain('DEC 31 UNCLAIMED CREDITS');
-      expect(svg).toContain('1 card');
-      expect(svg).toContain('Safe by Dec 24');
-      expect(svg).toContain('www.perks-reminder.com/expiring');
-      expect(svg).not.toContain('href="http');
-      expect(svg).not.toContain('<image');
-
-      const escapedSvg = renderRescueCardSvg({
-        ...summary,
-        topCredits: [
-          {
-            ...summary.topCredits[0],
-            description: 'Dining & Travel <$200> "Credit"',
-          },
-        ],
-      });
-      expect(escapedSvg).toContain('Dining &amp; Travel &lt;$200&gt; &quot;Credit&quot;');
-    });
-
     it('draws the 1200x675 rescue card onto an HTML5 Canvas 2D context', () => {
       const summary = buildRescueCardSummary({
         credits: platCredits,
@@ -365,6 +396,80 @@ describe('year-end rescue export helpers', () => {
       expect(drawnText.some((t) => t.includes('DEC 31 UNCLAIMED CREDITS'))).toBe(true);
       expect(drawnText.some((t) => t.includes('Safe by Dec 24'))).toBe(true);
       expect(drawnText).toContain('www.perks-reminder.com/expiring');
+    });
+
+    it('encodes PNG via async canvas.toBlob and handles Web Share file -> URL -> download fallbacks', async () => {
+      const summary = buildRescueCardSummary({
+        credits: platCredits,
+        year: 2026,
+        baseBufferDays: 4,
+        selectedCardNames: ['American Express Platinum Card'],
+        shareUrl: 'https://www.perks-reminder.com/expiring?cards=american-express-platinum-card',
+      });
+
+      const fakePngBlob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
+        type: 'image/png',
+      });
+      const mockCanvas = {
+        toBlob: (cb: BlobCallback) => cb(fakePngBlob),
+      } as unknown as HTMLCanvasElement;
+
+      const resolvedBlob = await canvasToPngBlob(mockCanvas);
+      expect(resolvedBlob).toBe(fakePngBlob);
+
+      // 1. Web Share with file support
+      const shareMock = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', {
+        value: shareMock,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(navigator, 'canShare', {
+        value: () => true,
+        configurable: true,
+        writable: true,
+      });
+
+      const fileOutcome = await shareRescueCard({
+        canvas: mockCanvas,
+        summary,
+        filename: 'rescue.png',
+      });
+      expect(fileOutcome).toBe('shared-file');
+      expect(shareMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: summary.shareUrl,
+          files: expect.arrayContaining([expect.any(File)]),
+        })
+      );
+
+      // 2. Web Share URL-only fallback when canShare({ files }) is false
+      Object.defineProperty(navigator, 'canShare', {
+        value: () => false,
+        configurable: true,
+        writable: true,
+      });
+      const urlOutcome = await shareRescueCard({
+        canvas: mockCanvas,
+        summary,
+        filename: 'rescue.png',
+      });
+      expect(urlOutcome).toBe('shared-url');
+
+      // 3. AbortError does not trigger download
+      const abortErr = new Error('User cancelled');
+      abortErr.name = 'AbortError';
+      shareMock.mockRejectedValueOnce(abortErr);
+      const abortOutcome = await shareRescueCard({
+        canvas: mockCanvas,
+        summary,
+        filename: 'rescue.png',
+      });
+      expect(abortOutcome).toBe('aborted');
+
+      // Clean up navigator mocks
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
     });
   });
 });

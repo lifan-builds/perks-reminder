@@ -6,6 +6,7 @@ import Link from 'next/link';
 import InkStamp from '@/components/art/InkStamp';
 import { cn } from '@/lib/utils';
 import type { DisplayBenefitStatus } from '@/lib/benefit-dashboard-client';
+import { formatRescueMoney, formatShortUtcDay } from '@/lib/format-currency-date';
 import {
   chargeByDate,
   closesAtYearEnd,
@@ -52,12 +53,8 @@ export default function YearEndRescueBanner({
   activePlayer,
   onOpenReconciler,
 }: YearEndRescueBannerProps) {
-  const chargeByLabel = new Date(`${summary.chargeBy}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-  const amount = summary.unclaimed.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const chargeByLabel = formatShortUtcDay(summary.chargeBy);
+  const amount = formatRescueMoney(summary.unclaimed);
   const playerSuffix =
     activePlayer && activePlayer !== 'ALL' && activePlayer !== 'UNASSIGNED'
       ? ` for ${activePlayer}`

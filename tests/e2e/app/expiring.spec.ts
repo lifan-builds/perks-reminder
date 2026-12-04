@@ -60,15 +60,45 @@ test.describe("Dec 31 Year-End Rescue", () => {
     await expect(page.getByText(/anniversary credit/)).toBeVisible();
   });
 
-  test("supports P1 and P2 household wallets without mixing duplicate cards", async ({ page }, testInfo) => {
+  test("supports P1 and P2 household wallets, isolates P2-only share links, and preserves recipient localStorage", async ({ page }, testInfo) => {
     const errors = watchErrors(page);
+    await page.goto("/expiring");
+    await page.evaluate(() => {
+      window.localStorage.setItem(
+        "perks-reminder:year-end-rescue",
+        JSON.stringify({
+          cards: ["card:american-express-platinum-card"],
+          p2: [],
+          buffer: 2,
+        })
+      );
+    });
+
+    // Opening a P2-only share link must NOT leak recipient's P1 Platinum card OR clobber localStorage
+    await page.goto("/expiring?p2=csr");
+    const rows = page.getByRole("list").filter({ has: page.getByRole("link", { name: "How to use" }) }).first().getByRole("listitem");
+    await expect(rows.first()).toBeVisible();
+    for (const text of await rows.allInnerTexts()) {
+      expect(text).toContain("Chase Sapphire Reserve");
+      expect(text).not.toContain("American Express Platinum Card");
+    }
+
+    const storedAfterShareOpen = await page.evaluate(() =>
+      window.localStorage.getItem("perks-reminder:year-end-rescue")
+    );
+    expect(JSON.parse(storedAfterShareOpen ?? "{}")).toEqual({
+      cards: ["card:american-express-platinum-card"],
+      p2: [],
+      buffer: 2,
+    });
+
+    // Combined P1 + P2 household URL
     await page.goto("/expiring?cards=american-express-platinum-card&p2=csr");
     const playerGroup = page.getByRole("group", { name: "Filter by cardholder" });
     await expect(playerGroup.getByRole("button", { name: /All household/, pressed: true })).toBeVisible();
 
     await playerGroup.getByRole("button", { name: /^P2/ }).click();
     await expect(page.getByText("AT STAKE FOR P2", { exact: false })).toBeVisible();
-    const rows = page.getByRole("list").filter({ has: page.getByRole("link", { name: "How to use" }) }).first().getByRole("listitem");
     for (const text of await rows.allInnerTexts()) {
       expect(text).toContain("Chase Sapphire Reserve");
       expect(text).not.toContain("American Express Platinum Card");
@@ -76,9 +106,9 @@ test.describe("Dec 31 Year-End Rescue", () => {
     await expectHealthyPage(page, errors, testInfo);
   });
 
-  test("exports a valid RFC 5545 safe-post .ics calendar file without login", async ({ page }, testInfo) => {
+  test("exports a valid RFC 5545 safe-post .ics calendar with 9 AM alarms and clears stale status on state change", async ({ page }, testInfo) => {
     const errors = watchErrors(page);
-    await page.goto("/expiring?cards=american-express-platinum-card");
+    await page.goto("/expiring?cards=american-express-platinum-card,citi-aadvantage-executive");
     await expect(page.getByRole("heading", { level: 2, name: "Your Dec 31 credits" })).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
@@ -95,41 +125,52 @@ test.describe("Dec 31 Year-End Rescue", () => {
     expect(unfolded).toContain("BEGIN:VCALENDAR\r\n");
     expect(unfolded).toContain("VERSION:2.0\r\n");
     expect(unfolded).toContain("END:VCALENDAR\r\n");
-    // Slow-posting Amex Platinum credits (e.g. Saks / FHR / Airline) get Dec 24; standard credits (e.g. Resy / Uber) get Dec 27.
     expect(unfolded).toMatch(/DTSTART;VALUE=DATE:\d{4}1224\r\n/);
     expect(unfolded).toMatch(/DTSTART;VALUE=DATE:\d{4}1227\r\n/);
     expect(unfolded).toContain("BEGIN:VALARM\r\n");
-    expect(unfolded).toContain("TRIGGER:-P2D\r\n");
+    expect(unfolded).toContain("TRIGGER:-P1DT15H\r\n");
+    expect(unfolded).not.toContain("TRIGGER:-P2D\r\n");
     expect(unfolded).toContain("TRIGGER:PT9H\r\n");
     expect(unfolded).toContain("How to trigger:");
 
+    const uidLines = unfolded.split("\r\n").filter((l) => l.startsWith("UID:"));
+    expect(new Set(uidLines).size).toBe(uidLines.length);
+
     await expect(page.getByRole("status")).toContainText(/Downloaded \.ics/);
+
+    // Changing buffer clears stale .ics download status banner
+    await page.getByRole("complementary", { name: "Charge-by date" }).getByText("7 days").click();
+    await expect(page.getByRole("status")).toHaveCount(0);
+
     await expectHealthyPage(page, errors, testInfo);
   });
 
-  test("generates a shareable PNG rescue card and working deep-link URL", async ({ page }, testInfo) => {
+  test("renders mounted <canvas> rescue card, downloads PNG via async toBlob, and restores trigger focus on close", async ({ page }, testInfo) => {
     const errors = watchErrors(page);
     await page.goto("/expiring?cards=american-express-platinum-card,csr");
     await expect(page.getByRole("button", { name: /Amex Platinum Card/, pressed: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Chase Sapphire Reserve/, pressed: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Share Rescue Card" }).click();
+    const shareTrigger = page.getByRole("button", { name: "Share Rescue Card" });
+    await shareTrigger.click();
     const dialog = page.getByRole("dialog", { name: "Dec 31 Unclaimed Credits" });
     await expect(dialog).toBeVisible();
 
-    const previewImg = dialog.locator("img");
-    await expect(previewImg).toBeVisible();
-    const imgMetrics = await previewImg.evaluate((node) => {
-      const img = node as HTMLImageElement;
+    const previewCanvas = dialog.locator("canvas");
+    await expect(previewCanvas).toBeVisible();
+    const canvasMetrics = await previewCanvas.evaluate((node) => {
+      const canvas = node as HTMLCanvasElement;
+      const ctx = canvas.getContext("2d");
+      const sample = ctx ? ctx.getImageData(100, 100, 1, 1).data : [0, 0, 0, 0];
       return {
-        srcPrefix: img.src.slice(0, 22),
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
+        width: canvas.width,
+        height: canvas.height,
+        alpha: sample[3],
       };
     });
-    expect(imgMetrics.srcPrefix).toBe("data:image/png;base64,");
-    expect(imgMetrics.naturalWidth).toBe(1200);
-    expect(imgMetrics.naturalHeight).toBe(675);
+    expect(canvasMetrics.width).toBe(1200);
+    expect(canvasMetrics.height).toBe(675);
+    expect(canvasMetrics.alpha).toBe(255);
 
     const pngDownloadPromise = page.waitForEvent("download");
     await dialog.getByRole("button", { name: "Download PNG" }).click();
@@ -138,7 +179,6 @@ test.describe("Dec 31 Year-End Rescue", () => {
     const pngPath = await pngDownload.path();
     expect(pngPath).toBeTruthy();
     const pngBytes = await fs.readFile(pngPath!);
-    // Valid PNG signature: 89 50 4E 47 0D 0A 1A 0A
     expect(Array.from(pngBytes.subarray(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     expect(pngBytes.byteLength).toBeGreaterThan(10_000);
 
@@ -153,6 +193,7 @@ test.describe("Dec 31 Year-End Rescue", () => {
 
     await dialog.getByRole("button", { name: "Close share rescue card" }).click();
     await expect(dialog).toBeHidden();
+    await expect(shareTrigger).toBeFocused();
 
     // Opening the deep-link URL with clean storage restores the exact selected cards.
     await page.evaluate(() => window.localStorage.clear());
