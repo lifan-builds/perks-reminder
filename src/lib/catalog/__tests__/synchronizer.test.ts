@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { predefinedCardsData, type StaticPredefinedCard } from "../../static-catalog";
+import { predefinedCardsData, type StaticPredefinedCard } from "@perks-reminder/core";
 import {
   applyCatalogSyncPlan,
   GLOBAL_CATALOG_SYNC_CONFIRMATION,

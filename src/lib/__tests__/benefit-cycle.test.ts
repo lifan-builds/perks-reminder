@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { calculateBenefitCycle } from '../benefit-cycle';
+import { calculateBenefitCycle } from '@perks-reminder/core';
 import { BenefitFrequency, BenefitCycleAlignment } from '@/generated/prisma';
-import { calculateOneTimeBenefitLifetime } from '../benefit-cycle';
+import { calculateOneTimeBenefitLifetime } from '@perks-reminder/core';
 
 describe('calculateBenefitCycle', () => {
   const utcDate = (year: number, month: number, day: number) => new Date(Date.UTC(year, month - 1, day));

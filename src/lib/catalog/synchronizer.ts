@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import type { StaticPredefinedBenefit, StaticPredefinedCard } from "../static-catalog";
-import { validateStaticCatalog } from "./validation";
+import type { StaticPredefinedBenefit, StaticPredefinedCard } from "@perks-reminder/core";
+import { validateStaticCatalog } from "@perks-reminder/core";
 
 export interface StoredCatalogCard {
   id: string;

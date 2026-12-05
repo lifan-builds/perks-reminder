@@ -11,8 +11,8 @@ import {
   PlusIcon,
 } from '@heroicons/react/24/outline';
 import { addCardAction, bulkAddCardsAction } from './actions';
-import { isAmexCard } from '@/lib/cardDisplayUtils';
-import { parseBulkCardInput } from '@/lib/bulk-card-parser';
+import { isAmexCard } from '@perks-reminder/core';
+import { parseBulkCardInput } from '@perks-reminder/core';
 import { Tooltip } from '@/components/ui/Tooltip';
 import CardImageWell from '@/components/ui/CardImageWell';
 import PageHeader from '@/components/ui/PageHeader';

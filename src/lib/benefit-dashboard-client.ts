@@ -5,8 +5,8 @@ import type {
   EffectiveBenefitStatus,
   EffectiveCreditCard,
 } from '@/lib/effective-benefit';
-import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
-import { matchesPlayerFilter } from '@/lib/household-players';
+import type { BenefitTrackingMode } from '@perks-reminder/core';
+import { matchesPlayerFilter } from '@perks-reminder/core';
 
 /**
  * Types and pure helpers shared by the server dashboard projection and the

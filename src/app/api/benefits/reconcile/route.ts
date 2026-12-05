@@ -7,12 +7,12 @@ import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { extractTextFromPdfBuffer } from '@/lib/statement-reconciler/pdf-text';
-import { isValidIsoCalendarDate } from '@/lib/statement-reconciler/parser';
+import { isValidIsoCalendarDate } from '@perks-reminder/core';
 import {
   applyStatementReconciliationClaims,
   previewStatementReconciliationForUser,
 } from '@/lib/statement-reconciler/service';
-import type { StatementSourceFormat } from '@/lib/statement-reconciler/types';
+import type { StatementSourceFormat } from '@perks-reminder/core';
 
 export const dynamic = 'force-dynamic';
 

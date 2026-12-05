@@ -9,7 +9,7 @@ import {
   ALL_PLAYERS_FILTER,
   buildHouseholdPlayerOptions,
   type HouseholdPlayerSummary,
-} from '@/lib/household-players';
+} from '@perks-reminder/core';
 
 interface HouseholdPlayerBarProps {
   summary: HouseholdPlayerSummary;

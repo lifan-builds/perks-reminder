@@ -8,7 +8,7 @@ import {
   isBenefitTrackingMode,
   resolveBenefitTrackingMode,
   type BenefitTrackingPreferenceRecord,
-} from '@/lib/benefit-tracking-modes';
+} from '@perks-reminder/core';
 
 const NOW = new Date('2026-08-27T12:00:00.000Z');
 

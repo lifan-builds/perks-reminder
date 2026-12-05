@@ -16,7 +16,7 @@ import {
   type BenefitTrackingModeMap,
   type BenefitTrackingPreferenceRecord,
   type BenefitTrackingTarget,
-} from '@/lib/benefit-tracking-modes';
+} from '@perks-reminder/core';
 
 /**
  * The single database-aware entry point for cycle-independent tracking modes.

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "A smart credit card benefits tracking application that helps you maximize your rewards and never miss valuable perks",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "keywords": [
     "credit-cards",
     "benefits",
@@ -22,7 +25,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "dev:devdb": "node scripts/with-dev-db.js next dev --webpack",
-    "build": "prisma generate && next build --webpack",
+    "build": "npm run build --workspace=@perks-reminder/core && prisma generate && next build --webpack",
     "start": "next start",
     "lint": "eslint src",
     "test": "jest",
@@ -32,7 +35,7 @@
     "check:catalog-sync-workflow": "node scripts/check-catalog-sync-workflow.mjs",
     "sync:global-catalog": "tsx scripts/sync-global-catalog.ts",
     "migrate:global-benefits": "tsx scripts/migrate-global-benefits.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'})\"",
     "db:check": "node scripts/check-database-connection.js",
     "health": "node scripts/check-health.mjs",
     "db:dev:migrate": "node scripts/with-dev-db.js npx prisma migrate deploy",
@@ -43,11 +46,13 @@
     "db:prod:migrate": "npx prisma migrate deploy",
     "migrate:diff": "npx prisma migrate diff --from-migrations ./prisma/migrations --to-schema-datamodel ./prisma/schema.prisma",
     "catalog:freshness": "tsx scripts/audit-catalog-freshness.ts",
+    "catalog:build-json": "tsx scripts/build-catalog-json.ts",
     "test:e2e:app": "playwright test --config playwright.app.config.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
     "@heroicons/react": "^2.2.0",
+    "@perks-reminder/core": "^0.1.0",
     "@prisma/client": "^6.19.3",
     "@radix-ui/react-slot": "^1.2.2",
     "bcryptjs": "^3.0.3",
@@ -63,7 +68,7 @@
     "react-dom": "^19.0.0",
     "resend": "^4.5.1",
     "tailwind-merge": "^3.3.0",
-    "zod": "^3.24.2"
+    "zod": "^3.25.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

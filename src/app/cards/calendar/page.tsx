@@ -7,8 +7,8 @@ import { PlusIcon } from '@heroicons/react/24/outline';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import PageHeader from '@/components/ui/PageHeader';
-import { buildCardCalendarEvents } from '@/lib/card-lifecycle';
-import { createCardDisplayNameMap } from '@/lib/cardDisplayUtils';
+import { buildCardCalendarEvents } from '@perks-reminder/core';
+import { createCardDisplayNameMap } from '@perks-reminder/core';
 import { fetchEffectiveCardTerms } from '@/lib/effective-benefit';
 import { fetchTrackedBenefitStatuses } from '@/lib/benefit-tracking-preferences';
 

@@ -5,8 +5,8 @@
 import React, { useState, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateCardAction } from './actions';
-import { isAmexCard } from '@/lib/cardDisplayUtils';
-import { formatDateInput, getCardEventLabel } from '@/lib/card-lifecycle';
+import { isAmexCard } from '@perks-reminder/core';
+import { formatDateInput, getCardEventLabel } from '@perks-reminder/core';
 import { Tooltip } from '@/components/ui/Tooltip';
 
 type CardLifecycleStatus = 'ACTIVE' | 'CLOSED' | 'PRODUCT_CHANGED';

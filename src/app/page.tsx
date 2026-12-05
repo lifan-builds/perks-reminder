@@ -16,7 +16,7 @@ import {
 import DashboardBenefitRow from '@/components/DashboardBenefitRow';
 import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
 import PublicLanding from '@/components/home/PublicLanding';
-import { ALL_PLAYERS_FILTER } from '@/lib/household-players';
+import { ALL_PLAYERS_FILTER } from '@perks-reminder/core';
 
 function formatMoney(amount: number): string {
   return `$${Math.abs(amount).toLocaleString('en-US', {

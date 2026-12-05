@@ -15,13 +15,13 @@ function importSpecifiers(text: string): string[] {
 
 describe('neutral AMEX catalog ownership', () => {
   it('keeps public Catalog modules independent from amex-sync implementation', () => {
-    expect(source('src/lib/static-catalog.ts')).not.toContain('amex-sync');
-    expect(source('src/lib/american-express-card-catalog.ts')).not.toContain('amex-sync');
-    expect(source('src/lib/catalog/validation.ts')).not.toContain('amex-sync');
+    expect(source('packages/core/src/catalog/static-catalog.ts')).not.toContain('amex-sync');
+    expect(source('packages/core/src/catalog/american-express-card-catalog.ts')).not.toContain('amex-sync');
+    expect(source('packages/core/src/catalog/validation.ts')).not.toContain('amex-sync');
   });
 
   it('keeps the neutral module free of reader and sync ownership imports', () => {
-    const directory = join(ROOT, 'src/lib/amex-catalog');
+    const directory = join(ROOT, 'packages/core/src/catalog/amex-catalog');
     const neutralImports = readdirSync(directory)
       .filter((name) => name.endsWith('.ts'))
       .flatMap((name) => importSpecifiers(readFileSync(join(directory, name), 'utf8')));

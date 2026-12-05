@@ -2,10 +2,10 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { BenefitCycleAlignment, BenefitFrequency } from '@/generated/prisma';
 import { prisma } from '@/lib/prisma';
-import { materializeStandardBenefitStatusRows } from '@/lib/benefit-cycle-materialization';
+import { materializeStandardBenefitStatusRows } from '@perks-reminder/core';
 import { applyTrackingModesToPlannedRows } from '@/lib/benefit-tracking-preferences';
-import { deriveNextAnnualFeeDueDate } from '@/lib/card-lifecycle';
-import { normalizePlayerLabel } from '@/lib/household-players';
+import { deriveNextAnnualFeeDueDate } from '@perks-reminder/core';
+import { normalizePlayerLabel } from '@perks-reminder/core';
 
 interface CreateCardResult {
   success: boolean;

@@ -1,0 +1,152 @@
+/** @jest-environment node */
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  benefitUsageWays,
+  buildCatalogSnapshotJson,
+  computeLineFingerprint,
+  createCatalogIndexFromSnapshot,
+  PERKS_REMINDER_ATTRIBUTION,
+  PERKS_REMINDER_SERVER_INFO,
+  predefinedCardsData,
+  sha256Hex,
+  validateStaticCatalog,
+} from '../index.js';
+
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+const CORE_DIR = path.join(REPO_ROOT, 'packages/core');
+const CORE_SRC_DIR = path.join(CORE_DIR, 'src');
+
+function walkTsFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__tests__') continue;
+      walkTsFiles(fullPath, out);
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+      out.push(fullPath);
+    }
+  }
+  return out;
+}
+
+function extractImportSpecifiers(source: string): string[] {
+  const specs: string[] = [];
+  const regex = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(source)) !== null) {
+    specs.push(match[1]);
+  }
+  return specs;
+}
+
+describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
+  it('contains ZERO Prisma, Next.js, root-alias, or Node builtin imports in packages/core/src', () => {
+    const files = walkTsFiles(CORE_SRC_DIR);
+    expect(files.length).toBeGreaterThan(25);
+
+    const forbiddenPatterns: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+      { label: '@prisma/client', pattern: /^@prisma\// },
+      { label: 'generated prisma', pattern: /generated\/prisma/ },
+      { label: 'Next.js', pattern: /^next(?:\/|$)/ },
+      { label: 'root @/ alias', pattern: /^@\// },
+      { label: 'node:* builtin', pattern: /^node:/ },
+      {
+        label: 'bare Node builtin',
+        pattern: /^(?:fs|path|zlib|crypto|os|child_process|stream|http|https|net|tls|url|util)(?:\/|$)/,
+      },
+    ];
+
+    const violations: string[] = [];
+    for (const file of files) {
+      const rel = path.relative(CORE_DIR, file);
+      const source = fs.readFileSync(file, 'utf8');
+      for (const spec of extractImportSpecifiers(source)) {
+        for (const rule of forbiddenPatterns) {
+          if (rule.pattern.test(spec)) {
+            violations.push(`${rel}: forbidden ${rule.label} import "${spec}"`);
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('matches Node crypto SHA-256 byte-for-byte with pure-TS synchronous sha256Hex', () => {
+    const samples = [
+      '',
+      'abc',
+      'a'.repeat(55),
+      'a'.repeat(56),
+      'a'.repeat(64),
+      'a'.repeat(128),
+      '2026-12-03|amex resy credit|10000|1008|#0',
+      'Saks Fifth Avenue — café ☕ 💳 €50.00',
+    ];
+
+    for (const sample of samples) {
+      const expected = createHash('sha256').update(sample, 'utf8').digest('hex');
+      expect(sha256Hex(sample)).toBe(expected);
+    }
+
+    const fp = computeLineFingerprint({
+      postedDate: '2026-12-03',
+      description: 'AMEX RESY CREDIT',
+      amount: 100,
+      cardDigitsHint: '1008',
+      duplicateIndex: 0,
+    });
+    const expectedFp = createHash('sha256')
+      .update('2026-12-03|amex resy credit|10000|1008|#0')
+      .digest('hex')
+      .slice(0, 32);
+    expect(fp).toBe(expectedFp);
+  });
+
+  it('ships Apache-2.0 LICENSE and NOTICE copied verbatim from skills/perks-reminder/', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(CORE_DIR, 'package.json'), 'utf8'));
+    expect(pkg.license).toBe('Apache-2.0');
+
+    expect(fs.readFileSync(path.join(CORE_DIR, 'LICENSE'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/LICENSE'), 'utf8')
+    );
+    expect(fs.readFileSync(path.join(CORE_DIR, 'NOTICE'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/NOTICE'), 'utf8')
+    );
+  });
+
+  it('includes required ATTRIBUTION.md notice in PERKS_REMINDER_SERVER_INFO', () => {
+    expect(PERKS_REMINDER_ATTRIBUTION).toBe(
+      'Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)'
+    );
+    expect(PERKS_REMINDER_SERVER_INFO.description).toContain(PERKS_REMINDER_ATTRIBUTION);
+  });
+
+  it('preserves all 45 cards, 166 benefits, and 34 usage guides in static catalog and catalog.json snapshot', () => {
+    const summary = validateStaticCatalog(predefinedCardsData);
+    expect(summary).toEqual({
+      cards: 45,
+      benefits: 166,
+      amexCards: 12,
+      amexBenefits: 59,
+      amexWritableBenefits: 50,
+    });
+    expect(benefitUsageWays).toHaveLength(34);
+
+    const snapshot = buildCatalogSnapshotJson();
+    expect(snapshot.schemaVersion).toBe('1.0');
+    expect(snapshot.counts).toEqual({ cards: 45, benefits: 166, usageWays: 34 });
+
+    const rebuiltIndex = createCatalogIndexFromSnapshot(snapshot);
+    expect(rebuiltIndex.cards).toHaveLength(45);
+    expect(rebuiltIndex.usageWays).toHaveLength(34);
+    expect(rebuiltIndex.getCardByKey('card:american-express-platinum-card')?.name).toBe(
+      'American Express Platinum Card'
+    );
+  });
+});

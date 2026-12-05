@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { BenefitCycleAlignment, BenefitFrequency } from '@/generated/prisma';
-import { calculateBenefitCycle } from '@/lib/benefit-cycle';
+import { calculateBenefitCycle } from '@perks-reminder/core';
 import { globalDefinitionFingerprint } from '@/lib/global-benefit-migration';
 import { prisma } from '@/lib/prisma';
 import { insertMissingBenefitStatuses } from '@/lib/cron/check-benefits';
@@ -21,7 +21,7 @@ jest.mock('@/lib/prisma', () => ({
   },
 }));
 
-jest.mock('@/lib/benefit-cycle', () => ({
+jest.mock('@perks-reminder/core/cycles/benefit-cycle', () => ({
   calculateBenefitCycle: jest.fn(),
   calculateOneTimeBenefitLifetime: jest.fn(),
 }));

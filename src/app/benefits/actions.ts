@@ -7,19 +7,19 @@ import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { BenefitFrequency, BenefitCycleAlignment, Prisma } from '@/generated/prisma';
-import { materializeBenefitStatusRows } from '@/lib/benefit-cycle-materialization';
+import { materializeBenefitStatusRows } from '@perks-reminder/core';
 import {
   transitionAddPartialCompletion,
   transitionFullCompletion,
   transitionToggleCompletion,
-} from '@/lib/benefit-status-transitions';
+} from '@perks-reminder/core';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { findEffectiveBenefitStatus } from '@/lib/effective-benefit';
 import {
   initialStatusFieldsForTrackingMode,
   isBenefitTrackingMode,
-} from '@/lib/benefit-tracking-modes';
+} from '@perks-reminder/core';
 import { applyTrackingModesToPlannedRows } from '@/lib/benefit-tracking-preferences';
 
 interface StatusTransitionRecord {

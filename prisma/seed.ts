@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { PrismaClient, LoyaltyProgramType } from '../src/generated/prisma';
-import { inferBenefitUsageWaySlug } from '../src/lib/benefit-usage-matching';
+import { inferBenefitUsageWaySlug } from '@perks-reminder/core';
 import {
   GLOBAL_CATALOG_SYNC_CONFIRMATION,
   runGlobalCatalogSyncOperator,
@@ -10,7 +10,7 @@ import {
 import {
   benefitUsageWays,
   predefinedCardsData,
-} from '../src/lib/static-catalog';
+} from '@perks-reminder/core';
 
 const prisma = new PrismaClient();
 

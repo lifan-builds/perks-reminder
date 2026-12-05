@@ -6,7 +6,7 @@ import {
   fetchEffectiveCardTerms,
 } from '@/lib/effective-benefit';
 import type { EffectiveBenefitStatus } from '@/lib/effective-benefit';
-import { createCardDisplayNameMap } from '@/lib/cardDisplayUtils';
+import { createCardDisplayNameMap } from '@perks-reminder/core';
 import { getPrismaClient } from '@/lib/prisma';
 
 import {
@@ -48,13 +48,13 @@ import {
   resolveCardPlayerLabel,
   summarizeHouseholdPlayers,
   type HouseholdPlayerSummary,
-} from '@/lib/household-players';
+} from '@perks-reminder/core';
 
 import {
   excludeIgnoredBenefits,
   resolveBenefitTrackingMode,
   type BenefitTrackingModeMap,
-} from '@/lib/benefit-tracking-modes';
+} from '@perks-reminder/core';
 import { loadBenefitTrackingModes } from '@/lib/benefit-tracking-preferences';
 
 export interface UsageWayForDashboard {

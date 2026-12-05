@@ -13,6 +13,11 @@ const config = {
     customExportConditions: [''],
   },
   moduleNameMapper: {
+    // Map workspace package directly to live TS source in Jest
+    '^@perks-reminder/core$': '<rootDir>/packages/core/src/index.ts',
+    '^@perks-reminder/core/(.*)$': '<rootDir>/packages/core/src/$1',
+    // Resolve TS ESM .js relative specifiers inside packages/core/src
+    '^(\\.{1,2}/.*)\\.js$': '$1',
     // Next/SWC may rewrite tsconfig aliases to long relative paths in tests.
     '^(?:\\.\\./)+\\.\\/src\\/(.*)$': '<rootDir>/src/$1',
     '^@/components/(.*)$': '<rootDir>/src/components/$1',

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { americanExpressCardCatalog } from '../american-express-card-catalog';
-import { AMEX_CATALOG_IDENTITY_REGISTRY, AMEX_WRITABLE_DESTINATIONS } from '../amex-catalog/catalog-registry';
+import { americanExpressCardCatalog } from '@perks-reminder/core';
+import { AMEX_CATALOG_IDENTITY_REGISTRY, AMEX_WRITABLE_DESTINATIONS } from '@perks-reminder/core';
 import {
   benefitUsageWays,
   calculateAnnualBenefitValue,
@@ -9,7 +9,7 @@ import {
   getPublicStaticCards,
   getStaticSearchSuggestions,
   predefinedCardsData,
-} from '../static-catalog';
+} from '@perks-reminder/core';
 
 describe('static catalog', () => {
   it('projects predefined cards with stable public ids and usage-guide links', () => {

@@ -9,8 +9,8 @@ import {
   fetchEffectiveBenefitStatuses,
   findEffectiveBenefitStatus,
 } from '@/lib/effective-benefit';
-import { parseStatementContent } from '../parser';
-import { reconcileStatementCredits, type ReconcilableBenefitStatusInput } from '../matcher';
+import { parseStatementContent } from '@perks-reminder/core';
+import { reconcileStatementCredits, type ReconcilableBenefitStatusInput } from '@perks-reminder/core';
 import {
   applyStatementReconciliationClaims,
   previewStatementReconciliationForUser,

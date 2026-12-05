@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { BenefitCycleAlignment, BenefitFrequency } from '@/generated/prisma';
-import { calculateBenefitCycle } from '@/lib/benefit-cycle';
+import { calculateBenefitCycle } from '@perks-reminder/core';
 import {
   calculateStandaloneBenefitCycle,
   materializeBenefitStatusRows,
   materializeStandardBenefitStatusRows,
-} from '@/lib/benefit-cycle-materialization';
-import { validateStaticCatalog } from '@/lib/catalog/validation';
-import { predefinedCardsData, type StaticPredefinedCard } from '@/lib/static-catalog';
+} from '@perks-reminder/core';
+import { validateStaticCatalog } from '@perks-reminder/core';
+import { predefinedCardsData, type StaticPredefinedCard } from '@perks-reminder/core';
 
 const utc = (iso: string) => new Date(iso);
 const day = (year: number, month: number, date: number) => new Date(Date.UTC(year, month - 1, date));

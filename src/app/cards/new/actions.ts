@@ -7,8 +7,8 @@ import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createCardForUser } from '@/lib/actions/cardUtils';
-import { validateCardDigits } from '@/lib/cardDisplayUtils';
-import { normalizePlayerLabel } from '@/lib/household-players';
+import { validateCardDigits } from '@perks-reminder/core';
+import { normalizePlayerLabel } from '@perks-reminder/core';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 

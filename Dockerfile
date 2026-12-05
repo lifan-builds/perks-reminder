@@ -9,6 +9,7 @@ RUN apt-get update \
 
 FROM base AS deps
 COPY package.json package-lock.json ./
+COPY packages/core/package.json ./packages/core/package.json
 COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN npm ci
 

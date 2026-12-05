@@ -5,7 +5,7 @@ import {
   deriveNextAnnualFeeDueDate,
   parseDateInput,
   parseIsoDateOnly,
-} from '../card-lifecycle';
+} from '@perks-reminder/core';
 
 describe('card lifecycle helpers', () => {
   it('derives the next annual fee date from the card anniversary', () => {

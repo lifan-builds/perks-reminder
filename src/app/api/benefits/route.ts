@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { BenefitCycleAlignment, BenefitFrequency } from '@/generated/prisma';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { materializeBenefitStatusRows } from '@/lib/benefit-cycle-materialization';
+import { materializeBenefitStatusRows } from '@perks-reminder/core';
 import {
   applyTrackingModesToPlannedRows,
   fetchTrackedBenefitStatuses,

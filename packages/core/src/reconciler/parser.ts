@@ -1,0 +1,496 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+import type {
+  ParsedStatementCreditLine,
+  StatementMetadata,
+  StatementSourceFormat,
+} from './types.js';
+import {
+  computeLineFingerprint,
+  computeLineFingerprintBaseKey,
+  detectHeaderMetadata,
+  extractDigitsHintFromText,
+  hasExplicitCreditSignal,
+  isBillPaymentOrNoise,
+  isValidIsoCalendarDate,
+  LEADING_DATE_TOKEN_SOURCE,
+  parseCurrencyToken,
+  parseFlexibleStatementDate,
+  TRAILING_AMOUNT_RE,
+  type DetectedHeaderMetadata,
+} from './parsing-primitives.js';
+
+export {
+  extractDigitsHintFromText,
+  hasExplicitCreditSignal,
+  isBillPaymentOrNoise,
+  isValidIsoCalendarDate,
+  parseFlexibleStatementDate,
+};
+
+const DATE_HEADER_CELL_RE =
+  /^(?:post(?:ed|ing)?\s+date|trans(?:action)?\s+date|date|activity\s+date)$/;
+const VALUE_OR_DESC_HEADER_CELL_RE =
+  /^(?:description|desc|merchant(?:\s+name)?|payee|details|memo|amount|credit|credits|debit|debits|charge|charges|type|transaction\s+type|account(?:\s*#|\s+number)?|card\s*(?:#|no|number|member)|cardholder)$/;
+
+function splitDelimitedRow(line: string, delimiter: ',' | '\t'): string[] {
+  const fields: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (ch === delimiter && !inQuotes) {
+      fields.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
+function normalizeHeaderCell(cell: string): string {
+  return cell
+    .toLowerCase()
+    .replace(/[^a-z0-9# ]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Locates the true CSV/TSV column header row across up to 15 non-empty lines so
+ * bank metadata preamble rows (e.g. "Card Account:", "Statement Date:") are skipped.
+ */
+function findDelimitedHeaderRow(lines: string[], delimiter: ',' | '\t'): number | null {
+  const nonEmptyIndices: number[] = [];
+  for (let idx = 0; idx < lines.length && nonEmptyIndices.length < 15; idx++) {
+    if (lines[idx].trim().length > 0) {
+      nonEmptyIndices.push(idx);
+    }
+  }
+  if (nonEmptyIndices.length < 2) return null;
+
+  for (let pos = 0; pos < nonEmptyIndices.length; pos++) {
+    const lineIdx = nonEmptyIndices[pos];
+    const cols = splitDelimitedRow(lines[lineIdx], delimiter);
+    if (cols.length < 3) continue;
+
+    const cleanCells = cols.map(normalizeHeaderCell);
+    const hasDateHeader = cleanCells.some((c) => c.length <= 28 && DATE_HEADER_CELL_RE.test(c));
+    const hasValueOrDescHeader = cleanCells.some(
+      (c) => c.length <= 28 && VALUE_OR_DESC_HEADER_CELL_RE.test(c)
+    );
+    if (!hasDateHeader || !hasValueOrDescHeader) continue;
+
+    if (pos + 1 < nonEmptyIndices.length) {
+      const nextCols = splitDelimitedRow(lines[nonEmptyIndices[pos + 1]], delimiter);
+      if (nextCols.length < 2 || Math.abs(cols.length - nextCols.length) > 2) {
+        continue;
+      }
+    }
+    return lineIdx;
+  }
+
+  return null;
+}
+
+function detectDelimiter(
+  lines: string[],
+  sourceFormat?: StatementSourceFormat,
+  fileName?: string | null
+): ',' | '\t' | null {
+  // Always check tab-delimited structure before comma so TSV cells containing commas
+  // (e.g. "Dec 5, 2026" or "SAKS FIFTH AVE, NY" or "-$1,250.00") stay tab-split.
+  if (fileName && /\.tsv$/i.test(fileName)) {
+    return '\t';
+  }
+  if (findDelimitedHeaderRow(lines, '\t') !== null) {
+    return '\t';
+  }
+  if (findDelimitedHeaderRow(lines, ',') !== null) {
+    return ',';
+  }
+
+  if (sourceFormat === 'csv' || (fileName && /\.csv$/i.test(fileName))) {
+    const firstNonEmpty = lines.find((l) => l.trim().length > 0) ?? '';
+    const tabCols = splitDelimitedRow(firstNonEmpty, '\t').length;
+    const commaCols = splitDelimitedRow(firstNonEmpty, ',').length;
+    return tabCols >= 3 && tabCols >= commaCols ? '\t' : ',';
+  }
+
+  return null;
+}
+
+function parseDelimitedStatement(
+  lines: string[],
+  delimiter: ',' | '\t',
+  headerMeta: DetectedHeaderMetadata,
+  referenceDate: Date
+): { rowsScanned: number; rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> } {
+  const headerRowIdx =
+    findDelimitedHeaderRow(lines, delimiter) ??
+    Math.max(
+      0,
+      lines.findIndex((l) => l.trim().length > 0)
+    );
+
+  const headers = splitDelimitedRow(lines[headerRowIdx] ?? '', delimiter).map(normalizeHeaderCell);
+
+  const postDateCol = headers.findIndex(
+    (h) => h === 'post date' || h === 'posted date' || h === 'posting date'
+  );
+  const transDateCol = headers.findIndex(
+    (h) => h === 'transaction date' || h === 'trans date' || h === 'date' || h === 'activity date'
+  );
+  const descCol = headers.findIndex(
+    (h) =>
+      h.includes('description') ||
+      h === 'desc' ||
+      h.includes('merchant') ||
+      h.includes('payee') ||
+      h === 'details'
+  );
+  const creditCol = headers.findIndex((h) => h === 'credit' || h === 'credits');
+  const debitCol = headers.findIndex((h) => h === 'debit' || h === 'debits' || h === 'charge');
+  const amountCol = headers.findIndex((h) => h === 'amount' || h.includes('amount'));
+  const typeCol = headers.findIndex((h) => h === 'type' || h === 'transaction type');
+  const accountCol = headers.findIndex(
+    (h) =>
+      h.includes('account') ||
+      h.includes('card no') ||
+      h.includes('card number') ||
+      h === 'card #'
+  );
+  const memberCol = headers.findIndex(
+    (h) => h.includes('card member') || h.includes('cardholder') || h === 'member'
+  );
+
+  const dataRows = lines
+    .slice(headerRowIdx + 1)
+    .map((raw) => ({ raw, cols: splitDelimitedRow(raw, delimiter) }))
+    .filter((r) => r.raw.trim().length > 0 && r.cols.length >= 2);
+
+  // Infer sign convention when there is a single `Amount` column and no `Credit` column:
+  // Amex CSV: purchases > 0, credits/payments < 0.
+  // Chase/Citi CSV: purchases < 0, credits/payments > 0.
+  let negativeMeansCredit =
+    headerMeta.detectedIssuer === 'American Express' || (memberCol >= 0 && accountCol >= 0);
+  if (amountCol >= 0 && creditCol === -1) {
+    let negCreditsSignals = 0;
+    let posCreditsSignals = 0;
+    let posRegularRows = 0;
+    let negRegularRows = 0;
+
+    for (const { cols } of dataRows) {
+      const desc = (descCol >= 0 ? cols[descCol] : cols.join(' ')) ?? '';
+      const amt = parseCurrencyToken(cols[amountCol] ?? '');
+      if (!amt) continue;
+      if (hasExplicitCreditSignal(desc) || isBillPaymentOrNoise(desc)) {
+        if (amt.signedAmount < 0) negCreditsSignals += 1;
+        else if (amt.signedAmount > 0) posCreditsSignals += 1;
+      } else {
+        if (amt.signedAmount > 0) posRegularRows += 1;
+        else if (amt.signedAmount < 0) negRegularRows += 1;
+      }
+    }
+
+    if (negCreditsSignals > posCreditsSignals) {
+      negativeMeansCredit = true;
+    } else if (posCreditsSignals > negCreditsSignals) {
+      negativeMeansCredit = false;
+    } else if (posRegularRows > negRegularRows) {
+      negativeMeansCredit = true;
+    } else if (negRegularRows > posRegularRows) {
+      negativeMeansCredit = false;
+    }
+  }
+
+  const rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> = [];
+
+  for (const { raw, cols } of dataRows) {
+    const description = (descCol >= 0 ? cols[descCol] : cols[1] ?? '').replace(/\s+/g, ' ').trim();
+    if (!description || isBillPaymentOrNoise(description)) continue;
+
+    const rawDate =
+      (postDateCol >= 0 && cols[postDateCol]?.trim() ? cols[postDateCol] : null) ??
+      (transDateCol >= 0 ? cols[transDateCol] : cols[0]) ??
+      '';
+    const postedDate = parseFlexibleStatementDate(rawDate, {
+      closingDateIso: headerMeta.statementPeriodEnd,
+      referenceDate,
+    });
+
+    const rawType = (typeCol >= 0 ? cols[typeCol] : '')?.trim().toLowerCase() ?? '';
+    if (
+      rawType &&
+      /\b(?:sale|purchase|payment|fee|debit)\b/.test(rawType) &&
+      !rawType.includes('credit') &&
+      !rawType.includes('adjust')
+    ) {
+      continue;
+    }
+
+    let creditAmount: number | null = null;
+
+    if (creditCol >= 0) {
+      const parsedCredit = parseCurrencyToken(cols[creditCol] ?? '');
+      const parsedDebit = debitCol >= 0 ? parseCurrencyToken(cols[debitCol] ?? '') : null;
+      if (
+        parsedCredit &&
+        parsedCredit.magnitude > 0 &&
+        (!parsedDebit || parsedDebit.magnitude === 0)
+      ) {
+        creditAmount = parsedCredit.magnitude;
+      }
+    } else if (amountCol >= 0) {
+      const parsedAmount = parseCurrencyToken(cols[amountCol] ?? '');
+      if (!parsedAmount) continue;
+
+      const typeIndicatesCredit =
+        Boolean(rawType) && /\b(?:adjustment|credit|rebate|reward|refund|return)\b/.test(rawType);
+
+      if (typeIndicatesCredit) {
+        creditAmount = parsedAmount.magnitude;
+      } else if (parsedAmount.explicitSign === 'cr' || parsedAmount.explicitSign === 'parens') {
+        creditAmount = parsedAmount.magnitude;
+      } else if (negativeMeansCredit && parsedAmount.signedAmount < 0) {
+        creditAmount = parsedAmount.magnitude;
+      } else if (!negativeMeansCredit && parsedAmount.signedAmount > 0) {
+        creditAmount = parsedAmount.magnitude;
+      } else if (parsedAmount.explicitSign === 'none' && hasExplicitCreditSignal(description)) {
+        creditAmount = parsedAmount.magnitude;
+      }
+    }
+
+    if (creditAmount === null || creditAmount <= 0) continue;
+
+    let rowDigits: string | null = headerMeta.detectedCardDigits;
+    if (accountCol >= 0 && cols[accountCol]) {
+      const acctMatch = cols[accountCol].match(/(\d{4,5})\s*$/);
+      if (acctMatch) rowDigits = acctMatch[1];
+    }
+
+    const cardMemberHint =
+      memberCol >= 0 && cols[memberCol]?.trim() ? cols[memberCol].trim() : null;
+
+    rawCredits.push({
+      postedDate,
+      description,
+      amount: Math.round(creditAmount * 100) / 100,
+      rawLine: raw.trim(),
+      cardDigitsHint: rowDigits,
+      cardMemberHint,
+      cardProductHint: headerMeta.detectedCardProduct,
+    });
+  }
+
+  return { rowsScanned: dataRows.length, rawCredits };
+}
+
+function parseFreeformStatementText(
+  lines: string[],
+  headerMeta: DetectedHeaderMetadata,
+  referenceDate: Date
+): { rowsScanned: number; rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> } {
+  const rawCredits: Array<Omit<ParsedStatementCreditLine, 'lineFingerprint'>> = [];
+  const trimmedLines = lines.map((l) => l.trim()).filter(Boolean);
+  let activeSectionDigits: string | null = headerMeta.detectedCardDigits;
+
+  const leadingTwoDatesRe = new RegExp(
+    `^(${LEADING_DATE_TOKEN_SOURCE})\\s+(${LEADING_DATE_TOKEN_SOURCE})\\s+(.+)$`,
+    'i'
+  );
+  const leadingOneDateRe = new RegExp(`^(${LEADING_DATE_TOKEN_SOURCE})\\s+(.+)$`, 'i');
+  const standaloneDateRe = new RegExp(`^(${LEADING_DATE_TOKEN_SOURCE})$`, 'i');
+
+  let i = 0;
+  while (i < trimmedLines.length) {
+    const line = trimmedLines[i];
+
+    const sectionDigits = extractDigitsHintFromText(line);
+    if (sectionDigits && !TRAILING_AMOUNT_RE.test(line)) {
+      activeSectionDigits = sectionDigits;
+    }
+
+    // Case 1: Single line containing trailing amount
+    const amountMatch = line.match(TRAILING_AMOUNT_RE);
+    if (amountMatch && amountMatch.index !== undefined) {
+      const prefix = line.slice(0, amountMatch.index).trim();
+      const amountToken = amountMatch[0].trim();
+      const parsedAmt = parseCurrencyToken(amountToken);
+
+      if (parsedAmt && prefix.length >= 3) {
+        let postedDate: string | null = null;
+        let description = prefix;
+
+        const twoDates = prefix.match(leadingTwoDatesRe);
+        if (twoDates) {
+          postedDate =
+            parseFlexibleStatementDate(twoDates[2], {
+              closingDateIso: headerMeta.statementPeriodEnd,
+              referenceDate,
+            }) ??
+            parseFlexibleStatementDate(twoDates[1], {
+              closingDateIso: headerMeta.statementPeriodEnd,
+              referenceDate,
+            });
+          description = twoDates[3].trim();
+        } else {
+          const oneDate = prefix.match(leadingOneDateRe);
+          if (oneDate) {
+            postedDate = parseFlexibleStatementDate(oneDate[1], {
+              closingDateIso: headerMeta.statementPeriodEnd,
+              referenceDate,
+            });
+            description = oneDate[2].trim();
+          }
+        }
+
+        description = description.replace(/\s+/g, ' ').trim();
+
+        if (description && !isBillPaymentOrNoise(description)) {
+          const isSignedCredit =
+            parsedAmt.explicitSign === 'negative' ||
+            parsedAmt.explicitSign === 'parens' ||
+            parsedAmt.explicitSign === 'cr' ||
+            (parsedAmt.explicitSign === 'positive' && hasExplicitCreditSignal(description)) ||
+            (parsedAmt.explicitSign === 'none' && hasExplicitCreditSignal(description));
+
+          if (isSignedCredit) {
+            const inlineDigits = extractDigitsHintFromText(description) ?? activeSectionDigits;
+            rawCredits.push({
+              postedDate,
+              description,
+              amount: Math.round(parsedAmt.magnitude * 100) / 100,
+              rawLine: line,
+              cardDigitsHint: inlineDigits,
+              cardMemberHint: null,
+              cardProductHint: headerMeta.detectedCardProduct,
+            });
+            i++;
+            continue;
+          }
+        }
+      }
+    }
+
+    // Case 2: Multi-line pasted web activity block (Date line -> Description line -> Amount line)
+    if (standaloneDateRe.test(line) && i + 2 < trimmedLines.length) {
+      const candidateDate = parseFlexibleStatementDate(line, {
+        closingDateIso: headerMeta.statementPeriodEnd,
+        referenceDate,
+      });
+      const nextDesc = trimmedLines[i + 1];
+      const nextAmtRaw = trimmedLines[i + 2];
+      const parsedNextAmt = parseCurrencyToken(nextAmtRaw);
+
+      if (
+        candidateDate &&
+        parsedNextAmt &&
+        nextDesc &&
+        !standaloneDateRe.test(nextDesc) &&
+        !isBillPaymentOrNoise(nextDesc)
+      ) {
+        const isBlockCredit =
+          parsedNextAmt.explicitSign === 'negative' ||
+          parsedNextAmt.explicitSign === 'parens' ||
+          parsedNextAmt.explicitSign === 'cr' ||
+          (parsedNextAmt.explicitSign === 'positive' && hasExplicitCreditSignal(nextDesc)) ||
+          (parsedNextAmt.explicitSign === 'none' && hasExplicitCreditSignal(nextDesc));
+
+        if (isBlockCredit) {
+          rawCredits.push({
+            postedDate: candidateDate,
+            description: nextDesc.replace(/\s+/g, ' ').trim(),
+            amount: Math.round(parsedNextAmt.magnitude * 100) / 100,
+            rawLine: `${line} · ${nextDesc} · ${nextAmtRaw}`,
+            cardDigitsHint: activeSectionDigits,
+            cardMemberHint: null,
+            cardProductHint: headerMeta.detectedCardProduct,
+          });
+          i += 3;
+          continue;
+        }
+      }
+    }
+
+    i++;
+  }
+
+  return { rowsScanned: trimmedLines.length, rawCredits };
+}
+
+export function parseStatementContent(input: {
+  text: string;
+  sourceFormat?: StatementSourceFormat;
+  fileName?: string | null;
+  referenceDate?: Date;
+}): {
+  metadata: StatementMetadata;
+  creditLines: ParsedStatementCreditLine[];
+} {
+  const referenceDate = input.referenceDate ?? new Date();
+  const fileName = input.fileName ?? null;
+  const normalizedText = input.text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rawLines = normalizedText.split('\n');
+
+  const headerMeta = detectHeaderMetadata(normalizedText, fileName, referenceDate);
+  const detectedDelimiter =
+    input.sourceFormat === 'pdf'
+      ? null
+      : detectDelimiter(rawLines, input.sourceFormat, fileName);
+
+  const effectiveFormat: StatementSourceFormat =
+    input.sourceFormat ?? (detectedDelimiter ? 'csv' : 'text');
+
+  const { rowsScanned, rawCredits } = detectedDelimiter
+    ? parseDelimitedStatement(rawLines, detectedDelimiter, headerMeta, referenceDate)
+    : parseFreeformStatementText(rawLines, headerMeta, referenceDate);
+
+  const occurrenceCounter = new Map<string, number>();
+  const creditLines: ParsedStatementCreditLine[] = rawCredits.map((credit) => {
+    // Use the exact normalized fingerprint base key for occurrence counting so rows
+    // differing only in punctuation increment duplicateIndex instead of colliding.
+    const baseKey = computeLineFingerprintBaseKey({
+      postedDate: credit.postedDate,
+      description: credit.description,
+      amount: credit.amount,
+      cardDigitsHint: credit.cardDigitsHint,
+    });
+    const duplicateIndex = occurrenceCounter.get(baseKey) ?? 0;
+    occurrenceCounter.set(baseKey, duplicateIndex + 1);
+
+    return {
+      ...credit,
+      lineFingerprint: computeLineFingerprint({
+        postedDate: credit.postedDate,
+        description: credit.description,
+        amount: credit.amount,
+        cardDigitsHint: credit.cardDigitsHint,
+        duplicateIndex,
+      }),
+    };
+  });
+
+  return {
+    metadata: {
+      sourceFormat: effectiveFormat,
+      fileName,
+      ...headerMeta,
+      totalRowsScanned: rowsScanned,
+      creditLinesDetected: creditLines.length,
+    },
+    creditLines,
+  };
+}

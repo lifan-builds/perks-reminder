@@ -7,9 +7,9 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { validateCardDigits } from '@/lib/cardDisplayUtils';
-import { parseDateInput } from '@/lib/card-lifecycle';
-import { normalizePlayerLabel } from '@/lib/household-players';
+import { validateCardDigits } from '@perks-reminder/core';
+import { parseDateInput } from '@perks-reminder/core';
+import { normalizePlayerLabel } from '@perks-reminder/core';
 
 const updateCardSchema = z.object({
   cardId: z.string().cuid(),

@@ -9,7 +9,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import SignedInHomeRefresh from '@/components/home/SignedInHomeRefresh';
-import { benefitUsageWays, predefinedCardsData } from '@/lib/static-catalog';
+import { benefitUsageWays, predefinedCardsData } from '@perks-reminder/core';
 
 const CARD_COUNT = predefinedCardsData.length;
 const BENEFIT_COUNT = predefinedCardsData.reduce((sum, card) => sum + card.benefits.length, 0);

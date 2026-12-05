@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import type { CatalogIndex } from '../catalog/catalog-index.js';
+import { isBenefitTrackingMode } from '../cycles/benefit-tracking-modes.js';
+import type {
+  BenefitStatusRecord,
+  TrackingPreferenceRecord,
+} from '../repository/ledger-schema.js';
+import type { AuditMeta, LedgerRepository } from '../repository/types.js';
+import {
+  PerksCoreError,
+  PerksErrorCode,
+  type BenefitTrackingMode,
+} from '../types/index.js';
+import { resolveTrackingTargetSelector, type BenefitSelectorInput } from './selectors.js';
+
+export interface SetTrackingModeInput extends BenefitSelectorInput {
+  mode: BenefitTrackingMode;
+  audit?: AuditMeta;
+  now?: Date;
+}
+
+export async function setTrackingMode(
+  repo: LedgerRepository,
+  catalog: CatalogIndex,
+  input: SetTrackingModeInput
+): Promise<{
+  trackingPreference: TrackingPreferenceRecord;
+  updatedOpenStatus: BenefitStatusRecord | null;
+  auditId: string;
+  revision: number;
+}> {
+  if (!isBenefitTrackingMode(input.mode)) {
+    throw new PerksCoreError(
+      PerksErrorCode.VALIDATION_ERROR,
+      `Invalid tracking mode "${String(input.mode)}"; expected TRACK, AUTO_CLAIM, or IGNORE.`
+    );
+  }
+
+  const now = input.now ?? new Date();
+  const audit: AuditMeta = input.audit ?? {
+    actor: 'agent',
+    toolName: 'set_tracking_mode',
+  };
+
+  await repo.ensureCyclesMaterialized(now, catalog);
+  const state = await repo.loadWalletState(now);
+  const target = resolveTrackingTargetSelector(state, catalog, now, input);
+
+  const result = await repo.setTrackingMode(target, input.mode, now, audit, catalog);
+  return {
+    trackingPreference: result.trackingPreference,
+    updatedOpenStatus: result.updatedOpenStatus,
+    auditId: result.auditId,
+    revision: result.revision,
+  };
+}

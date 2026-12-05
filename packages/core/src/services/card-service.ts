@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import type { CatalogIndex } from '../catalog/catalog-index.js';
+import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
+import { validateCardDigits } from '../cycles/cardDisplayUtils.js';
+import { IsoDateSchema, type CardRecord } from '../repository/ledger-schema.js';
+import type {
+  AuditMeta,
+  CreateCardInput,
+  LedgerRepository,
+  UpdateCardInput,
+} from '../repository/types.js';
+import {
+  PerksCoreError,
+  PerksErrorCode,
+  type AmbiguousCardCandidate,
+} from '../types/index.js';
+
+export interface StructuredAddCardItem {
+  cardCatalogKey: string;
+  openedDate?: string | null;
+  lastFourDigits?: string | null;
+  nickname?: string | null;
+  playerLabel?: string | null;
+}
+
+export interface AddCardsServiceInput {
+  shorthand?: string;
+  cards?: StructuredAddCardItem[];
+  playerLabel?: string | null;
+  openedDate?: string | null;
+  lastFourDigits?: string | null;
+  audit?: AuditMeta;
+  now?: Date;
+}
+
+export interface AddCardsServiceResult {
+  cards: CardRecord[];
+  materializedCycleCount: number;
+  auditId: string;
+  revision: number;
+}
+
+function validateOptionalDate(value: string | null | undefined, field: string): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const parsed = IsoDateSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new PerksCoreError(
+      PerksErrorCode.VALIDATION_ERROR,
+      `Invalid ${field} "${value}"; expected YYYY-MM-DD.`
+    );
+  }
+  return parsed.data;
+}
+
+export async function addCards(
+  repo: LedgerRepository,
+  catalog: CatalogIndex,
+  input: AddCardsServiceInput
+): Promise<AddCardsServiceResult> {
+  const now = input.now ?? new Date();
+  const audit: AuditMeta = input.audit ?? {
+    actor: 'agent',
+    toolName: 'add_cards',
+  };
+
+  const hasShorthand = typeof input.shorthand === 'string' && input.shorthand.trim().length > 0;
+  const hasCards = Array.isArray(input.cards) && input.cards.length > 0;
+
+  if (!hasShorthand && !hasCards) {
+    throw new PerksCoreError(
+      PerksErrorCode.VALIDATION_ERROR,
+      'Provide either shorthand (e.g. "plat x2, csr, aspire") or a non-empty cards[] array.'
+    );
+  }
+
+  const createInputs: CreateCardInput[] = [];
+
+  if (hasShorthand) {
+    const bulkCatalog = catalog.cards.map((c) => ({
+      id: c.catalogKey,
+      name: c.name,
+      issuer: c.issuer,
+    }));
+    const parsedItems = parseBulkCardInput(input.shorthand!, bulkCatalog);
+    const normalizeToken = (value: string) =>
+      value
+        .toLowerCase()
+        .replace(/&/g, ' and ')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    for (const item of parsedItems) {
+      const normInput = normalizeToken(item.input);
+      const isExactName =
+        item.matchedCard !== null && normalizeToken(item.matchedCard.name) === normInput;
+      // If parseBulkCardInput returned multiple equally-matching candidates (e.g. "hilton" or
+      // "sapphire") rather than a unique alias/exact match, refuse to guess.
+      const tiedSubstringCandidates =
+        !isExactName && item.candidates.length > 1
+          ? item.candidates.filter((c) => normalizeToken(c.name).includes(normInput))
+          : [];
+      const isAmbiguous = !item.matchedCard || tiedSubstringCandidates.length > 1;
+
+      if (isAmbiguous) {
+        const list = tiedSubstringCandidates.length > 1 ? tiedSubstringCandidates : item.candidates;
+        const candidates: AmbiguousCardCandidate[] = list.map((c) => ({
+          id: c.id,
+          cardCatalogKey: c.id,
+          displayName: c.name,
+          nickname: null,
+          lastFourDigits: null,
+          playerLabel: null,
+        }));
+        if (candidates.length > 0) {
+          throw new PerksCoreError(
+            PerksErrorCode.AMBIGUOUS_CARD,
+            `Could not unambiguously match card "${item.input}". Pick a catalog card from candidates.`,
+            { candidates }
+          );
+        }
+        throw new PerksCoreError(
+          PerksErrorCode.NOT_FOUND,
+          `No catalog card matched "${item.input}". Call list_catalog to inspect supported cards.`
+        );
+      }
+    }
+
+    const sharedOpened = validateOptionalDate(input.openedDate, 'openedDate') ?? null;
+    for (const item of parsedItems) {
+      const catalogCard = catalog.getCardByKey(item.matchedCard!.id);
+      if (!catalogCard) {
+        throw new PerksCoreError(
+          PerksErrorCode.NOT_FOUND,
+          `Unknown catalog card key: ${item.matchedCard!.id}`
+        );
+      }
+      const digits = parsedItems.length === 1 ? (input.lastFourDigits ?? null) : null;
+      if (digits) {
+        const check = validateCardDigits(digits, catalogCard.issuer);
+        if (!check.valid) {
+          throw new PerksCoreError(
+            PerksErrorCode.VALIDATION_ERROR,
+            check.error ?? 'Invalid card lastFourDigits.'
+          );
+        }
+      }
+      createInputs.push({
+        cardCatalogKey: catalogCard.catalogKey,
+        name: catalogCard.name,
+        issuer: catalogCard.issuer,
+        openedDate: sharedOpened,
+        lastFourDigits: digits,
+        nickname: null,
+        playerLabel: input.playerLabel ?? null,
+        annualFeeAmount: catalogCard.annualFee,
+      });
+    }
+  }
+
+  if (hasCards) {
+    for (const item of input.cards!) {
+      const catalogCard = catalog.getCardByKey(item.cardCatalogKey);
+      if (!catalogCard) {
+        throw new PerksCoreError(
+          PerksErrorCode.NOT_FOUND,
+          `Unknown cardCatalogKey: ${item.cardCatalogKey}. Call list_catalog to inspect supported keys.`
+        );
+      }
+      const openedDate = validateOptionalDate(item.openedDate, 'openedDate') ?? null;
+      const digits = item.lastFourDigits?.trim() || null;
+      if (digits) {
+        const check = validateCardDigits(digits, catalogCard.issuer);
+        if (!check.valid) {
+          throw new PerksCoreError(
+            PerksErrorCode.VALIDATION_ERROR,
+            `${catalogCard.name}: ${check.error ?? 'Invalid card lastFourDigits.'}`
+          );
+        }
+      }
+      createInputs.push({
+        cardCatalogKey: catalogCard.catalogKey,
+        name: catalogCard.name,
+        issuer: catalogCard.issuer,
+        openedDate,
+        lastFourDigits: digits,
+        nickname: item.nickname ?? null,
+        playerLabel: item.playerLabel ?? input.playerLabel ?? null,
+        annualFeeAmount: catalogCard.annualFee,
+      });
+    }
+  }
+
+  const created = await repo.createCards(createInputs, audit);
+  const { inserted } = await repo.ensureCyclesMaterialized(now, catalog);
+
+  return {
+    cards: created.cards,
+    materializedCycleCount: inserted,
+    auditId: created.auditId,
+    revision: created.revision,
+  };
+}
+
+export interface UpdateCardServiceInput extends UpdateCardInput {
+  cardId: string;
+  audit?: AuditMeta;
+  now?: Date;
+}
+
+export async function updateCard(
+  repo: LedgerRepository,
+  catalog: CatalogIndex,
+  input: UpdateCardServiceInput
+): Promise<{ card: CardRecord; auditId: string; revision: number }> {
+  const now = input.now ?? new Date();
+  const audit: AuditMeta = input.audit ?? {
+    actor: 'agent',
+    toolName: 'update_card',
+  };
+
+  const state = await repo.loadWalletState(now);
+  const existing = state.cards.find((c) => c.id === input.cardId);
+  if (!existing) {
+    throw new PerksCoreError(PerksErrorCode.NOT_FOUND, `Card not found: ${input.cardId}`);
+  }
+
+  if (input.lastFourDigits !== undefined && input.lastFourDigits !== null && input.lastFourDigits.trim()) {
+    const check = validateCardDigits(input.lastFourDigits, existing.issuer);
+    if (!check.valid) {
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        check.error ?? 'Invalid lastFourDigits.'
+      );
+    }
+  }
+
+  const patch: UpdateCardInput = {
+    ...(input.nickname !== undefined ? { nickname: input.nickname } : {}),
+    ...(input.playerLabel !== undefined ? { playerLabel: input.playerLabel } : {}),
+    ...(input.lastFourDigits !== undefined ? { lastFourDigits: input.lastFourDigits } : {}),
+    ...(input.openedDate !== undefined
+      ? { openedDate: validateOptionalDate(input.openedDate, 'openedDate') }
+      : {}),
+    ...(input.lifecycleStatus !== undefined ? { lifecycleStatus: input.lifecycleStatus } : {}),
+    ...(input.closedDate !== undefined
+      ? { closedDate: validateOptionalDate(input.closedDate, 'closedDate') }
+      : {}),
+    ...(input.annualFeeAmount !== undefined ? { annualFeeAmount: input.annualFeeAmount } : {}),
+    ...(input.annualFeeDueDate !== undefined
+      ? { annualFeeDueDate: validateOptionalDate(input.annualFeeDueDate, 'annualFeeDueDate') }
+      : {}),
+    ...(input.signupBonusDeadline !== undefined
+      ? {
+          signupBonusDeadline: validateOptionalDate(
+            input.signupBonusDeadline,
+            'signupBonusDeadline'
+          ),
+        }
+      : {}),
+    ...(input.spendDeadline !== undefined
+      ? { spendDeadline: validateOptionalDate(input.spendDeadline, 'spendDeadline') }
+      : {}),
+    ...(input.productChangedFrom !== undefined
+      ? { productChangedFrom: input.productChangedFrom }
+      : {}),
+    ...(input.productChangedTo !== undefined ? { productChangedTo: input.productChangedTo } : {}),
+    ...(input.lifecycleNotes !== undefined ? { lifecycleNotes: input.lifecycleNotes } : {}),
+    ...(input.appendEvent !== undefined
+      ? {
+          appendEvent: {
+            ...input.appendEvent,
+            eventDate: validateOptionalDate(input.appendEvent.eventDate, 'appendEvent.eventDate')!,
+          },
+        }
+      : {}),
+  };
+
+  const result = await repo.updateCard(input.cardId, patch, audit);
+  if (input.openedDate !== undefined || input.lifecycleStatus !== undefined) {
+    await repo.ensureCyclesMaterialized(now, catalog);
+  }
+  return result;
+}
+
+export async function deleteCard(
+  repo: LedgerRepository,
+  input: { cardId: string; audit?: AuditMeta }
+): Promise<{ deletedCardId: string; auditId: string; revision: number }> {
+  const audit: AuditMeta = input.audit ?? {
+    actor: 'agent',
+    toolName: 'delete_card',
+  };
+  return repo.deleteCard(input.cardId, audit);
+}

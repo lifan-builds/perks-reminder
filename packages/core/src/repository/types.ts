@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import type { CatalogIndex } from '../catalog/catalog-index.js';
+import type {
+  ReconcileClaimSelection,
+  StatementReconcileApplyResult,
+} from '../reconciler/types.js';
+import type {
+  BenefitCycleAlignment,
+  BenefitFrequency,
+  BenefitStatusClaimSource,
+  BenefitTrackingMode,
+  CardEventType,
+  CardLifecycleStatus,
+} from '../types/index.js';
+import type {
+  AuditActor,
+  AuditLogEntry,
+  BenefitStatusRecord,
+  CardRecord,
+  CustomBenefitRecord,
+  LedgerDocumentV2,
+  StatementClaimRecord,
+  TrackingPreferenceRecord,
+} from './ledger-schema.js';
+
+export interface AuditMeta {
+  actor: AuditActor;
+  clientName?: string;
+  toolName: string;
+  summary?: string;
+  idempotencyKey?: string;
+}
+
+export interface WalletState {
+  revision: number;
+  updatedAt: string;
+  catalogVersion: string;
+  cards: CardRecord[];
+  customBenefits: CustomBenefitRecord[];
+  benefitStatuses: BenefitStatusRecord[];
+  trackingPreferences: TrackingPreferenceRecord[];
+  statementClaims: StatementClaimRecord[];
+}
+
+export interface CreateCardInput {
+  cardCatalogKey: string;
+  name: string;
+  issuer: string;
+  openedDate?: string | null;
+  lastFourDigits?: string | null;
+  nickname?: string | null;
+  playerLabel?: string | null;
+  annualFeeAmount?: number | null;
+  annualFeeDueDate?: string | null;
+}
+
+export interface AppendCardEventInput {
+  eventType: CardEventType;
+  eventDate: string;
+  description: string;
+  metadata?: unknown;
+}
+
+export interface UpdateCardInput {
+  nickname?: string | null;
+  playerLabel?: string | null;
+  lastFourDigits?: string | null;
+  openedDate?: string | null;
+  lifecycleStatus?: CardLifecycleStatus;
+  closedDate?: string | null;
+  annualFeeAmount?: number | null;
+  annualFeeDueDate?: string | null;
+  signupBonusDeadline?: string | null;
+  spendDeadline?: string | null;
+  productChangedFrom?: string | null;
+  productChangedTo?: string | null;
+  lifecycleNotes?: string | null;
+  appendEvent?: AppendCardEventInput;
+}
+
+export interface CreateCustomBenefitInput {
+  creditCardId?: string | null;
+  description: string;
+  category: string;
+  maxAmount: number | null;
+  frequency: BenefitFrequency;
+  startDate: string;
+  endDate?: string | null;
+  cycleAlignment?: BenefitCycleAlignment;
+  fixedCycleStartMonth?: number | null;
+  fixedCycleDurationMonths?: number | null;
+  occurrencesInCycle?: number;
+}
+
+export interface BenefitUsageWrite {
+  benefitStatusId: string;
+  usedAmount: number;
+  isCompleted: boolean;
+  completedAt: string | null;
+  isNotUsable: boolean;
+  claimSource: BenefitStatusClaimSource | null;
+}
+
+export interface TrackingTarget {
+  creditCardId: string | null;
+  benefitCatalogKey: string | null;
+  customBenefitId: string | null;
+}
+
+export type ImportLedgerMode = 'merge' | 'replace';
+
+export interface UndoAuditResult {
+  undoneAuditId: string;
+  compensatingAuditId: string;
+  revision: number;
+  alreadyUndone: boolean;
+  restoredSummary: string;
+}
+
+export interface ImportLedgerResult {
+  mode: ImportLedgerMode;
+  revision: number;
+  counts: {
+    cards: number;
+    customBenefits: number;
+    benefitStatuses: number;
+    trackingPreferences: number;
+    statementClaims: number;
+  };
+}
+
+/**
+ * Storage-agnostic repository contract implemented identically by:
+ * - `InMemoryLedgerRepository` (`@perks-reminder/core` reference/tests)
+ * - `JsonLedgerRepository` (`perks-reminder` Local MCP/CLI)
+ * - `PrismaLedgerRepository` / `NeonHttpLedgerRepository` (Web Remote MCP)
+ */
+export interface LedgerRepository {
+  getRevision(): Promise<number>;
+
+  ensureCyclesMaterialized(now: Date, catalog: CatalogIndex): Promise<{ inserted: number }>;
+
+  loadWalletState(now: Date): Promise<WalletState>;
+
+  createCards(
+    items: CreateCardInput[],
+    audit: AuditMeta
+  ): Promise<{ cards: CardRecord[]; auditId: string; revision: number }>;
+
+  updateCard(
+    cardId: string,
+    patch: UpdateCardInput,
+    audit: AuditMeta
+  ): Promise<{ card: CardRecord; auditId: string; revision: number }>;
+
+  deleteCard(
+    cardId: string,
+    audit: AuditMeta
+  ): Promise<{ deletedCardId: string; auditId: string; revision: number }>;
+
+  createCustomBenefit(
+    input: CreateCustomBenefitInput,
+    audit: AuditMeta
+  ): Promise<{ benefit: CustomBenefitRecord; auditId: string; revision: number }>;
+
+  deleteCustomBenefit(
+    benefitId: string,
+    audit: AuditMeta
+  ): Promise<{ deletedBenefitId: string; auditId: string; revision: number }>;
+
+  applyBenefitUsageUpdates(
+    updates: BenefitUsageWrite[],
+    opts: {
+      expectedRevision?: number;
+      idempotencyKey?: string;
+      audit: AuditMeta;
+      now?: Date;
+    }
+  ): Promise<{
+    updated: BenefitStatusRecord[];
+    auditId: string;
+    revision: number;
+    replayed: boolean;
+  }>;
+
+  setTrackingMode(
+    target: TrackingTarget,
+    mode: BenefitTrackingMode,
+    now: Date,
+    audit: AuditMeta,
+    catalog?: CatalogIndex
+  ): Promise<{
+    trackingPreference: TrackingPreferenceRecord;
+    updatedOpenStatus: BenefitStatusRecord | null;
+    updatedOpenStatuses: BenefitStatusRecord[];
+    auditId: string;
+    revision: number;
+  }>;
+
+  applyReconciledClaims(
+    claims: ReconcileClaimSelection[],
+    opts: {
+      idempotencyKey?: string;
+      audit: AuditMeta;
+      now?: Date;
+      catalog?: CatalogIndex;
+    }
+  ): Promise<{
+    result: StatementReconcileApplyResult;
+    auditId: string;
+    revision: number;
+    replayed: boolean;
+  }>;
+
+  listAuditLog(limit: number): Promise<AuditLogEntry[]>;
+
+  undoAuditEntry(auditId: string, audit: AuditMeta): Promise<UndoAuditResult>;
+
+  exportLedgerV2(): Promise<LedgerDocumentV2>;
+
+  importLedgerV2(
+    doc: LedgerDocumentV2,
+    mode: ImportLedgerMode,
+    audit?: AuditMeta
+  ): Promise<ImportLedgerResult>;
+}

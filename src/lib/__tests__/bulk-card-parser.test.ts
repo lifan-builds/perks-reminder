@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { parseBulkCardInput } from '../bulk-card-parser';
+import { parseBulkCardInput } from '@perks-reminder/core';
 
 const catalog = [
   { id: 'amex-plat', name: 'American Express Platinum Card', issuer: 'American Express' },

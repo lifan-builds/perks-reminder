@@ -3,8 +3,8 @@
 import { 
   validateQuarterlyBenefit, 
   validateBenefitCycle
-} from '../benefit-validation';
-import { calculateBenefitCycle } from '../benefit-cycle';
+} from '@perks-reminder/core';
+import { calculateBenefitCycle } from '@perks-reminder/core';
 import { BenefitFrequency, BenefitCycleAlignment } from '@/generated/prisma';
 
 describe('Benefit Validation - Minimal Strategy', () => {

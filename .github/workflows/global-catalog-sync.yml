@@ -5,7 +5,8 @@ on:
     branches:
       - main
     paths:
-      - src/lib/static-catalog.ts
+      - packages/core/src/catalog/static-catalog.ts
+      - packages/core/src/catalog/**
       - src/lib/catalog/**
       - scripts/sync-global-catalog.ts
       - scripts/verify-catalog-sync-target.ts

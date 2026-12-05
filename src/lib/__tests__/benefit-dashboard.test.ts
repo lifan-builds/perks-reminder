@@ -13,7 +13,7 @@ import {
   type DisplayBenefitStatus,
   type RawDisplayBenefitStatus,
 } from '../benefit-dashboard';
-import { buildBenefitTrackingModeMap } from '@/lib/benefit-tracking-modes';
+import { buildBenefitTrackingModeMap } from '@perks-reminder/core';
 import { CardLifecycleStatus } from '@/generated/prisma';
 
 const date = (value: string) => new Date(`${value}T00:00:00.000Z`);

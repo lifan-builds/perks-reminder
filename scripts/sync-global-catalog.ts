@@ -8,7 +8,7 @@ import {
   runGlobalCatalogSyncOperator,
   type CatalogPrismaClient,
 } from "../src/lib/catalog/prisma-synchronizer";
-import { predefinedCardsData } from "../src/lib/static-catalog";
+import { predefinedCardsData } from "@perks-reminder/core";
 
 export async function main(args = process.argv.slice(2)): Promise<void> {
   const apply = args.includes("--apply");

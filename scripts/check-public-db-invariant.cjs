@@ -11,10 +11,11 @@ const publicSurfaceFiles = [
   'src/components/home/PublicLanding.tsx',
   'src/app/privacy/page.tsx',
   'src/app/terms/page.tsx',
-  'src/lib/year-end-rescue.ts',
-  'src/lib/year-end-rescue-ics.ts',
-  'src/lib/format-currency-date.ts',
-  'src/lib/household-players.ts',
+  'packages/core/src/ics/year-end-rescue.ts',
+  'packages/core/src/ics/year-end-rescue-ics.ts',
+  'packages/core/src/cycles/format-currency-date.ts',
+  'packages/core/src/cycles/household-players.ts',
+  'scripts/build-catalog-json.ts',
 ];
 
 const failures = [];

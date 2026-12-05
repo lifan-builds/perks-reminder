@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { Prisma, type PrismaClient } from '@/generated/prisma';
-import { createCardDisplayNameMap } from '@/lib/cardDisplayUtils';
+import { createCardDisplayNameMap } from '@perks-reminder/core';
 import { deduplicateBenefitStatusesForDashboard } from '@/lib/benefit-dashboard';
 import {
   fetchEffectiveBenefitStatuses,
   fetchEffectiveCardTerms,
   findEffectiveBenefitStatus,
 } from '@/lib/effective-benefit';
-import { excludeIgnoredBenefits } from '@/lib/benefit-tracking-modes';
+import { excludeIgnoredBenefits } from '@perks-reminder/core';
 import { loadBenefitTrackingModes } from '@/lib/benefit-tracking-preferences';
-import { transitionAddPartialCompletion } from '@/lib/benefit-status-transitions';
-import { isValidIsoCalendarDate, parseStatementContent } from './parser';
-import { reconcileStatementCredits, type ReconcilableBenefitStatusInput } from './matcher';
+import { transitionAddPartialCompletion } from '@perks-reminder/core';
+import { isValidIsoCalendarDate, parseStatementContent } from '@perks-reminder/core';
+import { reconcileStatementCredits, type ReconcilableBenefitStatusInput } from '@perks-reminder/core';
 import type {
   ReconcileClaimSelection,
   StatementReconcileApplyResult,
   StatementReconcilePreviewResult,
   StatementSourceFormat,
-} from './types';
+} from '@perks-reminder/core';
 
 const PRIOR_YEAR_LOOKBACK_MS = 90 * 86_400_000;
 

@@ -5,7 +5,7 @@ import {
   calculateStandaloneBenefitCycle,
   materializeBenefitStatusRows,
   materializeStandardBenefitStatusRows,
-} from '../benefit-cycle-materialization';
+} from '@perks-reminder/core';
 
 const utc = (value: string) => new Date(`${value}T00:00:00.000Z`);
 

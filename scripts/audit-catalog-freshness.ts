@@ -15,15 +15,18 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { getPublicStaticCards, predefinedCardsData, type StaticPredefinedCard } from "../src/lib/static-catalog";
 import {
   auditCatalogFreshness,
+  catalogDay,
   diffIssuerPage,
+  getPublicStaticCards,
+  isCatalogIsoDate,
+  predefinedCardsData,
   type FreshnessFinding,
   type FreshnessReport,
   type IssuerPageObservation,
-} from "../src/lib/catalog/freshness";
-import { catalogDay, isCatalogIsoDate } from "../src/lib/catalog/lifecycle";
+  type StaticPredefinedCard,
+} from "@perks-reminder/core";
 
 interface Arguments {
   today: string;

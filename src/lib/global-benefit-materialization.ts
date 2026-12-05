@@ -4,7 +4,7 @@ import type { BenefitCycleAlignment, BenefitFrequency } from '@/generated/prisma
 import {
   materializeBenefitStatusRows,
   materializeStandardBenefitStatusRows,
-} from '@/lib/benefit-cycle-materialization';
+} from '@perks-reminder/core';
 
 export interface StandardMaterializationDefinition {
   id: string;

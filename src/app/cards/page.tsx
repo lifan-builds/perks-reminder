@@ -6,7 +6,7 @@ import React, { useState, useEffect, useTransition, useMemo } from 'react';
 import Link from 'next/link';
 import { deleteCardAction, updateCardPlayerLabelAction } from './actions';
 import type { CreditCard, Benefit } from '@/generated/prisma';
-import { generateCardDisplayNames } from '@/lib/cardDisplayUtils';
+import { generateCardDisplayNames } from '@perks-reminder/core';
 import { CardsPageSkeleton } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import CardImageWell from '@/components/ui/CardImageWell';
@@ -18,8 +18,8 @@ import {
   PRESET_PLAYER_LABELS,
   resolveCardPlayerLabel,
   summarizeHouseholdPlayers,
-} from '@/lib/household-players';
-import { formatDateInput } from '@/lib/card-lifecycle';
+} from '@perks-reminder/core';
+import { formatDateInput } from '@perks-reminder/core';
 import { CalendarDaysIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 interface FetchedUserCard extends CreditCard {

@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   // Lock workspace root so container/Next builds don't pick a parent lockfile
   outputFileTracingRoot: appDir,
   output: 'standalone',
+  transpilePackages: ['@perks-reminder/core'],
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.plugins = [...config.plugins, new PrismaPlugin()];

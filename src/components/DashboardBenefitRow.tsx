@@ -5,8 +5,8 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckIcon, ChevronRightIcon, ClockIcon } from '@heroicons/react/24/outline';
-import { formatDate } from '@/lib/dateUtils';
-import { resolveCardPlayerLabel } from '@/lib/household-players';
+import { formatDate } from '@perks-reminder/core';
+import { resolveCardPlayerLabel } from '@perks-reminder/core';
 import {
   markFullCompletionAction,
   addPartialCompletionAction,

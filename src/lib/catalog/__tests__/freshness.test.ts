@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { getPublicStaticCards, predefinedCardsData, type StaticPredefinedCard } from '../../static-catalog';
+import { getPublicStaticCards, predefinedCardsData, type StaticPredefinedCard } from '@perks-reminder/core';
 import {
   auditCatalogFreshness,
   diffIssuerPage,
   extractDollarAmounts,
   timedOfferEndFromDescription,
-} from '../freshness';
-import { assertCatalogLifecycle, catalogLifecycleState, isCatalogIsoDate } from '../lifecycle';
-import { validateStaticCatalog } from '../validation';
+} from '@perks-reminder/core';
+import { assertCatalogLifecycle, catalogLifecycleState, isCatalogIsoDate } from '@perks-reminder/core';
+import { validateStaticCatalog } from '@perks-reminder/core';
 
 const publicCards = getPublicStaticCards();
 const copy = () => JSON.parse(JSON.stringify(predefinedCardsData)) as StaticPredefinedCard[];

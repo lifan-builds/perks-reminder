@@ -1,0 +1,755 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import {
+  getDefaultCatalogIndex,
+  type CatalogIndex,
+} from '../catalog/catalog-index.js';
+import {
+  BenefitCycleAlignmentSchema,
+  BenefitFrequencySchema,
+  BenefitTrackingModeSchema,
+  CardEventTypeSchema,
+  CardLifecycleStatusSchema,
+  type AuditActor,
+} from '../repository/ledger-schema.js';
+import type { AuditMeta, LedgerRepository } from '../repository/types.js';
+import { undoOrListAuditEntries } from '../services/audit-service.js';
+import {
+  batchSetBenefitUsage,
+  manageCustomBenefit,
+  setBenefitUsage,
+} from '../services/benefit-service.js';
+import { addCards, deleteCard, updateCard } from '../services/card-service.js';
+import { exportExpiringIcs } from '../services/ics-service.js';
+import { reconcileStatementLines } from '../services/reconcile-service.js';
+import { setTrackingMode } from '../services/tracking-service.js';
+import { getWalletSummary } from '../services/wallet-summary-service.js';
+import {
+  isPerksCoreError,
+  PerksErrorCode,
+  type PerksErrorPayload,
+} from '../types/index.js';
+import { PERKS_REMINDER_SERVER_INFO } from './server-info.js';
+
+export const PERKS_TOOL_NAMES = [
+  'list_catalog',
+  'get_benefit_guide',
+  'get_wallet_summary',
+  'add_cards',
+  'update_card',
+  'delete_card',
+  'set_benefit_usage',
+  'batch_set_benefit_usage',
+  'set_tracking_mode',
+  'manage_custom_benefit',
+  'reconcile_statement_lines',
+  'export_expiring_ics',
+  'undo_audit_entry',
+] as const;
+
+export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
+
+export interface RegisterPerksToolsDeps {
+  repo: LedgerRepository;
+  catalog?: CatalogIndex;
+  now?: () => Date;
+  actor?: AuditActor;
+  clientName?: string;
+}
+
+function okResult(payload: unknown): CallToolResult {
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(payload, null, 2),
+      },
+    ],
+  };
+}
+
+function errorResult(error: unknown): CallToolResult {
+  let payload: PerksErrorPayload;
+  if (isPerksCoreError(error)) {
+    payload = error.toPayload();
+  } else if (error instanceof z.ZodError) {
+    payload = {
+      code: PerksErrorCode.VALIDATION_ERROR,
+      message: error.issues[0]?.message ?? 'Invalid tool arguments.',
+      details: { issues: error.issues },
+    };
+  } else {
+    payload = {
+      code: PerksErrorCode.VALIDATION_ERROR,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({ error: payload }, null, 2),
+      },
+    ],
+  };
+}
+
+async function runTool(fn: () => Promise<unknown>): Promise<CallToolResult> {
+  try {
+    const data = await fn();
+    return okResult(data);
+  } catch (error) {
+    return errorResult(error);
+  }
+}
+
+const READ_ONLY_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const benefitUsageItemShape = {
+  benefitStatusId: z.string().min(1).optional().describe('Exact materialized benefit status ID.'),
+  cardId: z.string().min(1).optional().describe('Exact wallet card ID.'),
+  cardQuery: z
+    .string()
+    .optional()
+    .describe('Natural card selector (e.g. "plat", "Amex Platinum", "csr").'),
+  benefitCatalogKey: z.string().optional().describe('Immutable catalog benefit key (benefit:...).'),
+  benefitQuery: z
+    .string()
+    .optional()
+    .describe('Natural benefit selector (e.g. "Uber Cash", "Saks", "Resy").'),
+  customBenefitId: z.string().optional().describe('Custom benefit ID.'),
+  playerLabel: z.string().optional().describe('Household player label (e.g. "P1", "P2").'),
+  lastFourDigits: z.string().optional().describe('Card last 4 (or 5 for Amex) digits.'),
+  usedAmount: z
+    .number()
+    .finite()
+    .min(0)
+    .optional()
+    .describe('Preferred absolute USD amount used in this cycle.'),
+  markComplete: z.boolean().optional().describe('Mark this benefit cycle fully used.'),
+  markUnused: z.boolean().optional().describe('Reset this benefit cycle back to $0 unused.'),
+  markNotUsable: z
+    .boolean()
+    .optional()
+    .describe('Mark this benefit cycle as not usable for this cycle only.'),
+  addAmount: z
+    .number()
+    .finite()
+    .positive()
+    .optional()
+    .describe('Relative positive USD increment to add (prefer absolute usedAmount when possible).'),
+};
+
+const benefitUsageItemSchema = z.object(benefitUsageItemShape);
+
+const structuredStatementLineSchema = z.object({
+  postedDate: z
+    .string()
+    .nullable()
+    .describe('UTC posting date in YYYY-MM-DD format, or null if undated.'),
+  description: z.string().min(1).describe('Statement credit description.'),
+  amount: z
+    .number()
+    .finite()
+    .positive()
+    .describe('Positive USD amount of the statement credit (e.g. 50 for a -$50 credit).'),
+  cardDigitsHint: z.string().nullable().optional().describe('Optional card last 4 or 5 digits.'),
+  cardMemberHint: z.string().nullable().optional().describe('Optional cardholder / member name.'),
+  cardProductHint: z.string().nullable().optional().describe('Optional card product name.'),
+});
+
+/**
+ * Registers all 13 Perks Reminder MCP tools on an `McpServer` instance.
+ * Shared identically by Perks Reminder Local (stdio) and Perks Reminder Web (Streamable HTTP).
+ */
+export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDeps): void {
+  const catalog = deps.catalog ?? getDefaultCatalogIndex();
+  const getNow = deps.now ?? (() => new Date());
+  const defaultActor: AuditActor = deps.actor ?? 'agent';
+
+  const makeAudit = (toolName: PerksToolName, idempotencyKey?: string): AuditMeta => ({
+    actor: defaultActor,
+    ...(deps.clientName ? { clientName: deps.clientName } : {}),
+    toolName,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
+
+  // 1. list_catalog
+  server.registerTool(
+    'list_catalog',
+    {
+      title: 'List Card Catalog',
+      description:
+        'Browse or search the canonical credit card catalog by query, issuer, or cardCatalogKey, including benefits and lifecycle metadata (lastVerifiedAt, sunsetAfter, upcomingChanges).',
+      inputSchema: {
+        query: z.string().optional().describe('Free-text search across card names, issuers, and perks.'),
+        issuer: z.string().optional().describe('Filter by issuer (e.g. "American Express", "Chase", "Citi").'),
+        cardCatalogKey: z
+          .string()
+          .optional()
+          .describe('Exact immutable card catalog key (e.g. "card:american-express-platinum-card").'),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(async () => {
+        const cards = catalog.listCards({
+          query: args.query,
+          issuer: args.issuer,
+          cardCatalogKey: args.cardCatalogKey,
+        });
+        return {
+          catalogVersion: catalog.version,
+          totalMatches: cards.length,
+          cards: cards.map((card) => ({
+            cardCatalogKey: card.catalogKey,
+            name: card.name,
+            issuer: card.issuer,
+            annualFee: card.annualFee,
+            ...(card.issuerSourceUrl ? { issuerSourceUrl: card.issuerSourceUrl } : {}),
+            ...(card.lastVerifiedAt ? { lastVerifiedAt: card.lastVerifiedAt } : {}),
+            ...(card.effectiveFrom ? { effectiveFrom: card.effectiveFrom } : {}),
+            ...(card.sunsetAfter ? { sunsetAfter: card.sunsetAfter } : {}),
+            ...(card.upcomingChanges ? { upcomingChanges: card.upcomingChanges } : {}),
+            ...(card.openDrift ? { openDrift: card.openDrift } : {}),
+            benefits: card.benefits.map((b) => ({
+              benefitCatalogKey: b.catalogKey,
+              description: b.description,
+              category: b.category,
+              maxAmount: b.maxAmount,
+              frequency: b.frequency,
+              cycleAlignment: b.cycleAlignment ?? 'CARD_ANNIVERSARY',
+              ...(b.fixedCycleStartMonth !== undefined
+                ? { fixedCycleStartMonth: b.fixedCycleStartMonth }
+                : {}),
+              ...(b.fixedCycleDurationMonths !== undefined
+                ? { fixedCycleDurationMonths: b.fixedCycleDurationMonths }
+                : {}),
+              ...(b.occurrencesInCycle !== undefined
+                ? { occurrencesInCycle: b.occurrencesInCycle }
+                : {}),
+              ...(b.lastVerifiedAt ? { lastVerifiedAt: b.lastVerifiedAt } : {}),
+              ...(b.effectiveFrom ? { effectiveFrom: b.effectiveFrom } : {}),
+              ...(b.sunsetAfter ? { sunsetAfter: b.sunsetAfter } : {}),
+              ...(b.upcomingChanges ? { upcomingChanges: b.upcomingChanges } : {}),
+              ...(b.openDrift ? { openDrift: b.openDrift } : {}),
+            })),
+          })),
+        };
+      })
+  );
+
+  // 2. get_benefit_guide
+  server.registerTool(
+    'get_benefit_guide',
+    {
+      title: 'Get Benefit Usage Guide',
+      description:
+        'Fetch actionable usage instructions, enrollment/trigger steps, posting lag notes, failure modes, and tips for a credit or perk.',
+      inputSchema: {
+        benefitCatalogKey: z
+          .string()
+          .optional()
+          .describe('Immutable catalog benefit key (benefit:...).'),
+        query: z
+          .string()
+          .optional()
+          .describe('Search query for a benefit or usage guide (e.g. "Saks", "Resy", "FHR").'),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(async () => {
+        const matches = catalog.findUsageGuides({
+          benefitCatalogKey: args.benefitCatalogKey,
+          query: args.query,
+        });
+        if (matches.length === 0) {
+          return {
+            guides: [],
+            message: 'No usage guide matched your query. Call list_catalog to inspect benefit keys.',
+          };
+        }
+        return {
+          guides: matches.map((m) => ({
+            slug: m.usageWay.slug,
+            title: m.usageWay.title,
+            category: m.usageWay.category,
+            description: m.usageWay.description,
+            content: m.usageWay.content,
+            tips: [...m.usageWay.tips],
+            matchedBenefits: m.matchedBenefits,
+          })),
+        };
+      })
+  );
+
+  // 3. get_wallet_summary
+  server.registerTool(
+    'get_wallet_summary',
+    {
+      title: 'Get Wallet Summary',
+      description:
+        'Read materialized current-cycle benefits, claimed vs remaining USD, annual-fee ROI, and expiring credits. Returns guided onboarding examples when the wallet is empty.',
+      inputSchema: {
+        playerLabel: z.string().optional().describe('Filter by household player (e.g. "P1", "P2").'),
+        cardId: z.string().optional().describe('Filter to a single physical card ID.'),
+        status: z
+          .enum(['open', 'completed', 'ignored', 'all'])
+          .optional()
+          .default('open')
+          .describe('Which active benefit statuses to return (default "open").'),
+        expiringWithinDays: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Filter open credits expiring within this many UTC days (e.g. 7, 14, 30).'),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(() =>
+        getWalletSummary(deps.repo, catalog, {
+          playerLabel: args.playerLabel,
+          cardId: args.cardId,
+          status: args.status,
+          expiringWithinDays: args.expiringWithinDays,
+          now: getNow(),
+        })
+      )
+  );
+
+  // 4. add_cards
+  server.registerTool(
+    'add_cards',
+    {
+      title: 'Add Credit Cards',
+      description:
+        'Add one or more physical credit cards via shorthand (e.g. "plat x2, csr, aspire") or structured cards[] and immediately materialize active benefit cycles.',
+      inputSchema: {
+        shorthand: z
+          .string()
+          .optional()
+          .describe('Comma/newline list with optional xN/*N counts (e.g. "plat x2, csr, aspire").'),
+        cards: z
+          .array(
+            z.object({
+              cardCatalogKey: z.string().min(1).describe('Immutable catalog key (card:...).'),
+              openedDate: z.string().nullable().optional().describe('Card opened date (YYYY-MM-DD).'),
+              lastFourDigits: z.string().nullable().optional().describe('Last 4 digits (or 5 for Amex).'),
+              nickname: z.string().nullable().optional().describe('Optional card nickname.'),
+              playerLabel: z.string().nullable().optional().describe('Household player label (e.g. "P1", "P2").'),
+            })
+          )
+          .optional()
+          .describe('Structured cards array with optional metadata.'),
+        playerLabel: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Optional default playerLabel applied when using shorthand.'),
+        openedDate: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Optional default openedDate (YYYY-MM-DD) applied when using shorthand.'),
+        lastFourDigits: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Optional lastFourDigits applied when adding a single card via shorthand.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        addCards(deps.repo, catalog, {
+          shorthand: args.shorthand,
+          cards: args.cards,
+          playerLabel: args.playerLabel,
+          openedDate: args.openedDate,
+          lastFourDigits: args.lastFourDigits,
+          audit: makeAudit('add_cards'),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 5. update_card
+  server.registerTool(
+    'update_card',
+    {
+      title: 'Update Credit Card',
+      description:
+        'Update card metadata, openedDate, annual fee/SUB deadlines, lifecycleStatus (ACTIVE/CLOSED/PRODUCT_CHANGED), or append a timeline event.',
+      inputSchema: {
+        cardId: z.string().min(1).describe('Wallet card ID to update.'),
+        nickname: z.string().nullable().optional(),
+        playerLabel: z.string().nullable().optional(),
+        lastFourDigits: z.string().nullable().optional(),
+        openedDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        lifecycleStatus: CardLifecycleStatusSchema.optional(),
+        closedDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        annualFeeAmount: z.number().finite().nonnegative().nullable().optional(),
+        annualFeeDueDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        signupBonusDeadline: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        spendDeadline: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        productChangedFrom: z.string().nullable().optional(),
+        productChangedTo: z.string().nullable().optional(),
+        lifecycleNotes: z.string().nullable().optional(),
+        appendEvent: z
+          .object({
+            eventType: CardEventTypeSchema,
+            eventDate: z.string().describe('YYYY-MM-DD.'),
+            description: z.string().min(1),
+            metadata: z.unknown().optional(),
+          })
+          .optional(),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        updateCard(deps.repo, catalog, {
+          ...args,
+          audit: makeAudit('update_card'),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 6. delete_card
+  server.registerTool(
+    'delete_card',
+    {
+      title: 'Delete Credit Card',
+      description:
+        'Remove a physical card from the wallet. Full pre-deletion state is saved in the audit log for undo via undo_audit_entry.',
+      inputSchema: {
+        cardId: z.string().min(1).describe('Wallet card ID to delete.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        deleteCard(deps.repo, {
+          cardId: args.cardId,
+          audit: makeAudit('delete_card'),
+        })
+      )
+  );
+
+  // 7. set_benefit_usage
+  server.registerTool(
+    'set_benefit_usage',
+    {
+      title: 'Set Benefit Usage',
+      description:
+        'Single-call deterministic update of a benefit cycle usage status by benefitStatusId or natural selectors. Returns AMBIGUOUS_CARD or AMBIGUOUS_BENEFIT rather than guessing.',
+      inputSchema: {
+        ...benefitUsageItemShape,
+        expectedRevision: z.number().int().min(0).optional().describe('Optional CAS ledger revision.'),
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Deterministic key so retries replay safely without double-counting.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        setBenefitUsage(deps.repo, catalog, {
+          ...args,
+          audit: makeAudit('set_benefit_usage', args.idempotencyKey),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 8. batch_set_benefit_usage
+  server.registerTool(
+    'batch_set_benefit_usage',
+    {
+      title: 'Batch Set Benefit Usage',
+      description:
+        'Atomically apply multiple perk usage updates in one transaction under a single undoable auditId.',
+      inputSchema: {
+        updates: z
+          .array(benefitUsageItemSchema)
+          .min(1)
+          .describe('Array of benefit usage updates (same shape as set_benefit_usage).'),
+        expectedRevision: z.number().int().min(0).optional().describe('Optional CAS ledger revision.'),
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Deterministic key for safe idempotent replay.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        batchSetBenefitUsage(deps.repo, catalog, {
+          updates: args.updates,
+          expectedRevision: args.expectedRevision,
+          idempotencyKey: args.idempotencyKey,
+          audit: makeAudit('batch_set_benefit_usage', args.idempotencyKey),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 9. set_tracking_mode
+  server.registerTool(
+    'set_tracking_mode',
+    {
+      title: 'Set Benefit Tracking Mode',
+      description:
+        'Set cycle-independent tracking behavior (TRACK, AUTO_CLAIM, or IGNORE) for a standard or custom benefit. Leaving AUTO_CLAIM reverts only AUTO claims and preserves USER edits.',
+      inputSchema: {
+        benefitStatusId: z.string().min(1).optional(),
+        cardId: z.string().min(1).optional(),
+        cardQuery: z.string().optional(),
+        benefitCatalogKey: z.string().optional(),
+        benefitQuery: z.string().optional(),
+        customBenefitId: z.string().optional(),
+        playerLabel: z.string().optional(),
+        lastFourDigits: z.string().optional(),
+        mode: BenefitTrackingModeSchema.describe('TRACK (default), AUTO_CLAIM, or IGNORE.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        setTrackingMode(deps.repo, catalog, {
+          ...args,
+          audit: makeAudit('set_tracking_mode'),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 10. manage_custom_benefit
+  server.registerTool(
+    'manage_custom_benefit',
+    {
+      title: 'Manage Custom Benefit',
+      description:
+        'Create or delete a user-defined benefit not in the standard catalog (e.g. retention offers, certificates, custom statement credits).',
+      inputSchema: {
+        action: z.enum(['create', 'delete']).describe('"create" or "delete".'),
+        description: z.string().optional().describe('Required for create.'),
+        category: z.string().optional().describe('Required for create.'),
+        maxAmount: z.number().finite().nonnegative().nullable().optional(),
+        frequency: BenefitFrequencySchema.optional().describe('Required for create.'),
+        startDate: z.string().optional().describe('Required for create (YYYY-MM-DD).'),
+        endDate: z.string().nullable().optional().describe('Optional end date (YYYY-MM-DD).'),
+        creditCardId: z.string().nullable().optional(),
+        cycleAlignment: BenefitCycleAlignmentSchema.optional(),
+        fixedCycleStartMonth: z.number().int().min(1).max(12).nullable().optional(),
+        fixedCycleDurationMonths: z.number().int().min(1).nullable().optional(),
+        occurrencesInCycle: z.number().int().min(1).max(12).optional(),
+        benefitId: z.string().optional().describe('Required for delete.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() => {
+        if (args.action === 'delete') {
+          return manageCustomBenefit(deps.repo, catalog, {
+            action: 'delete',
+            benefitId: args.benefitId ?? '',
+            audit: makeAudit('manage_custom_benefit'),
+            now: getNow(),
+          });
+        }
+        return manageCustomBenefit(deps.repo, catalog, {
+          action: 'create',
+          description: args.description ?? '',
+          category: args.category ?? '',
+          maxAmount: args.maxAmount ?? null,
+          frequency: args.frequency ?? 'YEARLY',
+          startDate: args.startDate ?? '',
+          endDate: args.endDate,
+          creditCardId: args.creditCardId,
+          cycleAlignment: args.cycleAlignment,
+          fixedCycleStartMonth: args.fixedCycleStartMonth,
+          fixedCycleDurationMonths: args.fixedCycleDurationMonths,
+          occurrencesInCycle: args.occurrencesInCycle,
+          audit: makeAudit('manage_custom_benefit'),
+          now: getNow(),
+        });
+      })
+  );
+
+  // 11. reconcile_statement_lines
+  server.registerTool(
+    'reconcile_statement_lines',
+    {
+      title: 'Reconcile Statement Lines',
+      description:
+        'Match normalized credit lines[] or raw statement CSV/text against open wallet perks and idempotently auto-apply unambiguous matches via SHA-256 lineFingerprint dedupe.',
+      inputSchema: {
+        lines: z
+          .array(structuredStatementLineSchema)
+          .optional()
+          .describe('Pre-extracted positive-USD statement credit lines.'),
+        text: z.string().optional().describe('Raw pasted CSV, TSV, or statement text.'),
+        mode: z
+          .enum(['apply', 'preview'])
+          .optional()
+          .default('apply')
+          .describe('"apply" (default) records unambiguous matches; "preview" is dry-run.'),
+        playerFilter: z.string().nullable().optional().describe('Optional household player filter.'),
+        creditCardId: z.string().nullable().optional().describe('Optional card ID filter.'),
+        idempotencyKey: z.string().min(1).optional().describe('Optional idempotency key.'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        reconcileStatementLines(deps.repo, catalog, {
+          lines: args.lines,
+          text: args.text,
+          mode: args.mode,
+          playerFilter: args.playerFilter,
+          creditCardId: args.creditCardId,
+          idempotencyKey: args.idempotencyKey,
+          audit: makeAudit('reconcile_statement_lines', args.idempotencyKey),
+          now: getNow(),
+        })
+      )
+  );
+
+  // 12. export_expiring_ics
+  server.registerTool(
+    'export_expiring_ics',
+    {
+      title: 'Export Expiring Credits (.ics)',
+      description:
+        'Generate an RFC 5545 .ics calendar of safe-by charge deadlines (4-day default buffer, 7-day slow-posting floor) and 9 AM VALARM alerts.',
+      inputSchema: {
+        horizonDays: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .default(45)
+          .describe('Include open tracked credits expiring within this many days (default 45).'),
+        playerLabel: z.string().optional().describe('Optional household player filter.'),
+        baseBufferDays: z
+          .union([z.literal(2), z.literal(4), z.literal(7)])
+          .optional()
+          .default(4)
+          .describe('Base posting buffer in days (2, 4, or 7; slow-posting credits floor at 7).'),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(() =>
+        exportExpiringIcs(deps.repo, catalog, {
+          horizonDays: args.horizonDays,
+          playerLabel: args.playerLabel,
+          baseBufferDays: args.baseBufferDays,
+          now: getNow(),
+        })
+      )
+  );
+
+  // 13. undo_audit_entry
+  server.registerTool(
+    'undo_audit_entry',
+    {
+      title: 'Undo or Inspect Audit Log',
+      description:
+        'List recent ledger mutations (listRecentLimit) or revert a prior write (auditId) by restoring its before snapshot and appending a compensating audit row.',
+      inputSchema: {
+        auditId: z.string().min(1).optional().describe('Audit entry ID (aud_...) to revert.'),
+        listRecentLimit: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe('When auditId is omitted, return the N most recent audit entries (default 10).'),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        undoOrListAuditEntries(deps.repo, {
+          auditId: args.auditId,
+          listRecentLimit: args.listRecentLimit,
+          audit: makeAudit('undo_audit_entry'),
+        })
+      )
+  );
+}
+
+/**
+ * Convenience helper that creates an `McpServer` configured with canonical
+ * `PERKS_REMINDER_SERVER_INFO` and registers all 13 tools.
+ */
+export function createPerksMcpServer(deps: RegisterPerksToolsDeps): McpServer {
+  const server = new McpServer(PERKS_REMINDER_SERVER_INFO);
+  registerPerksTools(server, deps);
+  return server;
+}

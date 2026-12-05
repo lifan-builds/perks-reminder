@@ -52,5 +52,3 @@ Disallow: /
 
 User-agent: omgili
 Disallow: /
-
-Sitemap: https://www.perks-reminder.com/sitemap.xml

@@ -11,7 +11,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
-import { formatDate } from '@/lib/dateUtils';
+import { formatDate } from '@perks-reminder/core';
 import {
   toggleBenefitStatusAction,
   deleteCustomBenefitAction,
@@ -19,12 +19,12 @@ import {
   markFullCompletionAction,
   setBenefitTrackingModeAction,
 } from '@/app/benefits/actions';
-import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
+import type { BenefitTrackingMode } from '@perks-reminder/core';
 import {
   calculateCompletionPercentage,
   type DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
-import { resolveCardPlayerLabel } from '@/lib/household-players';
+import { resolveCardPlayerLabel } from '@perks-reminder/core';
 
 const TRACKING_MODE_OPTIONS: ReadonlyArray<{
   mode: BenefitTrackingMode;

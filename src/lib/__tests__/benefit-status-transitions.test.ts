@@ -5,7 +5,7 @@ import {
   transitionFullCompletion,
   transitionResetCompletion,
   transitionToggleCompletion,
-} from '../benefit-status-transitions';
+} from '@perks-reminder/core';
 
 const baseStatus = {
   isCompleted: false,

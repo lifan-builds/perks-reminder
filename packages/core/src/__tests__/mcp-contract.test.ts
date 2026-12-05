@@ -1,0 +1,446 @@
+/** @jest-environment node */
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import {
+  createPerksMcpServer,
+  getDefaultCatalogIndex,
+  InMemoryLedgerRepository,
+  PERKS_REMINDER_ATTRIBUTION,
+  PERKS_TOOL_NAMES,
+} from '../index.js';
+
+interface ParsedToolCall {
+  isError: boolean;
+  data: any;
+}
+
+async function createConnectedMcpHarness(nowIso = '2026-12-05T12:00:00.000Z') {
+  const now = new Date(nowIso);
+  const catalog = getDefaultCatalogIndex();
+  const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
+  const server = createPerksMcpServer({
+    repo,
+    catalog,
+    now: () => now,
+    clientName: 'mcp-contract-test',
+  });
+
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+  const callTool = async (
+    name: string,
+    args: Record<string, unknown> = {}
+  ): Promise<ParsedToolCall> => {
+    const result = await client.callTool({ name, arguments: args });
+    const content = Array.isArray(result.content) ? result.content : [];
+    const textBlock = content.find(
+      (block): block is { type: 'text'; text: string } => block.type === 'text'
+    );
+    const data = textBlock ? JSON.parse(textBlock.text) : null;
+    return {
+      isError: Boolean(result.isError),
+      data,
+    };
+  };
+
+  const close = async () => {
+    await client.close();
+    await server.close();
+  };
+
+  return { client, server, repo, catalog, callTool, close };
+}
+
+describe('@perks-reminder/core 13-tool MCP contract', () => {
+  it('exposes exact serverInfo attribution and all 13 tools with 1:1 annotations', async () => {
+    const harness = await createConnectedMcpHarness();
+    try {
+      const serverVersion = harness.client.getServerVersion();
+      expect(serverVersion?.name).toBe('perks-reminder');
+      expect((serverVersion as { description?: string } | undefined)?.description).toContain(
+        PERKS_REMINDER_ATTRIBUTION
+      );
+
+      const { tools } = await harness.client.listTools();
+      expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
+      expect(tools).toHaveLength(13);
+
+      const byName = new Map(tools.map((t) => [t.name, t.annotations]));
+      const expectedAnnotations: Record<
+        string,
+        { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean }
+      > = {
+        list_catalog: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        get_benefit_guide: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        get_wallet_summary: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        add_cards: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        update_card: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        delete_card: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+        set_benefit_usage: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        batch_set_benefit_usage: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        set_tracking_mode: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        manage_custom_benefit: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+        reconcile_statement_lines: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        export_expiring_ics: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        undo_audit_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      };
+
+      for (const [name, expected] of Object.entries(expectedAnnotations)) {
+        expect(byName.get(name)).toMatchObject(expected);
+      }
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('supports list_catalog, get_benefit_guide, and guided empty-wallet onboarding', async () => {
+    const harness = await createConnectedMcpHarness();
+    try {
+      const catalogRes = await harness.callTool('list_catalog', {
+        cardCatalogKey: 'card:csr',
+      });
+      expect(catalogRes.isError).toBe(false);
+      expect(catalogRes.data.cards).toHaveLength(1);
+      expect(catalogRes.data.cards[0].name).toBe('Chase Sapphire Reserve');
+      expect(catalogRes.data.cards[0].lastVerifiedAt).toBeTruthy();
+      expect(
+        catalogRes.data.cards[0].benefits.some((b: any) => b.sunsetAfter === '2026-12-31')
+      ).toBe(true);
+
+      const guideRes = await harness.callTool('get_benefit_guide', {
+        query: 'Saks',
+      });
+      expect(guideRes.isError).toBe(false);
+      expect(guideRes.data.guides.length).toBeGreaterThan(0);
+      expect(guideRes.data.guides[0].slug).toBe('saks-credit');
+
+      const emptyWallet = await harness.callTool('get_wallet_summary', {});
+      expect(emptyWallet.isError).toBe(false);
+      expect(emptyWallet.data.isEmpty).toBe(true);
+      expect(emptyWallet.data.onboarding.recommendedTool).toBe('add_cards');
+      expect(emptyWallet.data.onboarding.shorthandExamples.length).toBeGreaterThan(0);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('supports add_cards(shorthand), AMBIGUOUS_CARD, single-call set_benefit_usage, idempotencyKey replay, batch_set_benefit_usage, and undo', async () => {
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
+    try {
+      const added = await harness.callTool('add_cards', {
+        shorthand: 'plat x2, csr, aspire',
+      });
+      expect(added.isError).toBe(false);
+      expect(added.data.cards).toHaveLength(4);
+      expect(added.data.materializedCycleCount).toBeGreaterThan(15);
+      expect(added.data.auditId).toMatch(/^aud_/);
+
+      // Distinguish the two Platinum cards with P1/P2 + last4
+      const [plat1, plat2] = added.data.cards.filter(
+        (c: any) => c.cardCatalogKey === 'card:american-express-platinum-card'
+      );
+      await harness.callTool('update_card', {
+        cardId: plat1.id,
+        playerLabel: 'P1',
+        lastFourDigits: '1008',
+        openedDate: '2024-02-29',
+        appendEvent: {
+          eventType: 'RETENTION',
+          eventDate: '2026-11-15',
+          description: 'Accepted 35k MR retention offer',
+        },
+      });
+      await harness.callTool('update_card', {
+        cardId: plat2.id,
+        playerLabel: 'P2',
+        lastFourDigits: '2009',
+      });
+
+      // Calling set_benefit_usage without disambiguating the two Platinums returns AMBIGUOUS_CARD
+      const ambiguous = await harness.callTool('set_benefit_usage', {
+        cardQuery: 'plat',
+        benefitQuery: 'Saks',
+        markComplete: true,
+      });
+      expect(ambiguous.isError).toBe(true);
+      expect(ambiguous.data.error.code).toBe('AMBIGUOUS_CARD');
+      expect(ambiguous.data.error.candidates).toHaveLength(2);
+      expect(ambiguous.data.error.candidates.map((c: any) => c.lastFourDigits).sort()).toEqual([
+        '1008',
+        '2009',
+      ]);
+
+      // Ambiguous benefit query on one card returns AMBIGUOUS_BENEFIT
+      const ambigBenefit = await harness.callTool('set_benefit_usage', {
+        cardQuery: 'plat',
+        playerLabel: 'P1',
+        lastFourDigits: '1008',
+        benefitQuery: 'credit',
+        markComplete: true,
+      });
+      expect(ambigBenefit.isError).toBe(true);
+      expect(ambigBenefit.data.error.code).toBe('AMBIGUOUS_BENEFIT');
+      expect(ambigBenefit.data.error.candidates.length).toBeGreaterThan(1);
+
+      // Single-call deterministic write + idempotencyKey replay
+      const preRev = (await harness.callTool('get_wallet_summary', {})).data.revision;
+      const firstWrite = await harness.callTool('set_benefit_usage', {
+        cardQuery: 'plat',
+        benefitQuery: 'Saks',
+        playerLabel: 'P1',
+        lastFourDigits: '1008',
+        usedAmount: 50,
+        expectedRevision: preRev,
+        idempotencyKey: 'chat-2026-12-05-plat-1008-saks-50',
+      });
+      expect(firstWrite.isError).toBe(false);
+      expect(firstWrite.data.replayed).toBe(false);
+      expect(firstWrite.data.benefitStatus.usedAmount).toBe(50);
+      expect(firstWrite.data.benefitStatus.isCompleted).toBe(true);
+
+      const replayWrite = await harness.callTool('set_benefit_usage', {
+        cardQuery: 'plat',
+        benefitQuery: 'Saks',
+        playerLabel: 'P1',
+        lastFourDigits: '1008',
+        usedAmount: 50,
+        expectedRevision: preRev,
+        idempotencyKey: 'chat-2026-12-05-plat-1008-saks-50',
+      });
+      expect(replayWrite.isError).toBe(false);
+      expect(replayWrite.data.replayed).toBe(true);
+      expect(replayWrite.data.auditId).toBe(firstWrite.data.auditId);
+      expect(replayWrite.data.revision).toBe(firstWrite.data.revision);
+
+      // Atomic batch_set_benefit_usage + single-step undo_audit_entry
+      const batch = await harness.callTool('batch_set_benefit_usage', {
+        updates: [
+          { cardQuery: 'plat', playerLabel: 'P1', lastFourDigits: '1008', benefitQuery: 'Resy', markComplete: true },
+          { cardQuery: 'plat', playerLabel: 'P2', lastFourDigits: '2009', benefitQuery: 'Saks', usedAmount: 25 },
+        ],
+        idempotencyKey: 'batch-dec-05',
+      });
+      expect(batch.isError).toBe(false);
+      expect(batch.data.updated).toHaveLength(2);
+
+      // Undo the entire batch in one call
+      const undo = await harness.callTool('undo_audit_entry', {
+        auditId: batch.data.auditId,
+      });
+      expect(undo.isError).toBe(false);
+      expect(undo.data.undoneAuditId).toBe(batch.data.auditId);
+      expect(undo.data.alreadyUndone).toBe(false);
+
+      // Idempotent second undo call
+      const undoAgain = await harness.callTool('undo_audit_entry', {
+        auditId: batch.data.auditId,
+      });
+      expect(undoAgain.isError).toBe(false);
+      expect(undoAgain.data.alreadyUndone).toBe(true);
+      expect(undoAgain.data.compensatingAuditId).toBe(undo.data.compensatingAuditId);
+
+      // Verify both batch changes were reverted
+      const postUndo = await harness.callTool('get_wallet_summary', {
+        cardId: plat2.id,
+        status: 'all',
+      });
+      const p2Saks = postUndo.data.benefitStatuses.find((s: any) =>
+        s.description.includes('Saks')
+      );
+      expect(p2Saks.usedAmount).toBe(0);
+      expect(p2Saks.isCompleted).toBe(false);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('reconciles statement lines idempotently, exports expiring .ics with slow-posting buffers, manages custom benefits, and restores deleted cards', async () => {
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
+    try {
+      const added = await harness.callTool('add_cards', {
+        cards: [
+          {
+            cardCatalogKey: 'card:american-express-platinum-card',
+            openedDate: '2024-01-10',
+            lastFourDigits: '1008',
+            playerLabel: 'P1',
+          },
+        ],
+      });
+      const platId = added.data.cards[0].id;
+
+      // 1. reconcile_statement_lines with structured lines[]
+      const reconcile1 = await harness.callTool('reconcile_statement_lines', {
+        lines: [
+          { postedDate: '2026-12-03', description: 'AMEX RESY CREDIT', amount: 100, cardDigitsHint: '1008' },
+          { postedDate: '2026-12-04', description: 'SAKS FIFTH AVENUE CREDIT', amount: 50, cardDigitsHint: '1008' },
+        ],
+      });
+      expect(reconcile1.isError).toBe(false);
+      expect(reconcile1.data.applied).toHaveLength(2);
+      expect(reconcile1.data.summary.totalRecordedAmount).toBe(150);
+      expect(reconcile1.data.auditId).toMatch(/^aud_/);
+
+      // Re-running the EXACT same lines (even without idempotencyKey) skips via SHA-256 lineFingerprint dedupe!
+      const reconcile2 = await harness.callTool('reconcile_statement_lines', {
+        lines: [
+          { postedDate: '2026-12-03', description: 'AMEX RESY CREDIT', amount: 100, cardDigitsHint: '1008' },
+          { postedDate: '2026-12-04', description: 'SAKS FIFTH AVENUE CREDIT', amount: 50, cardDigitsHint: '1008' },
+        ],
+      });
+      expect(reconcile2.isError).toBe(false);
+      expect(reconcile2.data.applied).toHaveLength(0);
+      expect(reconcile2.data.alreadyClaimedBenefits).toHaveLength(2);
+      expect(reconcile2.data.summary.totalRecordedAmount).toBe(0);
+
+      // 2. export_expiring_ics with posting buffers (slow-posting credits like Airline Fee / FHR floor at 7 days -> Dec 24)
+      const icsRes = await harness.callTool('export_expiring_ics', {
+        horizonDays: 30,
+        playerLabel: 'P1',
+        baseBufferDays: 4,
+      });
+      expect(icsRes.isError).toBe(false);
+      expect(icsRes.data.eventCount).toBeGreaterThan(0);
+      expect(icsRes.data.ics).toContain('BEGIN:VCALENDAR');
+      expect(icsRes.data.ics).toContain('BEGIN:VALARM');
+      expect(icsRes.data.ics).toContain('TRIGGER:PT9H');
+      // Slow-posting Dec 31 credits get 7-day buffer (Dec 24), normal Dec 31 credits get 4-day buffer (Dec 27)
+      expect(icsRes.data.ics).toContain('DTSTART;VALUE=DATE:20261224');
+      expect(icsRes.data.ics).toContain('DTSTART;VALUE=DATE:20261227');
+
+      // 3. manage_custom_benefit create + delete
+      const customCreate = await harness.callTool('manage_custom_benefit', {
+        action: 'create',
+        creditCardId: platId,
+        description: 'Retention Statement Credit',
+        category: 'Other',
+        maxAmount: 150,
+        frequency: 'ONE_TIME',
+        startDate: '2026-12-01',
+      });
+      expect(customCreate.isError).toBe(false);
+      expect(customCreate.data.benefit.id).toMatch(/^cben_/);
+
+      const customDelete = await harness.callTool('manage_custom_benefit', {
+        action: 'delete',
+        benefitId: customCreate.data.benefit.id,
+      });
+      expect(customDelete.isError).toBe(false);
+      expect(customDelete.data.deletedBenefitId).toBe(customCreate.data.benefit.id);
+
+      // 4. delete_card + list audit entries + undo_audit_entry restores full card and statuses
+      const delRes = await harness.callTool('delete_card', { cardId: platId });
+      expect(delRes.isError).toBe(false);
+      expect(delRes.data.deletedCardId).toBe(platId);
+
+      const emptyAfterDelete = await harness.callTool('get_wallet_summary', {});
+      expect(emptyAfterDelete.data.isEmpty).toBe(true);
+
+      const auditList = await harness.callTool('undo_audit_entry', { listRecentLimit: 5 });
+      expect(auditList.isError).toBe(false);
+      expect(auditList.data.entries[0].id).toBe(delRes.data.auditId);
+
+      const restoreCard = await harness.callTool('undo_audit_entry', {
+        auditId: delRes.data.auditId,
+      });
+      expect(restoreCard.isError).toBe(false);
+
+      const restoredWallet = await harness.callTool('get_wallet_summary', { status: 'all' });
+      expect(restoredWallet.data.isEmpty).toBe(false);
+      expect(restoredWallet.data.cards).toHaveLength(1);
+      expect(restoredWallet.data.cards[0].id).toBe(platId);
+      // Previously reconciled $150 credits were restored along with the card!
+      expect(restoredWallet.data.totals.claimedUsd).toBe(150);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('handles ambiguous add_cards shorthand, MCP set_tracking_mode, raw CSV text preview/apply, ambiguousCredits, and reconcile idempotencyKey replay', async () => {
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
+    try {
+      // Ambiguous shorthand returns AMBIGUOUS_CARD with catalog candidates
+      const ambigAdd = await harness.callTool('add_cards', { shorthand: 'hilton' });
+      expect(ambigAdd.isError).toBe(true);
+      expect(ambigAdd.data.error.code).toBe('AMBIGUOUS_CARD');
+      expect(ambigAdd.data.error.candidates.length).toBeGreaterThan(1);
+
+      // Add 2 Platinum cards without digits to test ambiguousCredits + set_tracking_mode
+      const added = await harness.callTool('add_cards', { shorthand: 'plat x2' });
+      expect(added.isError).toBe(false);
+      const [cardA, cardB] = added.data.cards;
+      await harness.callTool('update_card', { cardId: cardA.id, playerLabel: 'P1' });
+      await harness.callTool('update_card', { cardId: cardB.id, playerLabel: 'P2' });
+
+      // Raw CSV without card digits -> ambiguousCredits across P1 and P2 Platinum cards
+      const csvText = [
+        'Date,Description,Amount',
+        '12/04/2026,SAKS FIFTH AVENUE CREDIT,-50.00',
+      ].join('\n');
+      const preview = await harness.callTool('reconcile_statement_lines', {
+        text: csvText,
+        mode: 'preview',
+      });
+      expect(preview.isError).toBe(false);
+      expect(preview.data.mode).toBe('preview');
+      expect(preview.data.applied).toHaveLength(0);
+      expect(preview.data.ambiguousCredits).toHaveLength(1);
+      expect(preview.data.ambiguousCredits[0].candidates).toHaveLength(2);
+
+      // Scoping to playerFilter: "P1" resolves unambiguously and replays cleanly via idempotencyKey
+      const apply1 = await harness.callTool('reconcile_statement_lines', {
+        text: csvText,
+        mode: 'apply',
+        playerFilter: 'P1',
+        idempotencyKey: 'reconcile-csv-p1-dec',
+      });
+      expect(apply1.isError).toBe(false);
+      expect(apply1.data.applied).toHaveLength(1);
+      expect(apply1.data.replayed).toBe(false);
+
+      const applyReplay = await harness.callTool('reconcile_statement_lines', {
+        text: csvText,
+        mode: 'apply',
+        playerFilter: 'P1',
+        idempotencyKey: 'reconcile-csv-p1-dec',
+      });
+      expect(applyReplay.isError).toBe(false);
+      expect(applyReplay.data.replayed).toBe(true);
+      expect(applyReplay.data.auditId).toBe(apply1.data.auditId);
+
+      // set_tracking_mode via MCP (AUTO_CLAIM & IGNORE)
+      const trackAuto = await harness.callTool('set_tracking_mode', {
+        cardId: cardA.id,
+        benefitQuery: 'Walmart',
+        mode: 'AUTO_CLAIM',
+      });
+      expect(trackAuto.isError).toBe(false);
+      expect(trackAuto.data.trackingPreference.mode).toBe('AUTO_CLAIM');
+      expect(trackAuto.data.updatedOpenStatus.claimSource).toBe('AUTO');
+
+      const trackIgnore = await harness.callTool('set_tracking_mode', {
+        cardId: cardA.id,
+        benefitQuery: 'Equinox',
+        mode: 'IGNORE',
+      });
+      expect(trackIgnore.isError).toBe(false);
+      expect(trackIgnore.data.trackingPreference.mode).toBe('IGNORE');
+
+      const ignoredView = await harness.callTool('get_wallet_summary', {
+        cardId: cardA.id,
+        status: 'ignored',
+      });
+      expect(
+        ignoredView.data.benefitStatuses.some((s: any) => s.description.includes('Equinox'))
+      ).toBe(true);
+    } finally {
+      await harness.close();
+    }
+  });
+});

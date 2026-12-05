@@ -10,8 +10,8 @@ import {
   normalizePlayerLabel,
   resolveCardPlayerLabel,
   summarizeHouseholdPlayers,
-} from '../household-players';
-import { generateCardDisplayNames } from '../cardDisplayUtils';
+} from '@perks-reminder/core';
+import { generateCardDisplayNames } from '@perks-reminder/core';
 
 describe('household-players helpers', () => {
   it('normalizes canonical P1/P2 variants and preserves custom player labels', () => {

@@ -7,8 +7,8 @@ import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import BenefitCardClient from '@/components/BenefitCardClient';
 import { batchCompleteBenefitsByCategoryAction } from '@/app/benefits/actions';
 import type { DisplayBenefitStatus } from '@/lib/benefit-dashboard-client';
-import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
-import { formatDate } from '@/lib/dateUtils';
+import type { BenefitTrackingMode } from '@perks-reminder/core';
+import { formatDate } from '@perks-reminder/core';
 import { calculateBenefitGroupSummary } from '@/lib/benefit-dashboard-client';
 import CategoryIcon from '@/components/ui/CategoryIcon';
 

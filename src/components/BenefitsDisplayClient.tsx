@@ -24,8 +24,8 @@ import {
   matchesPlayerFilter,
   resolveCardPlayerLabel,
   summarizeHouseholdPlayers,
-} from '@/lib/household-players';
-import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
+} from '@perks-reminder/core';
+import type { BenefitTrackingMode } from '@perks-reminder/core';
 
 interface BenefitsDisplayProps {
   upcomingBenefits: DisplayBenefitStatus[];

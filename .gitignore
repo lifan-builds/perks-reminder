@@ -22,6 +22,7 @@
 
 # production
 /build
+/packages/*/dist/
 
 # Local-only generated userscript served by the development Next app
 /public/local-development/amex-benefit-reader.local.user.js

@@ -6,7 +6,7 @@ import {
   MAX_PDF_STREAM_DECOMPRESSED_BYTES,
   MAX_PDF_STREAMS,
 } from '../pdf-text';
-import { parseStatementContent } from '../parser';
+import { parseStatementContent } from '@perks-reminder/core';
 
 function buildSyntheticPdf(streamBodies: Array<{ content: string; compress?: boolean }>): Buffer {
   const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n', 'latin1')];

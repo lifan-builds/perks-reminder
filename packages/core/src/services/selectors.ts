@@ -1,0 +1,519 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import type { CatalogIndex } from '../catalog/catalog-index.js';
+import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
+import { generateCardDisplayNames } from '../cycles/cardDisplayUtils.js';
+import {
+  matchesPlayerFilter,
+  resolveCardPlayerLabel,
+} from '../cycles/household-players.js';
+import type {
+  BenefitStatusRecord,
+  CardRecord,
+  CustomBenefitRecord,
+} from '../repository/ledger-schema.js';
+import type { TrackingTarget, WalletState } from '../repository/types.js';
+import {
+  PerksCoreError,
+  PerksErrorCode,
+  type AmbiguousBenefitCandidate,
+  type AmbiguousCardCandidate,
+} from '../types/index.js';
+
+export type EnrichedCardRecord = CardRecord & {
+  displayName: string;
+  resolvedPlayerLabel: string | null;
+};
+
+export interface CardSelectorInput {
+  cardId?: string;
+  cardQuery?: string;
+  playerLabel?: string;
+  lastFourDigits?: string;
+}
+
+export interface BenefitSelectorInput extends CardSelectorInput {
+  benefitStatusId?: string;
+  benefitCatalogKey?: string;
+  benefitQuery?: string;
+  customBenefitId?: string;
+}
+
+function normalizeQuery(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9+$]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function digitsMatch(cardDigits: string | null | undefined, filterDigits: string): boolean {
+  const cleanCard = (cardDigits ?? '').replace(/\D/g, '');
+  const cleanFilter = filterDigits.replace(/\D/g, '');
+  if (!cleanFilter) return true;
+  if (!cleanCard) return false;
+  return (
+    cleanCard === cleanFilter ||
+    (cleanCard.length === 5 && cleanFilter.length === 4 && cleanCard.endsWith(cleanFilter)) ||
+    (cleanFilter.length === 5 && cleanCard.length === 4 && cleanFilter.endsWith(cleanCard))
+  );
+}
+
+export function enrichCardsWithDisplayNames(cards: readonly CardRecord[]): EnrichedCardRecord[] {
+  const withNames = generateCardDisplayNames([...cards]);
+  return withNames.map((card) => ({
+    ...card,
+    resolvedPlayerLabel: resolveCardPlayerLabel(card),
+  }));
+}
+
+export function toAmbiguousCardCandidate(card: EnrichedCardRecord): AmbiguousCardCandidate {
+  return {
+    id: card.id,
+    displayName: card.displayName,
+    nickname: card.nickname,
+    lastFourDigits: card.lastFourDigits,
+    playerLabel: card.resolvedPlayerLabel,
+    cardCatalogKey: card.cardCatalogKey,
+  };
+}
+
+function scoreCardQueryMatch(
+  card: EnrichedCardRecord,
+  query: string,
+  catalog: CatalogIndex
+): number {
+  const normQuery = normalizeQuery(query);
+  if (!normQuery) return 1;
+
+  if (card.id === query.trim() || card.cardCatalogKey.toLowerCase() === query.trim().toLowerCase()) {
+    return 120;
+  }
+
+  // Check canonical shorthand alias (e.g. "plat", "csr", "aspire", "venturex")
+  const bulkCatalog = catalog.cards.map((c) => ({
+    id: c.catalogKey,
+    name: c.name,
+    issuer: c.issuer,
+  }));
+  const parsed = parseBulkCardInput(query, bulkCatalog);
+  if (parsed.length === 1 && parsed[0].matchedCard?.id === card.cardCatalogKey) {
+    return 110;
+  }
+
+  const normName = normalizeQuery(card.name);
+  const normDisplay = normalizeQuery(card.displayName);
+  const normNick = card.nickname ? normalizeQuery(card.nickname) : '';
+  const normIssuer = normalizeQuery(card.issuer);
+
+  if (normName === normQuery || normDisplay === normQuery || (normNick && normNick === normQuery)) {
+    return 100;
+  }
+  if (normDisplay.includes(normQuery) || normName.includes(normQuery) || (normNick && normNick.includes(normQuery))) {
+    return 85;
+  }
+
+  const tokens = normQuery.split(' ').filter(Boolean);
+  const haystack = `${normName} ${normDisplay} ${normNick} ${normIssuer} ${card.cardCatalogKey.toLowerCase()}`;
+  const matchedTokens = tokens.filter((tok) => {
+    if (tok === 'amex' && haystack.includes('american express')) return true;
+    if (tok === 'plat' && haystack.includes('platinum')) return true;
+    return haystack.includes(tok);
+  });
+
+  if (matchedTokens.length === tokens.length && tokens.length > 0) {
+    return 70;
+  }
+  return 0;
+}
+
+export function filterMatchingCards(
+  cards: readonly EnrichedCardRecord[],
+  selector: CardSelectorInput,
+  catalog: CatalogIndex
+): EnrichedCardRecord[] {
+  if (selector.cardId) {
+    return cards.filter((c) => c.id === selector.cardId);
+  }
+
+  let scoped = [...cards];
+  if (selector.playerLabel) {
+    scoped = scoped.filter((c) => matchesPlayerFilter(c, selector.playerLabel));
+  }
+  if (selector.lastFourDigits) {
+    scoped = scoped.filter((c) => digitsMatch(c.lastFourDigits, selector.lastFourDigits!));
+  }
+  if (!selector.cardQuery || !selector.cardQuery.trim()) {
+    return scoped;
+  }
+
+  const scored = scoped
+    .map((card) => ({ card, score: scoreCardQueryMatch(card, selector.cardQuery!, catalog) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.card.displayName.localeCompare(b.card.displayName));
+
+  if (scored.length === 0) return [];
+  const topScore = scored[0].score;
+  // Keep close top-tier matches so ambiguous shorthand/queries never silently pick one card.
+  return scored.filter((entry) => topScore - entry.score <= 15).map((entry) => entry.card);
+}
+
+export function resolveCardSelector(
+  cards: readonly CardRecord[],
+  selector: CardSelectorInput,
+  catalog: CatalogIndex
+): EnrichedCardRecord {
+  const enriched = enrichCardsWithDisplayNames(cards);
+  const matches = filterMatchingCards(enriched, selector, catalog);
+
+  if (matches.length === 0) {
+    throw new PerksCoreError(
+      PerksErrorCode.NOT_FOUND,
+      selector.cardId
+        ? `Card not found: ${selector.cardId}`
+        : `No card in wallet matched selector (${[
+            selector.cardQuery && `cardQuery="${selector.cardQuery}"`,
+            selector.playerLabel && `playerLabel="${selector.playerLabel}"`,
+            selector.lastFourDigits && `lastFourDigits="${selector.lastFourDigits}"`,
+          ]
+            .filter(Boolean)
+            .join(', ')}).`
+    );
+  }
+
+  if (matches.length > 1) {
+    throw new PerksCoreError(
+      PerksErrorCode.AMBIGUOUS_CARD,
+      `Multiple cards match "${selector.cardQuery ?? 'selector'}". Specify cardId, playerLabel, or lastFourDigits.`,
+      {
+        candidates: matches.map(toAmbiguousCardCandidate),
+      }
+    );
+  }
+
+  return matches[0];
+}
+
+export interface ResolvedStatusDescriptor {
+  status: BenefitStatusRecord;
+  description: string;
+  category: string;
+  maxAmount: number | null;
+  card: EnrichedCardRecord | null;
+  customBenefit: CustomBenefitRecord | null;
+}
+
+function describeStatus(
+  status: BenefitStatusRecord,
+  cardById: Map<string, EnrichedCardRecord>,
+  customById: Map<string, CustomBenefitRecord>,
+  catalog: CatalogIndex
+): ResolvedStatusDescriptor | null {
+  const card = status.creditCardId ? (cardById.get(status.creditCardId) ?? null) : null;
+  if (status.benefitCatalogKey) {
+    const found = catalog.getBenefitByKey(status.benefitCatalogKey);
+    if (!found) return null;
+    return {
+      status,
+      description: found.benefit.description,
+      category: found.benefit.category,
+      maxAmount: found.benefit.maxAmount,
+      card,
+      customBenefit: null,
+    };
+  }
+  if (status.customBenefitId) {
+    const custom = customById.get(status.customBenefitId);
+    if (!custom) return null;
+    return {
+      status,
+      description: custom.description,
+      category: custom.category,
+      maxAmount: custom.maxAmount,
+      card,
+      customBenefit: custom,
+    };
+  }
+  return null;
+}
+
+function scoreBenefitTextMatch(
+  query: string,
+  description: string,
+  category: string,
+  catalogKey: string | null
+): number {
+  const normQuery = normalizeQuery(query);
+  if (!normQuery) return 1;
+  if (catalogKey && catalogKey.toLowerCase() === query.trim().toLowerCase()) return 120;
+
+  const normDesc = normalizeQuery(description);
+  const normCat = normalizeQuery(category);
+  const combined = `${normDesc} ${normCat} ${(catalogKey ?? '').toLowerCase()}`;
+
+  if (normDesc === normQuery) return 100;
+  if (normDesc.includes(normQuery)) return 85;
+  if (catalogKey && catalogKey.toLowerCase().includes(normQuery.replace(/\s+/g, '-'))) return 80;
+
+  const tokens = normQuery.split(' ').filter(Boolean);
+  if (tokens.length > 0 && tokens.every((tok) => combined.includes(tok))) {
+    return 70;
+  }
+  return 0;
+}
+
+function isStatusCurrentAt(status: BenefitStatusRecord, now: Date): boolean {
+  const nowMs = now.getTime();
+  return Date.parse(status.cycleStartDate) <= nowMs && Date.parse(status.cycleEndDate) >= nowMs;
+}
+
+function toAmbiguousBenefitCandidate(item: ResolvedStatusDescriptor): AmbiguousBenefitCandidate {
+  return {
+    benefitStatusId: item.status.id,
+    benefitCatalogKey: item.status.benefitCatalogKey,
+    customBenefitId: item.status.customBenefitId,
+    description: item.description,
+    category: item.category,
+    cardId: item.card?.id ?? null,
+    cardDisplayName: item.card?.displayName ?? null,
+    playerLabel: item.card?.resolvedPlayerLabel ?? null,
+    lastFourDigits: item.card?.lastFourDigits ?? null,
+    cycleStartDate: item.status.cycleStartDate,
+    cycleEndDate: item.status.cycleEndDate,
+    usedAmount: item.status.usedAmount,
+    maxAmount: item.maxAmount,
+  };
+}
+
+export function resolveBenefitStatusSelector(
+  state: WalletState,
+  catalog: CatalogIndex,
+  now: Date,
+  selector: BenefitSelectorInput
+): ResolvedStatusDescriptor {
+  const enrichedCards = enrichCardsWithDisplayNames(state.cards);
+  const cardById = new Map(enrichedCards.map((c) => [c.id, c]));
+  const customById = new Map(state.customBenefits.map((b) => [b.id, b]));
+
+  if (selector.benefitStatusId) {
+    const found = state.benefitStatuses.find((s) => s.id === selector.benefitStatusId);
+    if (!found) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit status not found: ${selector.benefitStatusId}`
+      );
+    }
+    const described = describeStatus(found, cardById, customById, catalog);
+    if (!described) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit definition not found for status: ${selector.benefitStatusId}`
+      );
+    }
+    return described;
+  }
+
+  const hasCardSelector = Boolean(
+    selector.cardId || selector.cardQuery || selector.playerLabel || selector.lastFourDigits
+  );
+  let allowedCardIds: Set<string> | null = null;
+  if (hasCardSelector) {
+    const matchingCards = filterMatchingCards(enrichedCards, selector, catalog);
+    if (matchingCards.length === 0) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `No card in wallet matched card selector (${selector.cardId ?? selector.cardQuery ?? selector.playerLabel ?? selector.lastFourDigits}).`
+      );
+    }
+    if (matchingCards.length > 1) {
+      throw new PerksCoreError(
+        PerksErrorCode.AMBIGUOUS_CARD,
+        `Multiple cards match "${selector.cardQuery ?? 'your selector'}". Specify cardId, playerLabel, or lastFourDigits.`,
+        {
+          candidates: matchingCards.map(toAmbiguousCardCandidate),
+        }
+      );
+    }
+    allowedCardIds = new Set(matchingCards.map((c) => c.id));
+  }
+
+  // Prefer currently active cycles; fall back to latest statuses only if none active.
+  const activeStatuses = state.benefitStatuses.filter((s) => isStatusCurrentAt(s, now));
+  const pool = activeStatuses.length > 0 ? activeStatuses : state.benefitStatuses;
+
+  const describedPool = pool
+    .map((s) => describeStatus(s, cardById, customById, catalog))
+    .filter((item): item is ResolvedStatusDescriptor => item !== null)
+    .filter((item) => {
+      if (allowedCardIds) {
+        if (!item.card || !allowedCardIds.has(item.card.id)) return false;
+      }
+      if (selector.benefitCatalogKey) {
+        return item.status.benefitCatalogKey === selector.benefitCatalogKey;
+      }
+      if (selector.customBenefitId) {
+        return item.status.customBenefitId === selector.customBenefitId;
+      }
+      return true;
+    });
+
+  let candidates: ResolvedStatusDescriptor[];
+  if (selector.benefitQuery && selector.benefitQuery.trim()) {
+    const scored = describedPool
+      .map((item) => ({
+        item,
+        score: scoreBenefitTextMatch(
+          selector.benefitQuery!,
+          item.description,
+          item.category,
+          item.status.benefitCatalogKey
+        ),
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.item.description.localeCompare(b.item.description));
+
+    if (scored.length === 0) {
+      candidates = [];
+    } else {
+      const topScore = scored[0].score;
+      candidates = scored
+        .filter((entry) => topScore - entry.score <= 10)
+        .map((entry) => entry.item);
+    }
+  } else {
+    candidates = describedPool;
+  }
+
+  if (candidates.length === 0) {
+    throw new PerksCoreError(
+      PerksErrorCode.NOT_FOUND,
+      `No active benefit cycle matched "${selector.benefitQuery ?? selector.benefitCatalogKey ?? selector.customBenefitId ?? 'selector'}".`
+    );
+  }
+
+  // Deduplicate multi-occurrence rows for the exact same (card, benefit) by preferring the first open occurrence.
+  const groupedByBenefit = new Map<string, ResolvedStatusDescriptor[]>();
+  for (const cand of candidates) {
+    const groupKey = `${cand.status.creditCardId ?? 'standalone'}|${cand.status.benefitCatalogKey ?? cand.status.customBenefitId}`;
+    const list = groupedByBenefit.get(groupKey) ?? [];
+    list.push(cand);
+    groupedByBenefit.set(groupKey, list);
+  }
+
+  const distinctBenefits = Array.from(groupedByBenefit.values()).map((group) => {
+    const sorted = [...group].sort((a, b) => a.status.occurrenceIndex - b.status.occurrenceIndex);
+    return sorted.find((g) => !g.status.isCompleted && !g.status.isNotUsable) ?? sorted[0];
+  });
+
+  if (distinctBenefits.length === 1) {
+    return distinctBenefits[0];
+  }
+
+  // If ambiguity spans multiple distinct physical cards for the same perk, surface AMBIGUOUS_CARD.
+  const distinctCardMap = new Map<string, EnrichedCardRecord>();
+  for (const item of distinctBenefits) {
+    if (item.card) distinctCardMap.set(item.card.id, item.card);
+  }
+  const distinctBenefitKeys = new Set(
+    distinctBenefits.map((b) => b.status.benefitCatalogKey ?? b.status.customBenefitId)
+  );
+  if (distinctCardMap.size > 1 && distinctBenefitKeys.size === 1) {
+    throw new PerksCoreError(
+      PerksErrorCode.AMBIGUOUS_CARD,
+      `Benefit "${selector.benefitQuery ?? distinctBenefits[0].description}" exists on multiple cards. Specify cardId, playerLabel, or lastFourDigits.`,
+      {
+        candidates: Array.from(distinctCardMap.values()).map(toAmbiguousCardCandidate),
+      }
+    );
+  }
+
+  throw new PerksCoreError(
+    PerksErrorCode.AMBIGUOUS_BENEFIT,
+    `Multiple benefits matched "${selector.benefitQuery ?? 'selector'}". Specify benefitStatusId to disambiguate.`,
+    {
+      candidates: distinctBenefits.map(toAmbiguousBenefitCandidate),
+    }
+  );
+}
+
+export function resolveTrackingTargetSelector(
+  state: WalletState,
+  catalog: CatalogIndex,
+  now: Date,
+  selector: BenefitSelectorInput
+): TrackingTarget {
+  if (selector.benefitStatusId) {
+    const found = state.benefitStatuses.find((s) => s.id === selector.benefitStatusId);
+    if (!found) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit status not found: ${selector.benefitStatusId}`
+      );
+    }
+    return {
+      creditCardId: found.creditCardId,
+      benefitCatalogKey: found.benefitCatalogKey,
+      customBenefitId: found.customBenefitId,
+    };
+  }
+
+  if (selector.customBenefitId) {
+    const custom = state.customBenefits.find((b) => b.id === selector.customBenefitId);
+    if (!custom) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Custom benefit not found: ${selector.customBenefitId}`
+      );
+    }
+    return {
+      creditCardId: custom.creditCardId,
+      benefitCatalogKey: null,
+      customBenefitId: custom.id,
+    };
+  }
+
+  if (selector.benefitCatalogKey) {
+    const lookup = catalog.getBenefitByKey(selector.benefitCatalogKey);
+    if (!lookup) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Unknown catalog benefit key: ${selector.benefitCatalogKey}`
+      );
+    }
+    const matchingCards = filterMatchingCards(
+      enrichCardsWithDisplayNames(
+        state.cards.filter((c) => c.cardCatalogKey === lookup.card.catalogKey)
+      ),
+      selector,
+      catalog
+    );
+    if (matchingCards.length === 0) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `No card in wallet holds ${selector.benefitCatalogKey}.`
+      );
+    }
+    if (matchingCards.length > 1) {
+      throw new PerksCoreError(
+        PerksErrorCode.AMBIGUOUS_CARD,
+        `Multiple cards in your wallet hold ${lookup.benefit.description}. Specify cardId, playerLabel, or lastFourDigits.`,
+        { candidates: matchingCards.map(toAmbiguousCardCandidate) }
+      );
+    }
+    return {
+      creditCardId: matchingCards[0].id,
+      benefitCatalogKey: selector.benefitCatalogKey,
+      customBenefitId: null,
+    };
+  }
+
+  // Fall back to resolving via benefit status selector (handles cardQuery + benefitQuery).
+  const resolved = resolveBenefitStatusSelector(state, catalog, now, selector);
+  return {
+    creditCardId: resolved.status.creditCardId,
+    benefitCatalogKey: resolved.status.benefitCatalogKey,
+    customBenefitId: resolved.status.customBenefitId,
+  };
+}

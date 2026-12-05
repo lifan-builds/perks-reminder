@@ -8,7 +8,7 @@ import { authOptions } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma';
-import { normalizePlayerLabel } from '@/lib/household-players';
+import { normalizePlayerLabel } from '@perks-reminder/core';
 
 const deleteCardSchema = z.object({
   cardId: z.string().cuid(),
