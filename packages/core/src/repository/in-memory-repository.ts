@@ -43,6 +43,7 @@ import {
   type TrackingPreferenceRecord,
 } from './ledger-schema.js';
 import type {
+  AtomicBatchOutcome,
   AuditMeta,
   BenefitUsageWrite,
   CreateCardInput,
@@ -50,6 +51,8 @@ import type {
   ImportLedgerMode,
   ImportLedgerResult,
   LedgerRepository,
+  RunAtomicBatchOptions,
+  RunAtomicBatchResult,
   TrackingTarget,
   UndoAuditResult,
   UpdateCardInput,
@@ -1427,6 +1430,94 @@ export class InMemoryLedgerRepository implements LedgerRepository {
         trackingPreferences: this.doc.trackingPreferences.length,
         statementClaims: this.doc.statementClaims.length,
       },
+    };
+  }
+
+  async runAtomicBatch<T>(
+    opts: RunAtomicBatchOptions,
+    executor: (stagingRepo: LedgerRepository) => Promise<AtomicBatchOutcome<T>>
+  ): Promise<RunAtomicBatchResult<T>> {
+    const idempotencyKey = opts.idempotencyKey ?? opts.audit.idempotencyKey;
+    if (!opts.dryRun) {
+      const prior = this.findIdempotentEntry(idempotencyKey);
+      if (prior) {
+        const priorAfter = prior.after as UndoableSliceSnapshot | undefined;
+        if (priorAfter && priorAfter.replayPayload !== undefined) {
+          return {
+            value: clone(priorAfter.replayPayload) as T,
+            auditId: prior.id,
+            revision: this.doc.revision,
+            replayed: true,
+            mutated: false,
+          };
+        }
+      }
+    }
+
+    this.assertExpectedRevision(opts.expectedRevision);
+    const now = opts.now ?? this.now();
+    const catalog = opts.catalog ?? this.defaultCatalog;
+
+    const before: UndoableSliceSnapshot = {
+      cards: clone(this.doc.cards),
+      customBenefits: clone(this.doc.customBenefits),
+      benefitStatuses: clone(this.doc.benefitStatuses),
+      trackingPreferences: clone(this.doc.trackingPreferences),
+      statementClaims: clone(this.doc.statementClaims),
+    };
+
+    const staging = new InMemoryLedgerRepository({
+      initialDocument: clone(this.doc),
+      catalog,
+      maxAuditEntries: this.maxAuditEntries,
+      now: () => now,
+    });
+
+    const outcome = await executor(staging);
+
+    if (opts.dryRun || !outcome.mutated) {
+      return {
+        value: clone(outcome.value),
+        auditId: null,
+        revision: this.doc.revision,
+        replayed: false,
+        mutated: outcome.mutated,
+      };
+    }
+
+    const stagedDoc = await staging.exportLedgerV2();
+    this.doc.cards = stagedDoc.cards;
+    this.doc.customBenefits = stagedDoc.customBenefits;
+    this.doc.benefitStatuses = stagedDoc.benefitStatuses;
+    this.doc.trackingPreferences = stagedDoc.trackingPreferences;
+    this.doc.statementClaims = stagedDoc.statementClaims;
+    this.doc.catalogVersion = stagedDoc.catalogVersion;
+
+    const entry = this.appendAuditEntry({
+      now,
+      audit: opts.audit,
+      idempotencyKey,
+      summary: outcome.summary,
+      targetType: 'batch',
+      targetIds: outcome.targetIds,
+      before,
+      after: {
+        cards: clone(this.doc.cards),
+        customBenefits: clone(this.doc.customBenefits),
+        benefitStatuses: clone(this.doc.benefitStatuses),
+        trackingPreferences: clone(this.doc.trackingPreferences),
+        statementClaims: clone(this.doc.statementClaims),
+        replayPayload: clone(outcome.value),
+      },
+    });
+
+    await this.commitDocument(now);
+    return {
+      value: clone(outcome.value),
+      auditId: entry.id,
+      revision: this.doc.revision,
+      replayed: false,
+      mutated: true,
     };
   }
 }

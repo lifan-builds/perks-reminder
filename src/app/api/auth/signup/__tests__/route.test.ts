@@ -118,4 +118,52 @@ describe('POST /api/auth/signup', () => {
     });
     expect(prisma.user.create).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves safe relative callbackUrl (e.g. /auth/cli) in the verification email link', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
+
+    const response = await POST(
+      new Request('http://localhost/api/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          password: 'test-password',
+          name: 'Test User',
+          callbackUrl: '/auth/cli?code=K7MP-4WQX',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: email,
+        text: expect.stringContaining(
+          '/auth/verify-email?token=test-token&callbackUrl=%2Fauth%2Fcli%3Fcode%3DK7MP-4WQX',
+        ),
+      }),
+    );
+  });
+
+  it('strips unsafe external callbackUrl values from the verification email link', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValueOnce(null);
+
+    const response = await POST(
+      new Request('http://localhost/api/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          password: 'test-password',
+          name: 'Test User',
+          callbackUrl: 'https://evil.example/phish',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const sentCall = (sendEmail as jest.Mock).mock.calls[0][0];
+    expect(sentCall.text).toContain('/auth/verify-email?token=test-token');
+    expect(sentCall.text).not.toContain('evil.example');
+    expect(sentCall.text).not.toContain('callbackUrl=');
+  });
 });

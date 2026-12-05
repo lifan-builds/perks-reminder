@@ -514,4 +514,263 @@ describe('ledger-portability v2.0', () => {
     });
     expect(tx.benefitTrackingPreference.update).not.toHaveBeenCalled();
   });
+
+  it('matches local-first cards by natural key (digits / unique copy) on repeated merge push without duplicating', async () => {
+    const { prisma, raw, tx } = createMockPrisma();
+
+    raw.predefinedCard.findMany.mockResolvedValue([
+      {
+        id: 'pc_plat',
+        catalogKey: 'card:american-express-platinum-card',
+        name: 'American Express Platinum Card',
+        issuer: 'American Express',
+        annualFee: 895,
+        productKey: 'amex-platinum',
+      },
+      {
+        id: 'pc_csr',
+        catalogKey: 'card:csr',
+        name: 'Chase Sapphire Reserve',
+        issuer: 'Chase',
+        annualFee: 795,
+        productKey: 'csr',
+      },
+    ]);
+    raw.predefinedBenefit.findMany.mockResolvedValue([]);
+
+    tx.creditCard.findMany.mockResolvedValue([
+      {
+        id: 'cm_web_plat_1',
+        predefinedCardId: 'pc_plat',
+        lastFourDigits: '10001',
+        nickname: null,
+        playerLabel: 'P1',
+        events: [],
+      },
+      {
+        id: 'cm_web_csr_1',
+        predefinedCardId: 'pc_csr',
+        lastFourDigits: null,
+        nickname: null,
+        playerLabel: 'P1',
+        events: [],
+      },
+    ]);
+    tx.creditCard.create.mockResolvedValue({ id: 'cm_web_plat_2' });
+
+    const doc = {
+      schemaVersion: '2.0',
+      revision: 2,
+      updatedAt: '2026-12-05T12:00:00.000Z',
+      catalogVersion: '2026-11-22',
+      cards: [
+        {
+          id: 'crd_local_plat_10001',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: null,
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+          openedDate: '2024-03-15',
+          lifecycleStatus: 'ACTIVE',
+          closedDate: null,
+          annualFeeAmount: 895,
+          annualFeeDueDate: null,
+          signupBonusDeadline: null,
+          spendDeadline: null,
+          productChangedFrom: null,
+          productChangedTo: null,
+          lifecycleNotes: null,
+          events: [],
+        },
+        {
+          id: 'crd_local_plat_20002',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: null,
+          playerLabel: 'P2',
+          lastFourDigits: '20002',
+          openedDate: '2024-06-01',
+          lifecycleStatus: 'ACTIVE',
+          closedDate: null,
+          annualFeeAmount: 895,
+          annualFeeDueDate: null,
+          signupBonusDeadline: null,
+          spendDeadline: null,
+          productChangedFrom: null,
+          productChangedTo: null,
+          lifecycleNotes: null,
+          events: [],
+        },
+        {
+          id: 'crd_local_csr',
+          cardCatalogKey: 'card:csr',
+          name: 'Chase Sapphire Reserve',
+          issuer: 'Chase',
+          nickname: null,
+          playerLabel: 'P1',
+          lastFourDigits: null,
+          openedDate: null,
+          lifecycleStatus: 'ACTIVE',
+          closedDate: null,
+          annualFeeAmount: 795,
+          annualFeeDueDate: null,
+          signupBonusDeadline: null,
+          spendDeadline: null,
+          productChangedFrom: null,
+          productChangedTo: null,
+          lifecycleNotes: null,
+          events: [],
+        },
+      ],
+      customBenefits: [],
+      benefitStatuses: [],
+      trackingPreferences: [],
+      statementClaims: [],
+      auditLog: [],
+    };
+
+    const res = await importUserLedgerV2(prisma, 'user_1', doc, 'merge');
+    expect(res.cardsUpdated).toBe(2);
+    expect(res.cardsCreated).toBe(1);
+    expect(tx.creditCard.update).toHaveBeenCalledTimes(2);
+    expect(tx.creditCard.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('never mis-merges shared-digits P1/P2 AU cards, shared-nickname cross-player cards, or duplicate unresolved incoming keys', async () => {
+    const { prisma, raw, tx } = createMockPrisma();
+
+    raw.predefinedCard.findMany.mockResolvedValue([
+      {
+        id: 'pc_csr',
+        catalogKey: 'card:csr',
+        name: 'Chase Sapphire Reserve',
+        issuer: 'Chase',
+        annualFee: 795,
+        productKey: 'csr',
+      },
+      {
+        id: 'pc_plat',
+        catalogKey: 'card:american-express-platinum-card',
+        name: 'American Express Platinum Card',
+        issuer: 'American Express',
+        annualFee: 895,
+        productKey: 'amex-platinum',
+      },
+    ]);
+    raw.predefinedBenefit.findMany.mockResolvedValue([]);
+
+    // Existing Web wallet: CSR ••4455 [P1], Amex Plat nickname:"Travel" [P1], Amex Plat ••10001 [P1]
+    tx.creditCard.findMany.mockResolvedValue([
+      {
+        id: 'cm_web_csr_p1',
+        predefinedCardId: 'pc_csr',
+        lastFourDigits: '4455',
+        nickname: null,
+        playerLabel: 'P1',
+        events: [],
+      },
+      {
+        id: 'cm_web_plat_travel_p1',
+        predefinedCardId: 'pc_plat',
+        lastFourDigits: null,
+        nickname: 'Travel',
+        playerLabel: 'P1',
+        events: [],
+      },
+      {
+        id: 'cm_web_plat_10001_p1',
+        predefinedCardId: 'pc_plat',
+        lastFourDigits: '10001',
+        nickname: null,
+        playerLabel: 'P1',
+        events: [],
+      },
+    ]);
+    let createdIdx = 0;
+    tx.creditCard.create.mockImplementation(async () => ({ id: `cm_new_${++createdIdx}` }));
+
+    const baseCard = {
+      openedDate: null,
+      lifecycleStatus: 'ACTIVE' as const,
+      closedDate: null,
+      annualFeeDueDate: null,
+      signupBonusDeadline: null,
+      spendDeadline: null,
+      productChangedFrom: null,
+      productChangedTo: null,
+      lifecycleNotes: null,
+      events: [],
+    };
+
+    const doc = {
+      schemaVersion: '2.0',
+      revision: 3,
+      updatedAt: '2026-12-05T12:00:00.000Z',
+      catalogVersion: '2026-11-22',
+      cards: [
+        // 1. Shared-digits AU card: CSR ••4455 [P2] must NOT overwrite CSR ••4455 [P1]
+        {
+          ...baseCard,
+          id: 'crd_au_csr_p2',
+          cardCatalogKey: 'card:csr',
+          name: 'Chase Sapphire Reserve',
+          issuer: 'Chase',
+          nickname: null,
+          playerLabel: 'P2',
+          lastFourDigits: '4455',
+          annualFeeAmount: 795,
+        },
+        // 2. Shared nickname across players: Travel [P2] must NOT overwrite Travel [P1]
+        {
+          ...baseCard,
+          id: 'crd_plat_travel_p2',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: 'Travel',
+          playerLabel: 'P2',
+          lastFourDigits: null,
+          annualFeeAmount: 895,
+        },
+        // 3. Duplicate unresolved incoming natural keys: two incoming cards with identical (pc_plat, 10001, P1)
+        // must refuse order-dependent natural-key claiming and create cleanly instead of overwriting arbitrarily.
+        {
+          ...baseCard,
+          id: 'crd_dup_10001_a',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: null,
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+          annualFeeAmount: 895,
+        },
+        {
+          ...baseCard,
+          id: 'crd_dup_10001_b',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: null,
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+          annualFeeAmount: 895,
+        },
+      ],
+      customBenefits: [],
+      benefitStatuses: [],
+      trackingPreferences: [],
+      statementClaims: [],
+      auditLog: [],
+    };
+
+    const res = await importUserLedgerV2(prisma, 'user_1', doc, 'merge');
+    expect(res.cardsUpdated).toBe(0);
+    expect(res.cardsCreated).toBe(4);
+    expect(tx.creditCard.update).not.toHaveBeenCalled();
+    expect(tx.creditCard.create).toHaveBeenCalledTimes(4);
+  });
 });

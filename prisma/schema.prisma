@@ -47,6 +47,8 @@ model User {
   catalogMigrationLedger                 CatalogMigrationLedger[]
   globalBenefitCategoryRepairs           GlobalBenefitCategoryRepair[]           @relation("CategoryRepairOwner")
   globalBenefitCategoryRepairOccurrences GlobalBenefitCategoryRepairOccurrence[] @relation("CategoryRepairOccurrenceOwner")
+  personalAccessTokens                   PersonalAccessToken[]
+  cliAuthSessions                        CliAuthSession[]
 }
 
 model Account {
@@ -602,6 +604,50 @@ model PasswordResetToken {
   expires DateTime
 
   @@unique([email, token])
+}
+
+model PersonalAccessToken {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  tokenPrefix String
+  tokenHash   String    @unique
+  scopes      String[]  @default(["ledger:read", "ledger:write"])
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([userId, createdAt])
+}
+
+model CliAuthSession {
+  id                   String        @id @default(cuid())
+  userCode             String        @unique
+  deviceCodeHash       String        @unique
+  clientName           String
+  status               CliAuthStatus @default(PENDING)
+  userId               String?
+  issuedTokenId        String?
+  issuedTokenEncrypted String?
+  expiresAt            DateTime
+  approvedAt           DateTime?
+  consumedAt           DateTime?
+  createdAt            DateTime      @default(now())
+  user                 User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+  @@index([userId, createdAt])
+}
+
+enum CliAuthStatus {
+  PENDING
+  APPROVED
+  CONSUMED
+  EXPIRED
+  DENIED
 }
 
 enum BenefitFrequency {

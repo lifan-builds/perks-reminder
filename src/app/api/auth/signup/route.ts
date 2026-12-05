@@ -6,11 +6,17 @@ import bcrypt from 'bcryptjs';
 import { createVerificationToken } from '@/lib/tokens';
 import { sendEmail } from '@/lib/email';
 import { SITE_NAME } from '@/lib/site';
+import { sanitizeCallbackUrl } from '@/lib/auth-redirect';
 
-async function sendVerificationEmail(email: string): Promise<boolean> {
+async function sendVerificationEmail(email: string, callbackUrl?: string): Promise<boolean> {
   const token = await createVerificationToken(email);
   const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-  const verifyUrl = `${baseUrl}/auth/verify-email?token=${token}`;
+  const safeCallbackUrl = sanitizeCallbackUrl(callbackUrl);
+  const callbackQuery =
+    safeCallbackUrl !== '/'
+      ? `&callbackUrl=${encodeURIComponent(safeCallbackUrl)}`
+      : '';
+  const verifyUrl = `${baseUrl}/auth/verify-email?token=${token}${callbackQuery}`;
 
   return sendEmail({
     to: email,
@@ -36,7 +42,8 @@ async function sendVerificationEmail(email: string): Promise<boolean> {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { email, password, name } = body;
+    const { email, password, name, callbackUrl } = body;
+    const safeCallbackUrl = sanitizeCallbackUrl(callbackUrl);
 
     if (!email || !password) {
       return NextResponse.json(
@@ -62,7 +69,7 @@ export async function POST(request: Request) {
       if (!existingUser.emailVerified && existingUser.password) {
         const passwordMatches = await bcrypt.compare(password, existingUser.password);
         if (passwordMatches) {
-          const emailSent = await sendVerificationEmail(normalizedEmail);
+          const emailSent = await sendVerificationEmail(normalizedEmail, safeCallbackUrl);
           if (!emailSent) {
             return NextResponse.json(
               {
@@ -96,7 +103,7 @@ export async function POST(request: Request) {
       },
     });
 
-    const emailSent = await sendVerificationEmail(normalizedEmail);
+    const emailSent = await sendVerificationEmail(normalizedEmail, safeCallbackUrl);
     if (!emailSent) {
       return NextResponse.json(
         {

@@ -55,10 +55,11 @@ export * from './services/card-service.js';
 export * from './services/benefit-service.js';
 export * from './services/tracking-service.js';
 export * from './services/reconcile-service.js';
+export * from './services/ingest-service.js';
 export * from './services/ics-service.js';
 export * from './services/audit-service.js';
 export * from './services/portability-service.js';
 
-// MCP server registration (13 tools + serverInfo with attribution)
+// MCP server registration (14 tools + serverInfo with attribution)
 export * from './mcp/server-info.js';
 export * from './mcp/register-tools.js';

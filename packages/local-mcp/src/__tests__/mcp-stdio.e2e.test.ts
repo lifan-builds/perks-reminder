@@ -84,7 +84,7 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('spawns built CLI over real stdio, completes full 13-tool workflow, and persists across process restart', async () => {
+  it('spawns built CLI over real stdio, completes full 14-tool workflow, and persists across process restart', async () => {
     expect(fs.existsSync(CLI_DIST_PATH)).toBe(true);
 
     const ledgerPath = path.join(tmpDir, 'wallet', 'ledger.json');
@@ -98,7 +98,7 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
     // --- Child Process #1 ---
     const proc1 = await connectChildStdioMcp(ledgerPath, homeDir);
     try {
-      // Verify serverInfo attribution + all 13 canonical tools
+      // Verify serverInfo attribution + all 14 canonical tools
       const serverVersion = proc1.client.getServerVersion();
       expect(serverVersion?.name).toBe('perks-reminder');
       expect((serverVersion as { description?: string } | undefined)?.description).toContain(
@@ -107,7 +107,8 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
 
       const { tools } = await proc1.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
-      expect(tools).toHaveLength(13);
+      expect(tools).toHaveLength(14);
+      expect(tools.map((t) => t.name)).toContain('ingest_benefit_status');
 
       // 1. Onboarding on empty wallet
       const emptySummary = await proc1.callTool('get_wallet_summary', {});
@@ -206,6 +207,28 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       expect(undoRes.data.undoneAuditId).toBe(reconciled.data.auditId);
       expect(undoRes.data.alreadyUndone).toBe(false);
       savedRevision = undoRes.data.revision;
+
+      // 8. ingest_benefit_status over real stdio + single-audit undo
+      const ingested = await proc1.callTool('ingest_benefit_status', {
+        cards: [
+          {
+            card: 'vx',
+            lastFourDigits: '4242',
+            benefits: [{ benefit: 'Travel Credit', usedAmount: 100 }],
+          },
+        ],
+        idempotencyKey: 'stdio-ingest-1',
+      });
+      expect(ingested.isError).toBe(false);
+      expect(ingested.data.applied).toBe(true);
+      expect(ingested.data.cardsCreated).toHaveLength(1);
+      expect(ingested.data.benefitsUpdated).toHaveLength(1);
+
+      const undoIngest = await proc1.callTool('undo_audit_entry', {
+        auditId: ingested.data.auditId,
+      });
+      expect(undoIngest.isError).toBe(false);
+      savedRevision = undoIngest.data.revision;
 
       // Confirm zero unexpected stderr errors
       expect(proc1.getStderr()).toBe('');

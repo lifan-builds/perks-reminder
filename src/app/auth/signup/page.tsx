@@ -6,10 +6,11 @@ import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { buildAuthPathWithCallback, sanitizeCallbackUrl } from '@/lib/auth-redirect';
 
 function SignUpContent() {
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/';
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get('callbackUrl'));
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -40,7 +41,12 @@ function SignUpContent() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name }),
+        body: JSON.stringify({
+          email,
+          password,
+          name,
+          ...(callbackUrl !== '/' ? { callbackUrl } : {}),
+        }),
       });
 
       const data = await res.json();
@@ -77,7 +83,7 @@ function SignUpContent() {
           <p className="mt-2 text-sm text-muted-foreground">
             Already have an account?{' '}
             <Link
-              href={callbackUrl !== '/' ? `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}` : '/auth/signin'}
+              href={buildAuthPathWithCallback('/auth/signin', callbackUrl)}
               className="font-semibold text-primary hover:underline"
             >
               Sign in

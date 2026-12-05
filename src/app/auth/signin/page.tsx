@@ -6,11 +6,12 @@ import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { buildAuthPathWithCallback, sanitizeCallbackUrl } from '@/lib/auth-redirect';
 
 function SignInContent() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
-  const callbackUrl = searchParams.get('callbackUrl') || '/';
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get('callbackUrl'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +45,7 @@ function SignInContent() {
         if (callbackUrl === '/') {
           await fetch('/', { cache: 'reload', credentials: 'same-origin' }).catch(() => {});
         }
-        window.location.href = result.url;
+        window.location.assign(result.url);
       }
     } catch {
       setFormError('Something went wrong. Please try again.');
@@ -72,7 +73,7 @@ function SignInContent() {
           <p className="mt-2 text-sm text-muted-foreground">
             Don&apos;t have an account?{' '}
             <Link
-              href={callbackUrl !== '/' ? `/auth/signup?callbackUrl=${encodeURIComponent(callbackUrl)}` : '/auth/signup'}
+              href={buildAuthPathWithCallback('/auth/signup', callbackUrl)}
               className="font-semibold text-primary hover:underline"
             >
               Sign up free

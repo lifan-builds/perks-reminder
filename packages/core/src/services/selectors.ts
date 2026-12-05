@@ -40,7 +40,7 @@ export interface BenefitSelectorInput extends CardSelectorInput {
   customBenefitId?: string;
 }
 
-function normalizeQuery(value: string): string {
+export function normalizeQuery(value: string): string {
   return value
     .toLowerCase()
     .replace(/&/g, ' and ')
@@ -49,7 +49,7 @@ function normalizeQuery(value: string): string {
     .trim();
 }
 
-function digitsMatch(cardDigits: string | null | undefined, filterDigits: string): boolean {
+export function digitsMatch(cardDigits: string | null | undefined, filterDigits: string): boolean {
   const cleanCard = (cardDigits ?? '').replace(/\D/g, '');
   const cleanFilter = filterDigits.replace(/\D/g, '');
   if (!cleanFilter) return true;

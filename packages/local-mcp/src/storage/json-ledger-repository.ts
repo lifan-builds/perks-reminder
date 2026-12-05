@@ -9,6 +9,7 @@ import {
   LedgerDocumentV2Schema,
   PerksCoreError,
   PerksErrorCode,
+  type AtomicBatchOutcome,
   type AuditLogEntry,
   type AuditMeta,
   type BenefitStatusRecord,
@@ -24,6 +25,8 @@ import {
   type LedgerDocumentV2,
   type LedgerRepository,
   type ReconcileClaimSelection,
+  type RunAtomicBatchOptions,
+  type RunAtomicBatchResult,
   type StatementReconcileApplyResult,
   type TrackingPreferenceRecord,
   type TrackingTarget,
@@ -323,5 +326,20 @@ export class JsonLedgerRepository implements LedgerRepository {
     audit?: AuditMeta
   ): Promise<ImportLedgerResult> {
     return this.withWriteTransaction((repo) => repo.importLedgerV2(doc, mode, audit));
+  }
+
+  async runAtomicBatch<T>(
+    opts: RunAtomicBatchOptions,
+    executor: (stagingRepo: LedgerRepository) => Promise<AtomicBatchOutcome<T>>
+  ): Promise<RunAtomicBatchResult<T>> {
+    return this.withWriteTransaction((repo) =>
+      repo.runAtomicBatch(
+        {
+          ...opts,
+          catalog: opts.catalog ?? this.catalog,
+        },
+        executor
+      )
+    );
   }
 }

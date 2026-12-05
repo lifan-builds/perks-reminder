@@ -9,6 +9,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import SignedInHomeRefresh from '@/components/home/SignedInHomeRefresh';
+import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
 import { benefitUsageWays, predefinedCardsData } from '@perks-reminder/core';
 
 const CARD_COUNT = predefinedCardsData.length;
@@ -41,7 +42,7 @@ export default function PublicLanding() {
             href="/auth/signup"
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
           >
-            Get started
+            Create account
             <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
           </Link>
           <Link
@@ -58,6 +59,10 @@ export default function PublicLanding() {
           >
             View on GitHub
           </a>
+        </div>
+
+        <div className="mt-8">
+          <AgentOnboardingCard />
         </div>
 
         <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-border/80 pt-6 sm:max-w-lg">

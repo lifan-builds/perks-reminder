@@ -4,6 +4,8 @@
 
 import { getServerSession } from 'next-auth/next';
 import { revalidatePath } from 'next/cache';
+import { prisma } from '@/lib/prisma';
+import { hashToken } from '@/lib/tokens';
 import {
   exportUserLedgerV2,
   importUserLedgerV2,
@@ -37,7 +39,7 @@ describe('/api/ledger/{export,import}', () => {
 
   it('rejects unauthenticated GET /api/ledger/export with 401', async () => {
     jest.mocked(getServerSession).mockResolvedValueOnce(null);
-    const res = await GET();
+    const res = await GET(new Request('http://localhost/api/ledger/export'));
     expect(res.status).toBe(401);
   });
 
@@ -56,7 +58,7 @@ describe('/api/ledger/{export,import}', () => {
       auditLog: [],
     });
 
-    const res = await GET();
+    const res = await GET(new Request('http://localhost/api/ledger/export'));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/json');
     expect(res.headers.get('content-disposition')).toContain('perks_reminder_ledger_v2_');
@@ -245,5 +247,113 @@ describe('/api/ledger/{export,import}', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('authenticates GET /api/ledger/export and POST /api/ledger/import via Bearer PAT with strict tenant isolation', async () => {
+    const patDelegate = {
+      findUnique: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
+    };
+    (prisma as unknown as { personalAccessToken: typeof patDelegate }).personalAccessToken =
+      patDelegate;
+
+    const rawPat = 'pr_pat_valid_test_token_value_1234567890';
+    patDelegate.findUnique.mockResolvedValue({
+      id: 'pat-1',
+      userId: 'user-pat-owner',
+      name: 'CLI',
+      tokenPrefix: rawPat.slice(0, 12),
+      scopes: ['ledger:read', 'ledger:write'],
+      lastUsedAt: null,
+      expiresAt: null,
+      revokedAt: null,
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      user: { id: 'user-pat-owner', email: 'pat@example.com', name: 'PAT User' },
+    });
+
+    // Even if a different browser session exists, Bearer PAT takes precedence and stays tenant-isolated
+    jest.mocked(getServerSession).mockResolvedValue({ user: { id: 'other-session-user' } });
+    jest.mocked(exportUserLedgerV2).mockResolvedValueOnce({
+      schemaVersion: '2.0',
+      revision: 0,
+      updatedAt: '2026-12-05T12:00:00.000Z',
+      catalogVersion: '2026-12-05',
+      cards: [],
+      customBenefits: [],
+      benefitStatuses: [],
+      trackingPreferences: [],
+      statementClaims: [],
+      auditLog: [],
+    });
+
+    const exportRes = await GET(
+      new Request('http://localhost/api/ledger/export', {
+        headers: { authorization: `Bearer ${rawPat}` },
+      }),
+    );
+    expect(exportRes.status).toBe(200);
+    expect(patDelegate.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tokenHash: hashToken(rawPat) } }),
+    );
+    expect(exportUserLedgerV2).toHaveBeenCalledWith(expect.anything(), 'user-pat-owner');
+
+    jest.mocked(importUserLedgerV2).mockResolvedValueOnce({
+      mode: 'merge',
+      cardsCreated: 1,
+      cardsUpdated: 0,
+      eventsCreated: 0,
+      customBenefitsUpserted: 0,
+      benefitStatusesUpserted: 1,
+      trackingPreferencesUpserted: 0,
+      statementClaimsUpserted: 0,
+      skippedUnknownCatalogKeys: [],
+    });
+
+    const importRes = await POST(
+      new Request('http://localhost/api/ledger/import', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${rawPat}`,
+        },
+        body: JSON.stringify({ mode: 'merge', document: { schemaVersion: '2.0' } }),
+      }),
+    );
+    expect(importRes.status).toBe(200);
+    expect(importUserLedgerV2).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-pat-owner',
+      { schemaVersion: '2.0' },
+      'merge',
+    );
+
+    // Revoked PAT gets 401 and does NOT fall back to session cookie
+    patDelegate.findUnique.mockResolvedValueOnce({
+      id: 'pat-1',
+      userId: 'user-pat-owner',
+      name: 'CLI',
+      tokenPrefix: rawPat.slice(0, 12),
+      scopes: ['ledger:read', 'ledger:write'],
+      lastUsedAt: null,
+      expiresAt: null,
+      revokedAt: new Date('2026-12-05T01:00:00.000Z'),
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      user: { id: 'user-pat-owner', email: 'pat@example.com', name: 'PAT User' },
+    });
+
+    const revokedExport = await GET(
+      new Request('http://localhost/api/ledger/export', {
+        headers: { authorization: `Bearer ${rawPat}` },
+      }),
+    );
+    expect(revokedExport.status).toBe(401);
+
+    // Malformed Authorization header also returns 401 without falling back to session
+    const malformedExport = await GET(
+      new Request('http://localhost/api/ledger/export', {
+        headers: { authorization: 'Bearer invalid_prefix_token' },
+      }),
+    );
+    expect(malformedExport.status).toBe(401);
   });
 });

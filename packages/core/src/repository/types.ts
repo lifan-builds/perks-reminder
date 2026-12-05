@@ -131,6 +131,30 @@ export interface ImportLedgerResult {
   };
 }
 
+export interface AtomicBatchOutcome<T> {
+  value: T;
+  mutated: boolean;
+  summary: string;
+  targetIds: string[];
+}
+
+export interface RunAtomicBatchOptions {
+  expectedRevision?: number;
+  idempotencyKey?: string;
+  dryRun?: boolean;
+  audit: AuditMeta;
+  now?: Date;
+  catalog?: CatalogIndex;
+}
+
+export interface RunAtomicBatchResult<T> {
+  value: T;
+  auditId: string | null;
+  revision: number;
+  replayed: boolean;
+  mutated: boolean;
+}
+
 /**
  * Storage-agnostic repository contract implemented identically by:
  * - `InMemoryLedgerRepository` (`@perks-reminder/core` reference/tests)
@@ -225,4 +249,14 @@ export interface LedgerRepository {
     mode: ImportLedgerMode,
     audit?: AuditMeta
   ): Promise<ImportLedgerResult>;
+
+  /**
+   * Optional single-audit atomic batch execution hook. Executes multi-step
+   * mutations against an isolated staging snapshot and commits all resulting
+   * changes under one undoable `batch` audit entry (with idempotency replay).
+   */
+  runAtomicBatch?<T>(
+    opts: RunAtomicBatchOptions,
+    executor: (stagingRepo: LedgerRepository) => Promise<AtomicBatchOutcome<T>>
+  ): Promise<RunAtomicBatchResult<T>>;
 }

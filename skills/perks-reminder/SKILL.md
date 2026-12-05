@@ -13,10 +13,10 @@ Track credit card perks, recurring statement credits, P1/P2 household cards, and
 
 ## Supported Modes
 
-Both modes share the exact same 13 MCP tools and `ledger.json` v2.0 format:
+Both modes share the exact same 14 MCP tools and `ledger.json` v2.0 format:
 
 - **Perks Reminder Local**: Headless stdio MCP (`perks-reminder mcp`) and CLI (`perks-reminder ...`) backed by a local JSON ledger (default `~/.perks-reminder/ledger.json`; override via `--ledger <path>` or `PERKS_REMINDER_LEDGER`). Uses a bundled card catalog refreshed via ETag from `https://www.perks-reminder.com/catalog.json`.
-- **Perks Reminder Web**: Remote MCP over Streamable HTTP (`https://www.perks-reminder.com/mcp`) secured with OAuth 2.1 (or a Personal Access Token from `/settings/agents`), synced with the web dashboard, Audit Log + 1-click Undo, and optional email/`.ics` reminders.
+- **Perks Reminder Web**: Remote MCP over Streamable HTTP (`https://www.perks-reminder.com/mcp`) or CLI browser-approved sync (`perks-reminder auth login`, `pull`, `push`), synced with the web dashboard, Audit Log + 1-click Undo, and optional email/`.ics` reminders.
 
 Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw):
 
@@ -32,9 +32,9 @@ Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw
 }
 ```
 
-If MCP tools are unavailable in a local shell session, invoke the `perks-reminder` CLI (`status`, `add`, `use`, `reconcile`, `undo`, `export`, `import`, `ics`, `mcp`, `catalog refresh`) with `--json`.
+If MCP tools are unavailable in a local shell session, invoke the `perks-reminder` CLI (`status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`) with `--json`.
 
-## MCP Tool Surface (13 Tools)
+## MCP Tool Surface (14 Tools)
 
 | Tool | Role | Key Behavior |
 |---|---|---|
@@ -51,6 +51,60 @@ If MCP tools are unavailable in a local shell session, invoke the `perks-reminde
 | `reconcile_statement_lines` | Match statement credits | Accepts structured `lines[]` or raw `text`; auto-applies unambiguous matches idempotently |
 | `export_expiring_ics` | Calendar reminders | Generates RFC 5545 `.ics` with safe-by posting-buffer deadlines and 9 AM `VALARM` alerts |
 | `undo_audit_entry` | Inspect or revert writes | Lists recent audit entries (`listRecentLimit`) or restores `before` snapshot (`auditId`) |
+| `ingest_benefit_status` | One-shot structured intake | Matches/creates cards without duplicates, sets tracking modes & monetary/non-monetary statuses, reconciles optional statement lines under one undoable `auditId` |
+
+## Zero-Friction Onboarding Flow (Copy-Paste Prompt)
+
+When a new or returning user pastes an onboarding prompt or asks you to set up Perks Reminder from scratch:
+
+1. **Install or verify `perks-reminder` Local MCP/CLI.**
+   - Check whether the 14 MCP tools are already connected (e.g., `get_wallet_summary`) or verify the CLI with `perks-reminder --version`.
+   - If neither is installed, install `perks-reminder` (or run via `npx perks-reminder`) and offer the minimal MCP config above.
+
+2. **Ask where their wallet should live (never ask for passwords in chat).**
+   Offer three clear choices:
+   - **Local-only**: Store everything privately in `~/.perks-reminder/ledger.json` with zero account required.
+   - **Sign in to an existing Perks Reminder Web account**: Run `perks-reminder auth login` (prints a short code and opens/links `/auth/cli` for browser approval — Google, GitHub, or Email+Password stay in the browser), then run `perks-reminder pull` (default `--mode replace`; pass `--mode merge` to preserve existing local cards) to fetch their existing Web wallet locally.
+   - **Sign up for a new Perks Reminder Web account**: Run `perks-reminder auth login`, click **Create a new account** on `/auth/cli` and approve access in the browser, then sync local changes up with `perks-reminder push` (default `--mode merge`; or `--mode replace`) after ingesting cards.
+   - Use `perks-reminder auth status` to confirm the signed-in account and `perks-reminder auth logout` to revoke the token at any time.
+
+3. **Convert any free-form dump into ONE `ingest_benefit_status` call.**
+   Invite the user to paste whatever they already have—casual chat text, a spreadsheet/Notion table, Amex/Chase portal screenshots, or statement credit lines. Normalize everything into a single deterministic, idempotent `ingest_benefit_status` call (or `perks-reminder ingest <file.json|-> --json` over CLI):
+
+```json
+{
+  "cards": [
+    {
+      "card": "Amex Plat",
+      "lastFourDigits": "10001",
+      "openedDate": "2024-06-15",
+      "playerLabel": "P1",
+      "benefits": [
+        { "benefit": "Monthly Uber Cash", "trackingMode": "AUTO_CLAIM" },
+        { "benefit": "Equinox", "trackingMode": "IGNORE" },
+        { "benefit": "Saks", "status": "completed" },
+        { "benefit": "Resy", "usedAmount": 40 }
+      ]
+    },
+    {
+      "card": "Hilton Aspire",
+      "lastFourDigits": "30003",
+      "benefits": [
+        { "benefit": "Annual Free Night Reward", "status": "completed" }
+      ]
+    }
+  ],
+  "statementLines": [
+    { "postedDate": "2026-12-03", "description": "AMEX AIRLINE FEE CREDIT", "amount": 200, "cardDigitsHint": "10001" }
+  ],
+  "idempotencyKey": "onboard-2026-12-05"
+}
+```
+
+4. **Present a crisp onboarding summary and resolve any ambiguities.**
+   - Render a compact Markdown table of applied card/benefit updates, tracking modes (`AUTO_CLAIM`/`IGNORE`), and reconciled statement credits, followed by `walletTotals` (claimed USD, remaining USD, net ROI, and perks expiring within 30 days) and the single `auditId` (e.g., `Say "undo" to revert audit aud_...`).
+   - If `needsDisambiguation[]` or `unresolved[]` is non-empty, ask one concise follow-up listing the exact returned candidates (`displayName`, `nickname`, `lastFourDigits`, `playerLabel`) or catalog suggestions—never guess or create duplicate copies.
+   - If the user chose Web sync, run `perks-reminder push` once updates are applied so their Web dashboard reflects the new wallet immediately.
 
 ## Direct Single-Call Write Discipline
 
@@ -74,10 +128,11 @@ If MCP tools are unavailable in a local shell session, invoke the `perks-reminde
 
 ### 1. One-Turn Wallet Onboarding
 
-When `get_wallet_summary` shows an empty wallet or the user lists their cards:
+When `get_wallet_summary` shows an empty wallet or the user lists their cards and current perk progress:
 
-- Call `add_cards({ shorthand })` for rapid setup—handles comma/newline lists, `xN`/`*N` multiples, and aliases (`plat`, `bizplat`, `gold`, `bizgold`, `csr`, `csp`, `aspire`, `surpass`, `brilliant`, `boundless`, `ritz`, `venturex`), e.g., `"plat x2, csr, aspire"`.
-- Use `add_cards({ cards: [...] })` when `openedDate`, `lastFourDigits`, `nickname`, or `playerLabel` (`P1`/`P2`) are already known.
+- Prefer `ingest_benefit_status` whenever the user shares cards alongside used perks, `AUTO_CLAIM`/`IGNORE` preferences, or statement lines—it creates missing cards (matching existing copies without duplicates), materializes active cycles, and applies every update under one undoable `auditId`.
+- Call `add_cards({ shorthand })` for cards-only rapid setup—handles comma/newline lists, `xN`/`*N` multiples, and aliases (`plat`, `bizplat`, `gold`, `bizgold`, `csr`, `csp`, `aspire`, `surpass`, `brilliant`, `boundless`, `ritz`, `venturex`), e.g., `"plat x2, csr, aspire"`.
+- Use `add_cards({ cards: [...] })` when adding bare cards with known `openedDate`, `lastFourDigits`, `nickname`, or `playerLabel` (`P1`/`P2`).
 - Summarize newly materialized open credits and remind the user that adding `openedDate` via `update_card` makes card-anniversary cycles (such as 4-year Global Entry or anniversary hotel credits) exact.
 
 ### 2. Natural-Language Perk Updates & Guides
@@ -121,10 +176,11 @@ Call `get_wallet_summary(expiringWithinDays=7)` (or `perks-reminder status --exp
 - Otherwise post a concise bullet list (card, player, remaining USD, safe-by charge date, slow-posting warning) and offer to run `export_expiring_ics`.
 ```
 
-### 5. Local <-> Web Lossless `ledger.json` v2.0 Migration
+### 5. Local <-> Web Lossless `ledger.json` v2.0 Sync & Migration
 
 Both modes read and write `ledger.json` v2.0 anchored on immutable `cardCatalogKey` (`card:...`) and `benefitCatalogKey` (`benefit:...`) instead of database IDs, preserving cards, P1/P2 labels, cycle statuses, tracking modes, custom benefits, and statement claim fingerprints losslessly:
 
-- **Local -> Web**: Run `perks-reminder export > ledger.json`, then import at Web `/settings/data` (or `POST /api/ledger/import` with `mode: "merge"` or `"replace"`).
-- **Web -> Local**: Export from `/settings/data` (or `GET /api/ledger/export`), then run `perks-reminder import ledger.json --mode merge` (or `--mode replace`).
+- **Direct CLI sync (recommended)**: Connect once via `perks-reminder auth login`, pull from Web with `perks-reminder pull [--mode replace|merge]` (default `replace`), and push local updates with `perks-reminder push [--mode merge|replace]` (default `merge`).
+- **Manual file export/import (Local -> Web)**: Run `perks-reminder export --out ledger.json`, then import at Web `/settings/data` (or `POST /api/ledger/import` with `mode: "merge"` or `"replace"`).
+- **Manual file export/import (Web -> Local)**: Export from `/settings/data` (or `GET /api/ledger/export`), then run `perks-reminder import ledger.json --mode merge` (or `--mode replace`).
 - Refresh the local ETag-cached catalog anytime with `perks-reminder catalog refresh`.

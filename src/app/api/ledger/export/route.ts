@@ -2,22 +2,21 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
+import { resolveRequestUser } from '@/lib/cli-auth';
 import { prisma } from '@/lib/prisma';
 import { exportUserLedgerV2 } from '@/lib/ledger-portability';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const session = await getServerSession(authOptions);
+export async function GET(request: Request) {
+  const authUser = await resolveRequestUser(request, { requiredScope: 'ledger:read' });
 
-  if (!session?.user?.id) {
+  if (!authUser) {
     return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });
   }
 
   try {
-    const ledger = await exportUserLedgerV2(prisma, session.user.id);
+    const ledger = await exportUserLedgerV2(prisma, authUser.userId);
     const filename = `perks_reminder_ledger_v2_${new Date().toISOString().slice(0, 10)}.json`;
 
     return new NextResponse(`${JSON.stringify(ledger, null, 2)}\n`, {

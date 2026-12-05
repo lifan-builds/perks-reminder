@@ -25,6 +25,10 @@ import {
 } from '../services/benefit-service.js';
 import { addCards, deleteCard, updateCard } from '../services/card-service.js';
 import { exportExpiringIcs } from '../services/ics-service.js';
+import {
+  ingestBenefitStatus,
+  IngestBenefitStatusInputShape,
+} from '../services/ingest-service.js';
 import { reconcileStatementLines } from '../services/reconcile-service.js';
 import { setTrackingMode } from '../services/tracking-service.js';
 import { getWalletSummary } from '../services/wallet-summary-service.js';
@@ -49,6 +53,7 @@ export const PERKS_TOOL_NAMES = [
   'reconcile_statement_lines',
   'export_expiring_ics',
   'undo_audit_entry',
+  'ingest_benefit_status',
 ] as const;
 
 export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
@@ -170,7 +175,7 @@ const structuredStatementLineSchema = z.object({
 });
 
 /**
- * Registers all 13 Perks Reminder MCP tools on an `McpServer` instance.
+ * Registers all 14 Perks Reminder MCP tools on an `McpServer` instance.
  * Shared identically by Perks Reminder Local (stdio) and Perks Reminder Web (Streamable HTTP).
  */
 export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDeps): void {
@@ -742,11 +747,42 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         })
       )
   );
+
+  // 14. ingest_benefit_status
+  server.registerTool(
+    'ingest_benefit_status',
+    {
+      title: 'Ingest Structured Benefit Status',
+      description:
+        'Turn any free-form user card/perk dump, spreadsheet, portal screenshot, or statement lines into one deterministic, idempotent, single-auditId batch write: matches existing cards without duplicating (creating missing cards when allowed), applies tracking modes and monetary/non-monetary benefit statuses, optionally reconciles statement lines, and flags ambiguous/unresolved entries without aborting valid updates.',
+      inputSchema: IngestBenefitStatusInputShape,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      runTool(() =>
+        ingestBenefitStatus(deps.repo, catalog, {
+          cards: args.cards,
+          statementText: args.statementText,
+          statementLines: args.statementLines,
+          createMissingCards: args.createMissingCards,
+          dryRun: args.dryRun,
+          expectedRevision: args.expectedRevision,
+          idempotencyKey: args.idempotencyKey,
+          audit: makeAudit('ingest_benefit_status', args.idempotencyKey),
+          now: getNow(),
+        })
+      )
+  );
 }
 
 /**
  * Convenience helper that creates an `McpServer` configured with canonical
- * `PERKS_REMINDER_SERVER_INFO` and registers all 13 tools.
+ * `PERKS_REMINDER_SERVER_INFO` and registers all 14 tools.
  */
 export function createPerksMcpServer(deps: RegisterPerksToolsDeps): McpServer {
   const server = new McpServer(PERKS_REMINDER_SERVER_INFO);

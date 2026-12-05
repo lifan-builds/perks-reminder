@@ -1,6 +1,6 @@
 # Perks Reminder — MCP Tool & CLI Cheatsheet
 
-Concise reference for all 13 MCP tools (shared identically by Perks Reminder Local and Perks Reminder Web), structured error codes, `perks-reminder` CLI subcommands, and `ledger.json` v2.0.
+Concise reference for all 14 MCP tools (shared identically by Perks Reminder Local and Perks Reminder Web), structured error codes, `perks-reminder` CLI subcommands, and `ledger.json` v2.0.
 
 ---
 
@@ -29,7 +29,7 @@ All tools return structured errors instead of silently guessing:
 
 ---
 
-## MCP Tools (13 Total)
+## MCP Tools (14 Total)
 
 Annotation legend: `RO` = `readOnlyHint`, `Dest` = `destructiveHint`, `Idemp` = `idempotentHint`, `OW` = `openWorldHint`.
 
@@ -111,6 +111,17 @@ Inspect recent ledger mutations or revert a prior write by restoring its `before
 - **Inputs**: `auditId?` (string — reverts that entry) OR `listRecentLimit?` (integer, e.g. `10` — lists recent audit entries without mutating).
 - **Returns**: `{ undoneAuditId, compensatingAuditId, revision, restoredSummary }` (on undo) or `{ entries[] }` (on list).
 
+### 14. `ingest_benefit_status` — `RO: false | Dest: false* | Idemp: true | OW: false`
+Turn any free-form user dump (chat notes, spreadsheets, portal screenshots, or statement credits) into one deterministic, idempotent, single-`auditId` batch write.
+- **Inputs**:
+  - `cards?`: `Array<{ cardId?, card?, cardCatalogKey?, nickname?, playerLabel?, lastFourDigits?, openedDate?, benefits?: Array<{ benefitStatusId?, benefit?, benefitCatalogKey?, status?: "completed" | "unused" | "not_usable", usedAmount?, trackingMode?: "TRACK" | "AUTO_CLAIM" | "IGNORE" }> }>`
+  - `statementText?` (string): optional raw CSV/TSV/statement text reconciled after card updates
+  - `statementLines?`: optional `Array<{ postedDate?, description, amount, cardDigitsHint?, cardMemberHint?, cardProductHint? }>`
+  - `createMissingCards?` (boolean, default `true`): matches existing cards by `cardId`, `(catalogKey + lastFourDigits)`, exact `nickname`, or single unambiguous copy without duplicating; creates missing cards (or new `lastFourDigits`/`nickname` copies) and immediately materializes cycles
+  - `dryRun?` (boolean, default `false`): set `true` to preview without mutating
+  - `expectedRevision?` (integer), `idempotencyKey?` (string)
+- **Returns**: `{ applied, replayed, auditId, revision, cardsCreated[], cardsMatched[], benefitsUpdated[], trackingModesUpdated[], statementReconciliation?, needsDisambiguation[], unresolved[], walletTotals }`. Ambiguous cards/benefits are returned in `needsDisambiguation[]` without aborting valid items; a single `undo_audit_entry({ auditId })` reverts the entire batch (created cards, statuses, tracking modes, and statement claims).
+
 ---
 
 ## `perks-reminder` CLI Subcommands (Local Mode)
@@ -122,12 +133,18 @@ Global options: `--ledger <path>` (or env `PERKS_REMINDER_LEDGER`, default `~/.p
 | `perks-reminder status` | Show open perks, claimed/remaining USD, ROI (`--player <label>`, `--card <id>`, `--status open\|completed\|ignored\|all`, `--expiring <days>`, `--json`) |
 | `perks-reminder add <shorthand>` | Add cards via shorthand (`perks-reminder add "plat x2, csr, aspire"`; optional `--player`, `--opened YYYY-MM-DD`, `--last4 1008`) |
 | `perks-reminder use <card> <benefit>` | Log perk usage (`--amount <usd>`, `--complete`, `--unused`, `--not-usable`, `--idempotency-key <key>`) |
-| `perks-reminder reconcile <file\|->` | Reconcile CSV, PDF, or stdin statement text (`--preview`, `--apply`, `--player <label>`, `--card <id>`) |
-| `perks-reminder undo [auditId]` | Revert a specific `auditId` or list recent entries (`--list <n>`) |
+| `perks-reminder ingest <file.json\|->` | Apply a structured `ingest_benefit_status` JSON payload from file or stdin (`--dry-run`, `--no-create-missing`, `--idempotency-key <key>`, `--json`) |
+| `perks-reminder reconcile <file\|->` | Reconcile CSV, PDF, or stdin statement text (`--preview`, `--apply`, `--player <label>`, `--card <id>`, `--idempotency-key <key>`, `--json`) |
+| `perks-reminder undo [auditId]` | Revert a specific `auditId` or list recent entries (`--list [n]`, `--json`) |
+| `perks-reminder auth login` | Browser-approved CLI/agent sign-in or sign-up via `/auth/cli` (`--web <url>`, `--client-name <name>`, `--no-open`, `--timeout <sec>`, `--json`; saves `0o600` PAT locally) |
+| `perks-reminder auth status` | Verify the connected Perks Reminder Web account, live token validity, token prefix, and scopes (`--web <url>`, `--json`) |
+| `perks-reminder auth logout` | Revoke the active Personal Access Token on Web and clear local credentials (`--web <url>`, `--json`) |
+| `perks-reminder pull` | Pull the signed-in Perks Reminder Web wallet into the local ledger (`--mode replace\|merge` [default: `replace`], `--web <url>`, `--ledger <path>`, `--json`) |
+| `perks-reminder push` | Push the local ledger up to the signed-in Perks Reminder Web account (`--mode merge\|replace` [default: `merge`], `--web <url>`, `--ledger <path>`, `--json`) |
 | `perks-reminder export` | Write lossless `ledger.json` v2.0 to stdout or `--out <file>` |
 | `perks-reminder import <file>` | Import `ledger.json` v2.0 (`--mode merge\|replace`) |
 | `perks-reminder ics` | Output RFC 5545 expiring-credits `.ics` (`--horizon <days>`, `--player <label>`, `--out <file>`) |
-| `perks-reminder mcp` | Start the stdio MCP server exposing all 13 tools |
+| `perks-reminder mcp` | Start the stdio MCP server exposing all 14 tools |
 | `perks-reminder catalog refresh` | Refresh cached catalog from `https://www.perks-reminder.com/catalog.json` using ETag/`If-None-Match` |
 
 ---

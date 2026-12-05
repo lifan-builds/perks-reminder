@@ -2,12 +2,15 @@
 // Copyright (C) 2026 lifan-builds and contributors.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   addCards,
   exportExpiringIcs,
   exportLedgerV2,
   importLedgerV2,
+  ingestBenefitStatus,
+  IngestBenefitStatusInputSchema,
   isPerksCoreError,
   parseBulkCardInput,
   PERKS_REMINDER_ATTRIBUTION,
@@ -19,6 +22,7 @@ import {
   undoOrListAuditEntries,
   getWalletSummary,
   type ImportLedgerMode,
+  type IngestBenefitStatusResult,
   type StatementSourceFormat,
   type WalletStatusFilter,
 } from '@perks-reminder/core';
@@ -33,16 +37,36 @@ import {
   resolveLedgerPath,
   setConfiguredLedgerPath,
 } from './storage/config.js';
+import {
+  deleteStoredCredentials,
+  readStoredCredentials,
+  resolveCredentialsPath,
+  resolveWebUrl,
+  writeStoredCredentials,
+} from './storage/credentials.js';
 import { JsonLedgerRepository } from './storage/json-ledger-repository.js';
+import {
+  fetchCliAuthMe,
+  openUrlInBrowser,
+  pollCliAuthOnce,
+  pullRemoteLedgerV2,
+  pushLocalLedgerV2,
+  revokeCliAuthToken,
+  startCliAuth,
+} from './web-sync.js';
 
 export interface CliRuntimeOptions {
   env?: Record<string, string | undefined>;
   homeDir?: string;
   configPath?: string;
+  credentialsPath?: string;
   cacheDir?: string;
   cwd?: string;
   now?: () => Date;
   fetchImpl?: typeof fetch;
+  isTTY?: boolean;
+  openBrowser?: (url: string) => boolean | void;
+  sleep?: (ms: number) => Promise<void>;
   readStdinBuffer?: () => Promise<Buffer>;
   writeStdout?: (text: string) => void;
   writeStderr?: (text: string) => void;
@@ -66,6 +90,9 @@ const VALUE_FLAGS = new Set([
   '--days',
   '--horizon',
   '--url',
+  '--web',
+  '--client-name',
+  '--timeout',
 ]);
 
 const BOOLEAN_FLAGS = new Set([
@@ -79,6 +106,9 @@ const BOOLEAN_FLAGS = new Set([
   '--not-usable',
   '--preview',
   '--apply',
+  '--no-open',
+  '--dry-run',
+  '--no-create-missing',
 ]);
 
 interface ParsedArgs {
@@ -239,7 +269,7 @@ function formatHelpText(): string {
     '  perks-reminder <command> [options]',
     '',
     'Commands:',
-    '  mcp [--ledger <path>]                                  Start stdio MCP server (13 tools)',
+    '  mcp [--ledger <path>]                                  Start stdio MCP server (14 tools)',
     '  status [--expiring-days N|--expiring N] [--player P]   Show open perks, ROI, and expiring queue',
     '         [--card <id>] [--status open|completed|ignored|all] [--json]',
     '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, vx, csr")',
@@ -248,9 +278,17 @@ function formatHelpText(): string {
     '      --unused | --not-usable] [--card <id>] [--player P] [--last4 1234|12345] [--idempotency-key K] [--json]',
     '  use <benefitStatusId> [--amount N | --complete |       Update a specific benefit status by ID',
     '      --unused | --not-usable] [--idempotency-key K] [--json]',
+    '  ingest <file.json|-> [--dry-run] [--no-create-missing] One-shot structured card/benefit/statement ingest',
+    '         [--idempotency-key K] [--json]',
     '  reconcile <file.csv|file.pdf|-> [--preview|--apply]    Match & record statement credits',
     '            [--player P] [--card <id>] [--idempotency-key K] [--json]',
     '  undo [<auditId> | --list [N]] [--json]                 Inspect recent mutations or revert an auditId',
+    '  auth login [--web <url>] [--client-name <name>]        Connect Web account via browser approval',
+    '             [--no-open] [--timeout <sec>] [--json]',
+    '  auth status [--web <url>] [--json]                     Verify connected Web account & token status',
+    '  auth logout [--web <url>] [--json]                     Revoke PAT on Web & remove local credentials',
+    '  pull [--mode replace|merge] [--web <url>] [--json]     Pull Web ledger into local ledger (default: replace)',
+    '  push [--mode merge|replace] [--web <url>] [--json]     Push local ledger to Web account (default: merge)',
     '  export [--out <file>]                                  Export lossless ledger.json v2.0',
     '  import <file|-> [--mode merge|replace] [--json]        Import ledger.json v2.0 (default: merge)',
     '  ics [--days N|--horizon N] [--player P] [--out <file>] Generate expiring credits RFC 5545 .ics',
@@ -265,6 +303,127 @@ function formatHelpText(): string {
     '  -h, --help        Show this help message',
     '',
   ].join('\n');
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function formatIngestBenefitAfter(item: IngestBenefitStatusResult['benefitsUpdated'][number]): string {
+  const isNonMonetary = item.maxAmount === null || item.maxAmount === 0;
+  if (isNonMonetary) {
+    if (item.after.isNotUsable) return 'not usable (non-monetary)';
+    if (item.after.isCompleted) return 'completed (non-monetary)';
+    return 'open (non-monetary)';
+  }
+  if (item.after.isNotUsable) {
+    return `not usable (${formatUsd(item.after.usedAmount)}/${formatUsd(item.maxAmount!)})`;
+  }
+  if (item.after.isCompleted) {
+    return `completed (${formatUsd(item.after.usedAmount)}/${formatUsd(item.maxAmount!)})`;
+  }
+  return `${formatUsd(item.after.usedAmount)}/${formatUsd(item.maxAmount!)} used`;
+}
+
+function formatIngestSummary(result: IngestBenefitStatusResult, dryRun: boolean): string {
+  const modeLabel = result.replayed
+    ? 'replayed'
+    : dryRun
+      ? 'dry-run'
+      : result.applied
+        ? 'applied'
+        : 'no-op';
+  const auditNote = result.auditId ? ` (audit: ${result.auditId})` : '';
+  const lines: string[] = [
+    `Ingest (${modeLabel}) — rev ${result.revision}${auditNote}`,
+  ];
+
+  if (result.cardsCreated.length > 0) {
+    lines.push(`Cards created (${result.cardsCreated.length}):`);
+    for (const card of result.cardsCreated) {
+      const extras = [
+        card.playerLabel && !card.displayName.includes(card.playerLabel)
+          ? `[${card.playerLabel}]`
+          : '',
+        card.lastFourDigits && !card.displayName.includes(card.lastFourDigits)
+          ? `••${card.lastFourDigits}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      lines.push(
+        `  + ${card.displayName}${extras ? ` ${extras}` : ''} (${card.cyclesMaterialized} active cycles)`
+      );
+    }
+  }
+
+  if (result.cardsMatched.length > 0) {
+    lines.push(
+      `Cards matched (${result.cardsMatched.length}): ${result.cardsMatched.map((c) => c.displayName).join(', ')}`
+    );
+  }
+
+  if (result.benefitsUpdated.length > 0) {
+    lines.push(`Benefits updated (${result.benefitsUpdated.length}):`);
+    for (const b of result.benefitsUpdated) {
+      lines.push(
+        `  - ${b.cardDisplayName ?? 'Card'} · ${b.benefitDescription}: ${formatIngestBenefitAfter(b)}`
+      );
+    }
+  }
+
+  if (result.trackingModesUpdated.length > 0) {
+    lines.push(`Tracking modes updated (${result.trackingModesUpdated.length}):`);
+    for (const t of result.trackingModesUpdated) {
+      lines.push(`  - ${t.cardDisplayName ?? 'Card'} · ${t.benefitDescription} -> ${t.mode}`);
+    }
+  }
+
+  if (result.statementReconciliation) {
+    const rec = result.statementReconciliation;
+    lines.push(
+      `Statement credits: ${rec.appliedCount} applied (${formatUsd(rec.totalRecordedAmount)}), ${rec.alreadyClaimedCount} already claimed, ${rec.ambiguousCredits.length} ambiguous, ${rec.unmatchedCount} unmatched`
+    );
+  }
+
+  if (result.needsDisambiguation.length > 0) {
+    lines.push(`Needs disambiguation (${result.needsDisambiguation.length}):`);
+    for (const item of result.needsDisambiguation) {
+      if (item.kind === 'card') {
+        const cands = item.candidates
+          .map((c) => `${c.displayName} (${c.id})`)
+          .join(' | ');
+        lines.push(`  ? Card "${item.query}": ${item.reason} -> ${cands}`);
+      } else {
+        const cands = item.candidates
+          .map((c) => `${c.description} (${c.benefitStatusId ?? c.benefitCatalogKey ?? ''})`)
+          .join(' | ');
+        lines.push(
+          `  ? Benefit "${item.query}" on ${item.cardDisplayName ?? 'Card'}: ${item.reason} -> ${cands}`
+        );
+      }
+    }
+  }
+
+  if (result.unresolved.length > 0) {
+    lines.push(`Unresolved (${result.unresolved.length}):`);
+    for (const item of result.unresolved) {
+      const sugg =
+        item.suggestions.length > 0
+          ? ` (suggestions: ${item.suggestions.map((s) => s.label).join(', ')})`
+          : '';
+      lines.push(`  ! ${item.kind} "${item.query}": ${item.reason}${sugg}`);
+    }
+  }
+
+  const t = result.walletTotals;
+  lines.push(
+    `Wallet totals (${t.cardCount} cards) — Claimed: ${formatUsd(t.claimedUsd)} | Remaining: ${formatUsd(t.remainingUsd)} | Annual Fees: ${formatUsd(t.annualFeesUsd)} | Net ROI: ${formatUsd(t.netRoiUsd)} | Expiring <=30d: ${t.expiringWithin30DaysCount}`
+  );
+  if (result.auditId) {
+    lines.push(`Undo with: perks-reminder undo ${result.auditId}`);
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 function formatVersionText(): string {
@@ -290,9 +449,12 @@ export async function runCli(
   const env = runtime.env ?? process.env;
   const homeDir = runtime.homeDir;
   const configPath = runtime.configPath;
+  const credentialsPath = runtime.credentialsPath;
   const cacheDir = runtime.cacheDir;
   const cwd = runtime.cwd ?? process.cwd();
   const getNow = runtime.now ?? (() => new Date());
+  const openBrowser = runtime.openBrowser ?? openUrlInBrowser;
+  const sleep = runtime.sleep ?? defaultSleep;
 
   let jsonMode = argv.includes('--json');
 
@@ -413,6 +575,273 @@ export async function runCli(
       throw new PerksCoreError(
         PerksErrorCode.VALIDATION_ERROR,
         `Unknown config subcommand "${sub}". Expected: show, set-ledger <path>, or clear-ledger.`
+      );
+    }
+
+    if (command === 'auth') {
+      const sub = parsed.positionals[1];
+      const cliWebUrl = parsed.values.get('--web');
+
+      if (sub === 'login') {
+        const webUrl = resolveWebUrl({ cliWebUrl, env });
+        const clientNameArg = parsed.values.get('--client-name')?.trim();
+        const hostname = os.hostname();
+        const clientName =
+          clientNameArg || (hostname ? `Perks Reminder CLI (${hostname})` : 'Perks Reminder CLI');
+        const timeoutRaw = parsed.values.get('--timeout');
+        const timeoutOverrideSec =
+          timeoutRaw !== undefined ? parsePositiveInt(timeoutRaw, '--timeout') : undefined;
+
+        const start = await startCliAuth(webUrl, {
+          clientName,
+          fetchImpl: runtime.fetchImpl,
+        });
+
+        const effectiveTimeoutSec = timeoutOverrideSec ?? start.expiresIn;
+        if (jsonMode) {
+          writeStderr(
+            `${JSON.stringify({
+              status: 'pending',
+              userCode: start.userCode,
+              verificationUrl: start.verificationUrl,
+              expiresIn: start.expiresIn,
+              webUrl,
+            })}\n`
+          );
+        } else {
+          writeStdout(
+            [
+              `To connect Perks Reminder CLI to ${webUrl}:`,
+              `  Verification URL:  ${start.verificationUrl}`,
+              `  Verification Code: ${start.userCode}`,
+              '',
+              `Open the URL in your browser to sign in or create an account and approve access.`,
+              `Waiting for browser approval (expires in ${effectiveTimeoutSec}s)...`,
+              '',
+            ].join('\n')
+          );
+        }
+
+        const isInteractive = runtime.isTTY ?? Boolean(process.stdout.isTTY);
+        if (!parsed.booleans.has('--no-open') && isInteractive) {
+          openBrowser(start.verificationUrl);
+        }
+
+        const intervalMs = Math.max(250, Math.round(start.intervalSeconds * 1000));
+        const timeoutMs = effectiveTimeoutSec * 1000;
+        const startedAtMs = Date.now();
+        let accumulatedSleepMs = 0;
+
+        while (true) {
+          const poll = await pollCliAuthOnce(webUrl, start.deviceCode, {
+            fetchImpl: runtime.fetchImpl,
+          });
+
+          if (poll.status === 'approved') {
+            const savedPath = writeStoredCredentials(
+              {
+                webUrl,
+                token: poll.token,
+                tokenPrefix: poll.tokenPrefix,
+                email: poll.email,
+                name: poll.name,
+                createdAt: getNow().toISOString(),
+              },
+              { credentialsPath, env, homeDir, cwd }
+            );
+            const result = {
+              authenticated: true,
+              email: poll.email,
+              name: poll.name,
+              tokenPrefix: poll.tokenPrefix,
+              webUrl,
+            };
+            if (jsonMode) {
+              writeStdout(`${JSON.stringify(result, null, 2)}\n`);
+            } else {
+              const who = poll.name ? `${poll.email} (${poll.name})` : poll.email;
+              writeStdout(
+                `Authenticated as ${who} — token ${poll.tokenPrefix}… saved to ${savedPath}\n`
+              );
+            }
+            return 0;
+          }
+
+          if (poll.status === 'denied') {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              'CLI authorization was denied in the browser.'
+            );
+          }
+
+          if (poll.status === 'expired') {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              'CLI authorization code expired. Run "perks-reminder auth login" to try again.'
+            );
+          }
+
+          if (poll.status === 'consumed') {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              'CLI authorization code was already consumed. Run "perks-reminder auth login" to start a new login.'
+            );
+          }
+
+          if (poll.status === 'not_found') {
+            throw new PerksCoreError(
+              PerksErrorCode.NOT_FOUND,
+              'CLI authorization session not found. Run "perks-reminder auth login" to start a new login.'
+            );
+          }
+
+          const elapsedMs = Math.max(Date.now() - startedAtMs, accumulatedSleepMs);
+          const remainingMs = timeoutMs - elapsedMs;
+          if (remainingMs <= 0) {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              `Timed out waiting for browser approval after ${effectiveTimeoutSec}s. Run "perks-reminder auth login" to try again.`
+            );
+          }
+
+          const waitMs = Math.min(intervalMs, remainingMs);
+          await sleep(waitMs);
+          accumulatedSleepMs += waitMs;
+        }
+      }
+
+      if (sub === 'status') {
+        const credsPath = resolveCredentialsPath({ credentialsPath, env, homeDir, cwd });
+        const stored = readStoredCredentials({ credentialsPath, env, homeDir, cwd });
+        if (!stored) {
+          const webUrl = resolveWebUrl({ cliWebUrl, env });
+          const payload = {
+            authenticated: false,
+            valid: false,
+            webUrl,
+            credentialsPath: credsPath,
+          };
+          if (jsonMode) {
+            writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+          } else {
+            writeStdout(
+              `Not authenticated with Perks Reminder Web.\nRun "perks-reminder auth login" to connect your account.\n`
+            );
+          }
+          return 0;
+        }
+
+        const webUrl = resolveWebUrl({ cliWebUrl, env, storedWebUrl: stored.webUrl });
+        const me = await fetchCliAuthMe(webUrl, stored.token, { fetchImpl: runtime.fetchImpl });
+
+        if (me.valid) {
+          const payload = {
+            authenticated: true,
+            valid: true,
+            webUrl,
+            email: me.email || stored.email,
+            name: me.name ?? stored.name,
+            tokenName: me.tokenName,
+            tokenPrefix: me.tokenPrefix || stored.tokenPrefix,
+            scopes: me.scopes,
+            createdAt: me.createdAt || stored.createdAt,
+          };
+          if (jsonMode) {
+            writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+          } else {
+            const who = payload.name ? `${payload.email} (${payload.name})` : payload.email;
+            writeStdout(
+              [
+                `Authenticated with ${payload.webUrl}`,
+                `  Account: ${who}`,
+                `  Token:   ${payload.tokenPrefix}… (${payload.tokenName})`,
+                `  Scopes:  ${payload.scopes.join(', ') || '(none)'}`,
+                `  Status:  valid`,
+                '',
+              ].join('\n')
+            );
+          }
+          return 0;
+        }
+
+        const payload = {
+          authenticated: Boolean(me.offline),
+          valid: false,
+          ...(me.offline ? { offline: true } : {}),
+          webUrl,
+          email: stored.email,
+          name: stored.name,
+          tokenPrefix: stored.tokenPrefix,
+          scopes: [] as string[],
+          reason: me.error,
+        };
+        if (jsonMode) {
+          writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+        } else {
+          const statusLine = me.offline ? `offline (${me.error})` : `invalid/revoked (${me.error})`;
+          writeStdout(
+            [
+              `Credentials found for ${webUrl} (${stored.email}, token ${stored.tokenPrefix}…)`,
+              `  Status: ${statusLine}`,
+              me.offline ? '' : '  Run "perks-reminder auth login" to reconnect.',
+            ]
+              .filter(Boolean)
+              .join('\n') + '\n'
+          );
+        }
+        return 0;
+      }
+
+      if (sub === 'logout') {
+        const stored = readStoredCredentials({ credentialsPath, env, homeDir, cwd });
+        if (!stored) {
+          const payload = {
+            loggedOut: true,
+            remoteRevoked: false,
+            localCleared: false,
+          };
+          if (jsonMode) {
+            writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+          } else {
+            writeStdout('Already logged out (no local credentials found).\n');
+          }
+          return 0;
+        }
+
+        const webUrl = resolveWebUrl({ cliWebUrl, env, storedWebUrl: stored.webUrl });
+        const remote = await revokeCliAuthToken(webUrl, stored.token, {
+          fetchImpl: runtime.fetchImpl,
+        });
+        const removed = deleteStoredCredentials({ credentialsPath, env, homeDir, cwd });
+
+        const payload = {
+          loggedOut: true,
+          remoteRevoked: remote.revoked,
+          localCleared: removed.deleted,
+          tokenPrefix: stored.tokenPrefix,
+          webUrl,
+          ...(remote.warning ? { warning: remote.warning } : {}),
+        };
+        if (jsonMode) {
+          writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+        } else {
+          const remoteMsg = remote.revoked
+            ? `revoked token ${stored.tokenPrefix}… on ${webUrl}`
+            : 'token already revoked or unreachable remotely';
+          const lines = [
+            `Logged out (${remoteMsg}) and cleared local credentials at ${removed.credentialsPath}.`,
+          ];
+          if (remote.warning) {
+            lines.push(`Warning: ${remote.warning}`);
+          }
+          writeStdout(`${lines.join('\n')}\n`);
+        }
+        return 0;
+      }
+
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        `Unknown auth subcommand "${sub ?? ''}". Expected: login, status, or logout.`
       );
     }
 
@@ -543,8 +972,20 @@ export async function runCli(
             const playerTag = item.playerLabel ? `[${item.playerLabel}] ` : '';
             const slowTag = item.slowPosting ? ' [slow-posting 7d]' : '';
             const sunsetTag = item.sunsetAfter ? ` [last chance: ${item.sunsetAfter}]` : '';
+            const isNonMonetary = item.maxAmount === null || item.maxAmount === 0;
+            const progressText = isNonMonetary
+              ? item.isNotUsable
+                ? 'not usable (non-monetary)'
+                : item.isCompleted
+                  ? 'completed (non-monetary)'
+                  : 'open (non-monetary)'
+              : item.isNotUsable
+                ? `not usable (used ${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)})`
+                : item.isCompleted
+                  ? `completed (${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)})`
+                  : `${formatUsd(item.remainingAmount)} left (used ${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)})`;
             lines.push(
-              `- ${playerTag}${cardTag} · ${item.description}: ${formatUsd(item.remainingAmount)} left (used ${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)}) — safe by ${item.safeByDate} (${item.daysUntilCycleEnd}d left)${slowTag}${sunsetTag}`
+              `- ${playerTag}${cardTag} · ${item.description}: ${progressText} — safe by ${item.safeByDate} (${item.daysUntilCycleEnd}d left)${slowTag}${sunsetTag}`
             );
           }
         }
@@ -982,6 +1423,195 @@ export async function runCli(
         writeStdout(`${JSON.stringify(result, null, 2)}\n`);
       } else {
         writeStdout(result.ics);
+      }
+      return 0;
+    }
+
+    if (command === 'ingest') {
+      const fileArg = parsed.positionals[1];
+      const canReadImplicitStdin =
+        !fileArg && (runtime.readStdinBuffer !== undefined || !process.stdin.isTTY);
+      if (!fileArg && !canReadImplicitStdin) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Usage: perks-reminder ingest <file.json|-> [--dry-run] [--no-create-missing] [--idempotency-key <key>] [--ledger <path>] [--json]'
+        );
+      }
+
+      let rawText: string;
+      if (!fileArg || fileArg === '-') {
+        rawText = (await readStdin()).toString('utf8');
+      } else {
+        const resolvedFile = expandUserPath(fileArg, { homeDir, cwd });
+        try {
+          rawText = fs.readFileSync(resolvedFile, 'utf8');
+        } catch (error) {
+          throw new PerksCoreError(
+            PerksErrorCode.NOT_FOUND,
+            `Failed to read ingest file ${resolvedFile}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
+
+      if (!rawText.trim()) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Ingest input is empty; provide a valid JSON payload.'
+        );
+      }
+
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch (error) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          `Ingest input is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+
+      const validated = IngestBenefitStatusInputSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          `Invalid ingest payload: ${validated.error.issues[0]?.message ?? 'schema mismatch'}`,
+          { details: { issues: validated.error.issues } }
+        );
+      }
+
+      const dryRun = parsed.booleans.has('--dry-run') ? true : validated.data.dryRun;
+      const createMissingCards = parsed.booleans.has('--no-create-missing')
+        ? false
+        : validated.data.createMissingCards;
+      const idempotencyKey =
+        parsed.values.get('--idempotency-key') ?? validated.data.idempotencyKey;
+
+      const result = await ingestBenefitStatus(repo, catalog, {
+        ...validated.data,
+        dryRun,
+        createMissingCards,
+        idempotencyKey,
+        audit: {
+          actor: 'human',
+          toolName: 'ingest_benefit_status',
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        },
+        now: getNow(),
+      });
+
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(result, null, 2)}\n`);
+      } else {
+        writeStdout(formatIngestSummary(result, Boolean(dryRun)));
+      }
+      return 0;
+    }
+
+    if (command === 'pull') {
+      const modeRaw = parsed.values.get('--mode') ?? 'replace';
+      if (modeRaw !== 'replace' && modeRaw !== 'merge') {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          `Invalid --mode "${modeRaw}"; expected replace or merge.`
+        );
+      }
+
+      const stored = readStoredCredentials({ credentialsPath, env, homeDir, cwd });
+      if (!stored) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Not authenticated with Perks Reminder Web. Run "perks-reminder auth login" first.'
+        );
+      }
+
+      const webUrl = resolveWebUrl({
+        cliWebUrl: parsed.values.get('--web'),
+        env,
+        storedWebUrl: stored.webUrl,
+      });
+
+      const remoteDoc = await pullRemoteLedgerV2(webUrl, stored.token, {
+        fetchImpl: runtime.fetchImpl,
+      });
+
+      const result = await importLedgerV2(repo, remoteDoc, modeRaw as ImportLedgerMode, {
+        actor: 'human',
+        toolName: 'pull_ledger_v2',
+      });
+
+      const payload = {
+        synced: true,
+        direction: 'pull' as const,
+        webUrl,
+        mode: result.mode,
+        ledgerPath: resolvedLedger.ledgerPath,
+        revision: result.revision,
+        counts: result.counts,
+      };
+
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+      } else {
+        writeStdout(
+          `Pulled ledger from ${webUrl} (${result.mode}) -> ${resolvedLedger.ledgerPath} (rev ${result.revision}: ${result.counts.cards} cards, ${result.counts.benefitStatuses} statuses, ${result.counts.trackingPreferences} tracking prefs, ${result.counts.customBenefits} custom benefits, ${result.counts.statementClaims} claims)\n`
+        );
+      }
+      return 0;
+    }
+
+    if (command === 'push') {
+      const modeRaw = parsed.values.get('--mode') ?? 'merge';
+      if (modeRaw !== 'merge' && modeRaw !== 'replace') {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          `Invalid --mode "${modeRaw}"; expected merge or replace.`
+        );
+      }
+
+      const stored = readStoredCredentials({ credentialsPath, env, homeDir, cwd });
+      if (!stored) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Not authenticated with Perks Reminder Web. Run "perks-reminder auth login" first.'
+        );
+      }
+
+      const webUrl = resolveWebUrl({
+        cliWebUrl: parsed.values.get('--web'),
+        env,
+        storedWebUrl: stored.webUrl,
+      });
+
+      const localDoc = await exportLedgerV2(repo);
+      const pushResp = await pushLocalLedgerV2(
+        webUrl,
+        stored.token,
+        localDoc,
+        modeRaw as ImportLedgerMode,
+        { fetchImpl: runtime.fetchImpl }
+      );
+
+      const payload = {
+        synced: true,
+        direction: 'push' as const,
+        webUrl,
+        mode: pushResp.result.mode,
+        ledgerPath: resolvedLedger.ledgerPath,
+        localRevision: localDoc.revision,
+        result: pushResp.result,
+      };
+
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(payload, null, 2)}\n`);
+      } else {
+        const r = pushResp.result;
+        const lines = [
+          `Pushed ledger to ${webUrl} (${r.mode}): ${r.cardsCreated} card(s) created, ${r.cardsUpdated} updated, ${r.benefitStatusesUpserted} benefit status(es), ${r.trackingPreferencesUpserted} tracking pref(s), ${r.customBenefitsUpserted} custom benefit(s), ${r.statementClaimsUpserted} statement claim(s)`,
+        ];
+        if (r.skippedUnknownCatalogKeys.length > 0) {
+          lines.push(`Skipped unknown catalog keys: ${r.skippedUnknownCatalogKeys.join(', ')}`);
+        }
+        writeStdout(`${lines.join('\n')}\n`);
       }
       return 0;
     }

@@ -2,9 +2,8 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
 import { revalidatePath } from 'next/cache';
-import { authOptions } from '@/lib/auth';
+import { resolveRequestUser } from '@/lib/cli-auth';
 import { prisma } from '@/lib/prisma';
 import {
   importUserLedgerV2,
@@ -42,9 +41,9 @@ function isBlobLike(value: unknown): value is Blob & { name?: string } {
 }
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const authUser = await resolveRequestUser(request, { requiredScope: 'ledger:write' });
 
-  if (!session?.user?.id) {
+  if (!authUser) {
     return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });
   }
 
@@ -131,7 +130,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const result = await importUserLedgerV2(prisma, session.user.id, rawDocument, mode);
+    const result = await importUserLedgerV2(prisma, authUser.userId, rawDocument, mode);
 
     revalidatePath('/');
     revalidatePath('/cards');

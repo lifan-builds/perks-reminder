@@ -5,10 +5,15 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { buildAuthPathWithCallback, sanitizeCallbackUrl } from '@/lib/auth-redirect';
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get('callbackUrl'));
+  const signInHref = buildAuthPathWithCallback('/auth/signin', callbackUrl);
+  const signUpHref = buildAuthPathWithCallback('/auth/signup', callbackUrl);
+  const returningToCliAuth = callbackUrl.startsWith('/auth/cli');
   const [verification, setVerification] = useState<{
     token: string;
     status: 'success' | 'error';
@@ -74,12 +79,17 @@ function VerifyEmailContent() {
             <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
               Email Verified!
             </h2>
-            <p className="mb-6 text-gray-600 dark:text-gray-400">{message}</p>
+            <p className="mb-6 text-gray-600 dark:text-gray-400">
+              {message}
+              {returningToCliAuth
+                ? ' Sign in below to return and approve CLI access.'
+                : ''}
+            </p>
             <Link
-              href="/auth/signin"
+              href={signInHref}
               className="inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
             >
-              Sign In
+              {returningToCliAuth ? 'Sign In & Continue to CLI Approval' : 'Sign In'}
             </Link>
           </div>
         )}
@@ -97,14 +107,14 @@ function VerifyEmailContent() {
             <p className="mb-6 text-gray-600 dark:text-gray-400">{message}</p>
             <div className="space-y-3">
               <Link
-                href="/auth/signup"
+                href={signUpHref}
                 className="inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
               >
                 Try signing up again
               </Link>
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 or{' '}
-                <Link href="/auth/signin" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
+                <Link href={signInHref} className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
                   sign in
                 </Link>{' '}
                 if you already have an account

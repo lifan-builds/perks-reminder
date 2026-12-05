@@ -1,0 +1,32 @@
+# Perks Reminder
+
+> Open-source credit card benefits ledger built for AI agents and humans. Tracks recurring statement credits, reset windows, P1/P2 household wallets, and annual-fee ROI across Local (`ledger.json` + stdio MCP/CLI) and Web — with zero bank logins.
+
+## Primary Agent Docs
+
+- [Agent Onboarding Runbook](https://www.perks-reminder.com/onboarding.md): Step-by-step setup flow for installing `perks-reminder`, browser-approved Web sign-in/sign-up (`perks-reminder auth login`), and one-shot wallet ingestion (`ingest_benefit_status`).
+- [Static Card & Benefit Catalog JSON](https://www.perks-reminder.com/catalog.json): Full ETag-cacheable catalog of supported credit cards, benefits, lifecycle metadata (`sunsetAfter`, `upcomingChanges`), and usage guides (Apache-2.0, zero auth).
+- [Agent Skill Specification (SKILL.md)](https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/SKILL.md): Portable skill covering all 14 MCP tools, single-call write discipline, statement reconciliation, and `.ics` calendar export.
+- [Tool & CLI Cheatsheet](https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/references/tool-cheatsheet.md): Exact parameter schemas, error codes, and CLI subcommands.
+
+## Local CLI & Stdio MCP
+
+- Package: `perks-reminder` (npm, Apache-2.0) backed by `@perks-reminder/core`
+- Start stdio MCP server: `npx -y perks-reminder mcp`
+- Core CLI commands:
+  - `perks-reminder auth login` — Browser-approved sign-in or sign-up (issues scoped Personal Access Token, never asks for passwords in chat)
+  - `perks-reminder auth status` — Show connected Web account & token prefix
+  - `perks-reminder auth logout` — Revoke the active CLI Personal Access Token
+  - `perks-reminder pull` / `perks-reminder push` — Lossless `ledger.json` v2.0 sync with Perks Reminder Web
+  - `perks-reminder ingest` — One-shot structured ingestion of cards, perk usage, tracking modes, and statement credits
+  - `perks-reminder status --json` — Wallet summary, expiring credits, and annual-fee ROI
+  - `perks-reminder ics` — Export RFC 5545 calendar reminders with posting-lag buffers
+  - `perks-reminder catalog refresh` — Refresh ETag-cached local catalog from `/catalog.json`
+
+## Web Sync & Token Endpoints
+
+- Device-browser auth: `POST /api/auth/cli/start`, `POST /api/auth/cli/poll`, `GET /api/auth/cli/me`, `POST /api/auth/cli/logout`
+- Browser approval page: `https://www.perks-reminder.com/auth/cli`
+- Lossless ledger v2.0 sync (Bearer PAT `Authorization: Bearer pr_pat_...` or browser session): `GET /api/ledger/export`, `POST /api/ledger/import`
+- Web Agent Settings & Token Revocation: `https://www.perks-reminder.com/settings/agents`
+- Source repository: `https://github.com/lifan-builds/perks-reminder`

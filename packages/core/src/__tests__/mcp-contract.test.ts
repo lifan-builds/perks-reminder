@@ -64,8 +64,8 @@ async function createConnectedMcpHarness(nowIso = '2026-12-05T12:00:00.000Z') {
   return { client, server, repo, catalog, callTool, close };
 }
 
-describe('@perks-reminder/core 13-tool MCP contract', () => {
-  it('exposes exact serverInfo attribution and all 13 tools with 1:1 annotations', async () => {
+describe('@perks-reminder/core 14-tool MCP contract', () => {
+  it('exposes exact serverInfo attribution and all 14 tools with 1:1 annotations', async () => {
     const harness = await createConnectedMcpHarness();
     try {
       const serverVersion = harness.client.getServerVersion();
@@ -76,7 +76,7 @@ describe('@perks-reminder/core 13-tool MCP contract', () => {
 
       const { tools } = await harness.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
-      expect(tools).toHaveLength(13);
+      expect(tools).toHaveLength(14);
 
       const byName = new Map(tools.map((t) => [t.name, t.annotations]));
       const expectedAnnotations: Record<
@@ -96,6 +96,7 @@ describe('@perks-reminder/core 13-tool MCP contract', () => {
         reconcile_statement_lines: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         export_expiring_ics: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         undo_audit_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        ingest_benefit_status: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       };
 
       for (const [name, expected] of Object.entries(expectedAnnotations)) {
@@ -460,6 +461,92 @@ describe('@perks-reminder/core 13-tool MCP contract', () => {
       });
       expect(badEventCal.isError).toBe(true);
       expect(badEventCal.data.error.code).toBe('VALIDATION_ERROR');
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('executes ingest_benefit_status over MCP InMemoryTransport with idempotencyKey replay and single-audit undo', async () => {
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
+    try {
+      const ingest1 = await harness.callTool('ingest_benefit_status', {
+        cards: [
+          {
+            card: 'Amex Plat',
+            lastFourDigits: '10001',
+            openedDate: '2024-06-15',
+            playerLabel: 'P1',
+            benefits: [
+              { benefit: 'Monthly Uber Cash', trackingMode: 'AUTO_CLAIM' },
+              { benefit: 'Equinox', trackingMode: 'IGNORE' },
+              { benefit: 'Saks', status: 'completed' },
+              { benefit: 'Resy', usedAmount: 40 },
+            ],
+          },
+          {
+            card: 'Hilton Aspire',
+            lastFourDigits: '30003',
+            benefits: [
+              { benefit: 'Annual Free Night Reward', status: 'completed' },
+            ],
+          },
+        ],
+        statementLines: [
+          {
+            postedDate: '2026-12-03',
+            description: 'AMEX AIRLINE FEE CREDIT',
+            amount: 200,
+            cardDigitsHint: '10001',
+          },
+        ],
+        idempotencyKey: 'mcp-ingest-onboard-1',
+      });
+
+      expect(ingest1.isError).toBe(false);
+      expect(ingest1.data.applied).toBe(true);
+      expect(ingest1.data.replayed).toBe(false);
+      expect(ingest1.data.auditId).toMatch(/^aud_/);
+      expect(ingest1.data.revision).toBe(1);
+      expect(ingest1.data.cardsCreated).toHaveLength(2);
+      expect(ingest1.data.cardsMatched).toHaveLength(0);
+      expect(ingest1.data.trackingModesUpdated).toHaveLength(2);
+      expect(ingest1.data.benefitsUpdated).toHaveLength(3);
+      expect(ingest1.data.statementReconciliation.appliedCount).toBe(1);
+      expect(ingest1.data.statementReconciliation.totalRecordedAmount).toBe(200);
+      expect(ingest1.data.needsDisambiguation).toEqual([]);
+      expect(ingest1.data.unresolved).toEqual([]);
+      // $15 Monthly Uber Cash (AUTO) + $50 Saks + $40 Resy + $200 Airline Fee = $305
+      expect(ingest1.data.walletTotals.cardCount).toBe(2);
+      expect(ingest1.data.walletTotals.claimedUsd).toBe(305);
+
+      // Idempotent replay
+      const ingestReplay = await harness.callTool('ingest_benefit_status', {
+        cards: [{ card: 'Amex Plat', lastFourDigits: '10001' }],
+        idempotencyKey: 'mcp-ingest-onboard-1',
+      });
+      expect(ingestReplay.isError).toBe(false);
+      expect(ingestReplay.data.replayed).toBe(true);
+      expect(ingestReplay.data.auditId).toBe(ingest1.data.auditId);
+      expect(ingestReplay.data.revision).toBe(1);
+      expect(ingestReplay.data.cardsCreated).toHaveLength(2);
+
+      // Single undo_audit_entry reverts created cards, statuses, tracking modes, AND statement claims
+      const undone = await harness.callTool('undo_audit_entry', {
+        auditId: ingest1.data.auditId,
+      });
+      expect(undone.isError).toBe(false);
+      expect(undone.data.undoneAuditId).toBe(ingest1.data.auditId);
+
+      const postUndoSummary = await harness.callTool('get_wallet_summary', { status: 'all' });
+      expect(postUndoSummary.isError).toBe(false);
+      expect(postUndoSummary.data.isEmpty).toBe(true);
+      expect(postUndoSummary.data.cards).toEqual([]);
+
+      const exported = await harness.repo.exportLedgerV2();
+      expect(exported.cards).toEqual([]);
+      expect(exported.benefitStatuses).toEqual([]);
+      expect(exported.trackingPreferences).toEqual([]);
+      expect(exported.statementClaims).toEqual([]);
     } finally {
       await harness.close();
     }

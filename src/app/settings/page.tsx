@@ -9,6 +9,7 @@ import { Metadata } from 'next';
 import {
   BellIcon,
   ArrowDownTrayIcon,
+  CommandLineIcon,
   CreditCardIcon,
   UserCircleIcon,
   ShieldCheckIcon,
@@ -74,6 +75,13 @@ export default async function SettingsPage() {
   }
 
   const settingsItems = [
+    {
+      href: '/settings/agents',
+      icon: <CommandLineIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
+      title: 'Agents & CLI',
+      badge: 'New',
+      description: 'Copy agent setup prompts, MCP configs, and manage CLI Personal Access Tokens.',
+    },
     {
       href: '/settings/notifications',
       icon: <BellIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,

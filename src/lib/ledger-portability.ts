@@ -462,18 +462,150 @@ export async function importUserLedgerV2(
           })
         : [];
     const ownedCardById = new Map(existingOwnedCards.map((c) => [c.id, c]));
+    const exactMatchedOwnedIds = new Set(
+      resolvedCards
+        .map((entry) => entry.incoming.id)
+        .filter((id) => ownedCardById.has(id))
+    );
+    const incomingCountByPredefinedId = new Map<string, number>();
+    const unresolvedDigitsPlayerCount = new Map<string, number>();
+    const unresolvedDigitsAnyPlayerCount = new Map<string, number>();
+    const unresolvedNickPlayerCount = new Map<string, number>();
+    const unresolvedNickAnyPlayerCount = new Map<string, number>();
+    const unresolvedUniqueCopyCount = new Map<string, number>();
+    const bump = (map: Map<string, number>, key: string) => {
+      map.set(key, (map.get(key) ?? 0) + 1);
+    };
+
+    for (const entry of resolvedCards) {
+      const pId = entry.predefinedCard.id;
+      bump(incomingCountByPredefinedId, pId);
+      if (mode !== 'merge' || exactMatchedOwnedIds.has(entry.incoming.id)) {
+        continue;
+      }
+      const digits = entry.normalizedDigits;
+      const lowerNick = entry.incoming.nickname?.trim().toLowerCase() || null;
+      const player = entry.normalizedPlayer;
+      if (digits) {
+        bump(unresolvedDigitsPlayerCount, `${pId}|${digits}|${player ?? ''}`);
+        bump(unresolvedDigitsAnyPlayerCount, `${pId}|${digits}`);
+      } else if (lowerNick) {
+        bump(unresolvedNickPlayerCount, `${pId}|${lowerNick}|${player ?? ''}`);
+        bump(unresolvedNickAnyPlayerCount, `${pId}|${lowerNick}`);
+      } else {
+        bump(unresolvedUniqueCopyCount, `${pId}|${player ?? ''}`);
+      }
+    }
+
+    const playersConflict = (a: string | null, b: string | null): boolean =>
+      a !== null && b !== null && a !== b;
+
+    const claimedOwnedCardIds = new Set<string>();
     const cardIdMap = new Map<string, string>();
 
     for (const entry of resolvedCards) {
       const { incoming, predefinedCard, normalizedDigits, normalizedPlayer } = entry;
-      const existing = ownedCardById.get(incoming.id);
+      const normalizedNickname = incoming.nickname?.trim() || null;
+
+      let existing =
+        ownedCardById.get(incoming.id) && !claimedOwnedCardIds.has(incoming.id)
+          ? ownedCardById.get(incoming.id)
+          : undefined;
+
+      // In merge mode, if a local-first card (`crd_...`) was pushed before, match the
+      // unique unclaimed Web card by natural key so repeated `perks-reminder push` never
+      // creates duplicate cards. Never merge across conflicting non-null playerLabels
+      // (e.g. shared-digits Visa/MC AU cards or shared nicknames across P1/P2) and never
+      // claim when >1 unresolved incoming cards collide on the same natural key.
+      if (!existing && mode === 'merge') {
+        const unclaimedSameProduct = existingOwnedCards.filter(
+          (c) =>
+            !claimedOwnedCardIds.has(c.id) &&
+            !exactMatchedOwnedIds.has(c.id) &&
+            c.predefinedCardId === predefinedCard.id
+        );
+
+        const pickSingleCompatibleByPlayer = (
+          candidates: typeof unclaimedSameProduct,
+          allowNullFallback: boolean
+        ) => {
+          const nonConflicting = candidates.filter(
+            (c) => !playersConflict(normalizePlayerLabel(c.playerLabel), normalizedPlayer)
+          );
+          const exactPlayer = nonConflicting.filter(
+            (c) => normalizePlayerLabel(c.playerLabel) === normalizedPlayer
+          );
+          if (exactPlayer.length === 1) return exactPlayer[0];
+          if (exactPlayer.length > 1) return undefined;
+          if (allowNullFallback && nonConflicting.length === 1) {
+            return nonConflicting[0];
+          }
+          return undefined;
+        };
+
+        if (normalizedDigits) {
+          const sameDigitsPlayerCount =
+            unresolvedDigitsPlayerCount.get(
+              `${predefinedCard.id}|${normalizedDigits}|${normalizedPlayer ?? ''}`
+            ) ?? 0;
+          const sameDigitsAnyPlayerCount =
+            unresolvedDigitsAnyPlayerCount.get(`${predefinedCard.id}|${normalizedDigits}`) ?? 0;
+
+          if (sameDigitsPlayerCount === 1) {
+            const byDigits = unclaimedSameProduct.filter(
+              (c) => (c.lastFourDigits?.trim() || null) === normalizedDigits
+            );
+            existing = pickSingleCompatibleByPlayer(
+              byDigits,
+              sameDigitsAnyPlayerCount === 1
+            );
+          }
+        } else if (normalizedNickname) {
+          const lowerNick = normalizedNickname.toLowerCase();
+          const sameNickPlayerCount =
+            unresolvedNickPlayerCount.get(
+              `${predefinedCard.id}|${lowerNick}|${normalizedPlayer ?? ''}`
+            ) ?? 0;
+          const sameNickAnyPlayerCount =
+            unresolvedNickAnyPlayerCount.get(`${predefinedCard.id}|${lowerNick}`) ?? 0;
+
+          if (sameNickPlayerCount === 1) {
+            const byNick = unclaimedSameProduct.filter(
+              (c) =>
+                (c.lastFourDigits?.trim() || null) === null &&
+                (c.nickname?.trim().toLowerCase() || null) === lowerNick
+            );
+            existing = pickSingleCompatibleByPlayer(
+              byNick,
+              sameNickAnyPlayerCount === 1
+            );
+          }
+        } else if (
+          incomingCountByPredefinedId.get(predefinedCard.id) === 1 &&
+          (unresolvedUniqueCopyCount.get(`${predefinedCard.id}|${normalizedPlayer ?? ''}`) ?? 0) === 1
+        ) {
+          const byUniqueCopy = unclaimedSameProduct.filter(
+            (c) =>
+              (c.lastFourDigits?.trim() || null) === null &&
+              (c.nickname?.trim() || null) === null &&
+              normalizePlayerLabel(c.playerLabel) === normalizedPlayer
+          );
+          if (byUniqueCopy.length === 1) {
+            existing = byUniqueCopy[0];
+          }
+        }
+      }
+
+      if (existing) {
+        claimedOwnedCardIds.add(existing.id);
+      }
 
       const cardData = {
         name: predefinedCard.name,
         issuer: predefinedCard.issuer,
         predefinedCardId: predefinedCard.id,
         productKey: predefinedCard.productKey,
-        nickname: incoming.nickname?.trim() || null,
+        nickname: normalizedNickname,
         playerLabel: normalizedPlayer,
         lastFourDigits: normalizedDigits,
         openedDate: incoming.openedDate ? parseIsoDateOnly(incoming.openedDate) : null,
