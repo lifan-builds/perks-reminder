@@ -1,38 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-'use client';
-
-import { useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ArrowRightIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
-import { AMEX_READER_SETUP_PATH } from '@/lib/amex-benefit-reader/public-links';
-import { getLoyaltySwitchUrl } from '@/lib/site';
-
-const emptySubscribe = () => () => {};
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
 
 const Footer = () => {
-  const pathname = usePathname();
-  const hostname = useSyncExternalStore(
-    emptySubscribe,
-    () => window.location.hostname,
-    () => null,
-  );
-  const isLoyaltyContext =
-    hostname === null ? null : pathname.startsWith('/loyalty') || hostname.includes('loyalty.');
   const currentYear = new Date().getFullYear();
 
   const footerLinks = {
     product: [
       { name: 'Benefits', href: '/benefits' },
       { name: 'Cards', href: '/cards' },
-      { name: 'Loyalty Programs', href: '/loyalty' },
-      { name: 'How It Works', href: '/guide' },
-      { name: 'Amex reader setup', href: AMEX_READER_SETUP_PATH },
+      { name: 'Card Calendar', href: '/cards/calendar' },
     ],
     settings: [
       { name: 'Notifications', href: '/settings/notifications' },
+      { name: 'Benefit Tracking', href: '/settings/benefit-tracking' },
       { name: 'Import/Export Data', href: '/settings/data' },
     ],
     legal: [
@@ -42,7 +25,6 @@ const Footer = () => {
     community: [
       { name: 'GitHub', href: 'https://github.com/lifan-builds/perks-reminder', external: true },
       { name: 'Report an Issue', href: 'https://github.com/lifan-builds/perks-reminder/issues', external: true },
-      { name: 'Contact', href: '/contact' },
     ],
   };
 
@@ -56,7 +38,7 @@ const Footer = () => {
               <span>Perks Reminder</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
-              Track credits, reset windows, annual fees, and loyalty expirations without connecting bank credentials.
+              Track credit card perks, reset windows, and annual fee ROI without connecting bank credentials.
             </p>
             <a
               href="https://coff.ee/fantasy_c"
@@ -72,17 +54,6 @@ const Footer = () => {
           <div>
             <h3 className="mb-4 text-sm font-semibold text-foreground">Product</h3>
             <ul className="space-y-3">
-              {isLoyaltyContext !== null && (
-                <li>
-                  <a
-                    href={getLoyaltySwitchUrl(isLoyaltyContext)}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground transition-colors hover:text-muted-foreground"
-                  >
-                    {isLoyaltyContext ? 'Credit Card Benefits' : 'Loyalty Points'}
-                    <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </li>
-              )}
               {footerLinks.product.map((link) => (
                 <li key={link.name}>
                   <Link href={link.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -124,21 +95,15 @@ const Footer = () => {
             <ul className="space-y-3">
               {footerLinks.community.map((link) => (
                 <li key={link.name}>
-                  {link.external ? (
-                    <a
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {link.name}
-                      <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <Link href={link.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                      {link.name}
-                    </Link>
-                  )}
+                  <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {link.name}
+                    <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
                 </li>
               ))}
             </ul>

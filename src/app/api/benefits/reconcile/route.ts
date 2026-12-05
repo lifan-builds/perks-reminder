@@ -9,10 +9,6 @@ import { prisma } from '@/lib/prisma';
 import { extractTextFromPdfBuffer } from '@/lib/statement-reconciler/pdf-text';
 import { isValidIsoCalendarDate } from '@/lib/statement-reconciler/parser';
 import {
-  extractTextFromScreenshot,
-  isScreenshotMimeType,
-} from '@/lib/statement-reconciler/vision-ocr';
-import {
   applyStatementReconciliationClaims,
   previewStatementReconciliationForUser,
 } from '@/lib/statement-reconciler/service';
@@ -20,7 +16,7 @@ import type { StatementSourceFormat } from '@/lib/statement-reconciler/types';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB binary upload cap (PDF / screenshots)
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB binary upload cap (PDF)
 const MAX_STATEMENT_TEXT_CHARS = 1_000_000; // 1 MB text cap for pasted text & non-PDF text files
 
 const postedDateSchema = z
@@ -58,7 +54,7 @@ const jsonPreviewSchema = z.object({
     .string()
     .min(1, 'Paste statement lines or upload a file to reconcile.')
     .max(MAX_STATEMENT_TEXT_CHARS, 'Statement text exceeds 1 MB limit.'),
-  sourceFormat: z.enum(['csv', 'pdf', 'text', 'image']).optional(),
+  sourceFormat: z.enum(['csv', 'pdf', 'text']).optional(),
   fileName: z.string().max(255).nullable().optional(),
   playerFilter: z.string().max(50).nullable().optional(),
   creditCardId: z.string().max(64).nullable().optional(),
@@ -128,19 +124,6 @@ export async function POST(request: Request) {
             );
           }
           extractedText = [pdfText, extractedText].filter(Boolean).join('\n');
-        } else if (isScreenshotMimeType(mime, fileName)) {
-          sourceFormat = 'image';
-          const ocr = await extractTextFromScreenshot(buffer, mime, fileName);
-          if (!ocr.ok) {
-            if (!extractedText) {
-              return NextResponse.json(
-                { error: ocr.message, code: ocr.code },
-                { status: ocr.code === 'VISION_UNCONFIGURED' ? 422 : 502 }
-              );
-            }
-          } else {
-            extractedText = [ocr.text, extractedText].filter(Boolean).join('\n');
-          }
         } else {
           if (buffer.byteLength > MAX_STATEMENT_TEXT_CHARS) {
             return NextResponse.json(

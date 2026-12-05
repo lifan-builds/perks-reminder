@@ -13,10 +13,6 @@ import {
   insertMissingBenefitStatuses,
 } from '@/lib/cron/check-benefits';
 import { claimWindowEntryAutoClaims } from '@/lib/benefit-tracking-preferences';
-import {
-  amexSyncAuditRetentionCutoff,
-  deleteExpiredAmexSyncRowAudits,
-} from '@/lib/amex-sync/repository';
 import { classifyGlobalBenefitCategoryRepairAuthority } from '@/lib/global-benefit-category-repair-authority';
 import type { GlobalBenefitDefinition, GlobalCardDefinition } from '@/lib/global-benefit-migration';
 
@@ -373,10 +369,6 @@ async function runCheckBenefitsLogic(dryRun = false) {
     const windowEntryAutoClaims = dryRun
       ? 0
       : await claimWindowEntryAutoClaims(prisma, now);
-
-    const amexSyncAuditsDeleted = dryRun
-      ? 0
-      : await deleteExpiredAmexSyncRowAudits(amexSyncAuditRetentionCutoff(now));
     const durationMs = Date.now() - startMs;
 
     return NextResponse.json({
@@ -391,7 +383,6 @@ async function runCheckBenefitsLogic(dryRun = false) {
       validationWarnings: plan.warnings.length,
       cycleDiscrepancies: cycleDiscrepancies.length,
       windowEntryAutoClaims,
-      amexSyncAuditsDeleted,
       fetchMs,
       durationMs,
       timestamp: now.toISOString(),

@@ -5,10 +5,6 @@ import { calculateBenefitCycle } from '@/lib/benefit-cycle';
 import { globalDefinitionFingerprint } from '@/lib/global-benefit-migration';
 import { prisma } from '@/lib/prisma';
 import { insertMissingBenefitStatuses } from '@/lib/cron/check-benefits';
-import {
-  amexSyncAuditRetentionCutoff,
-  deleteExpiredAmexSyncRowAudits,
-} from '@/lib/amex-sync/repository';
 import { NextResponse } from 'next/server';
 import { GET, POST } from '../route';
 
@@ -30,11 +26,6 @@ jest.mock('@/lib/benefit-cycle', () => ({
   calculateOneTimeBenefitLifetime: jest.fn(),
 }));
 
-jest.mock('@/lib/amex-sync/repository', () => ({
-  amexSyncAuditRetentionCutoff: jest.fn(),
-  deleteExpiredAmexSyncRowAudits: jest.fn(),
-}));
-
 jest.mock('next/server', () => ({
   NextResponse: {
     json: jest.fn((data: unknown, init?: { status?: number }) => ({
@@ -51,7 +42,6 @@ const mockTrackingPreferenceFindMany = prisma.benefitTrackingPreference.findMany
 const mockPredefinedBenefitFindMany = prisma.predefinedBenefit.findMany as jest.Mock;
 const mockBenefitFindMany = prisma.benefit.findMany as jest.Mock;
 const mockCalculateBenefitCycle = calculateBenefitCycle as jest.Mock;
-const mockDeleteExpiredAudits = deleteExpiredAmexSyncRowAudits as jest.Mock;
 const utcDate = (year: number, month: number, day: number) =>
   new Date(Date.UTC(year, month - 1, day));
 
@@ -183,8 +173,6 @@ describe('/api/cron/check-benefits', () => {
       cycleStartDate: utcDate(2026, 7, 1),
       cycleEndDate: new Date('2026-07-31T23:59:59.999Z'),
     });
-    (amexSyncAuditRetentionCutoff as jest.Mock).mockReturnValue(utcDate(2026, 4, 1));
-    mockDeleteExpiredAudits.mockResolvedValue(0);
   });
 
   afterEach(() => {
@@ -253,7 +241,6 @@ describe('/api/cron/check-benefits', () => {
       standardDefinitionsProcessed: 0,
       customAndLegacyDefinitionsProcessed: 0,
     });
-    expect(mockDeleteExpiredAudits).toHaveBeenCalledTimes(1);
   });
 
   it('plans standard and custom sources and persists them insert-only', async () => {
@@ -366,7 +353,7 @@ describe('/api/cron/check-benefits', () => {
       .toEqual(['card-1', 'card-2']);
   });
 
-  it('dry-runs without writing statuses or deleting audit rows', async () => {
+  it('dry-runs without writing statuses', async () => {
     mockQueryRaw
       .mockResolvedValueOnce([standardDefinition()])
       .mockResolvedValueOnce([]);
@@ -381,7 +368,6 @@ describe('/api/cron/check-benefits', () => {
       rowsInserted: 1,
     });
     expect(mockCreateMany).not.toHaveBeenCalled();
-    expect(mockDeleteExpiredAudits).not.toHaveBeenCalled();
   });
 
   it('returns 500 when a source query fails', async () => {

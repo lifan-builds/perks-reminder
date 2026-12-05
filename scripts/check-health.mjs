@@ -17,12 +17,9 @@ const DEFAULT_BASE_URL = 'https://www.perks-reminder.com';
 const CHECKS = [
   { path: '/api/monitoring/health', kind: 'health', budgetMs: 1000, cacheable: false },
   { path: '/', kind: 'html', budgetMs: 400, cacheable: true },
-  { path: '/expiring', kind: 'html', budgetMs: 400, cacheable: true },
-  { path: '/cards/browse', kind: 'html', budgetMs: 400, cacheable: true },
-  { path: '/cards/browse/American%20Express%20Platinum%20Card', kind: 'html', budgetMs: 400, cacheable: true },
-  { path: '/benefits/how-to-use', kind: 'html', budgetMs: 400, cacheable: true },
-  { path: '/api/predefined-cards', kind: 'json', budgetMs: 400, cacheable: true },
-  { path: '/api/search?q=amex', kind: 'json', budgetMs: 400, cacheable: true },
+  { path: '/landing', kind: 'html', budgetMs: 400, cacheable: true },
+  { path: '/privacy', kind: 'html', budgetMs: 400, cacheable: true },
+  { path: '/terms', kind: 'html', budgetMs: 400, cacheable: true },
 ];
 
 function parseArgs(argv) {

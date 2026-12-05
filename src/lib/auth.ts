@@ -112,7 +112,7 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: '/auth/signin',
   },
-  // Share session cookie across subdomains (www, loyalty, apex) in production
+  // Share session cookie across www and apex hosts in production
   cookies:
     process.env.NODE_ENV === 'production' &&
     sharedCookieDomain
@@ -150,23 +150,6 @@ export const authOptions: NextAuthOptions = {
         return baseUrl;
       }
       if (target.origin === baseOrigin) return url;
-      // Allow redirects to loyalty subdomain (same app, shared auth)
-      if (process.env.NEXTAUTH_URL) {
-        try {
-          const loyaltyBase = new URL(process.env.NEXTAUTH_URL);
-          loyaltyBase.hostname = loyaltyBase.hostname.replace(/^(www\.)?/, 'loyalty.');
-          if (target.origin === loyaltyBase.origin) return url;
-        } catch {
-          // invalid NEXTAUTH_URL
-        }
-      }
-      if (
-        process.env.NODE_ENV !== 'production' &&
-        target.protocol === 'http:' &&
-        target.hostname === 'loyalty.localhost'
-      ) {
-        return url;
-      }
       return baseUrl;
     },
     async jwt({ token, user }) {

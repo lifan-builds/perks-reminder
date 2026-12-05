@@ -7,10 +7,8 @@ import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createCardForUser } from '@/lib/actions/cardUtils';
-import { isAmexCard, validateCardDigits } from '@/lib/cardDisplayUtils';
+import { validateCardDigits } from '@/lib/cardDisplayUtils';
 import { normalizePlayerLabel } from '@/lib/household-players';
-import { AMEX_READER_SUGGESTION_PARAM } from '@/lib/amex-reader-suggestion';
-import { loadAmexReaderSuggestion } from '@/lib/amex-reader-suggestion.server';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 
@@ -22,12 +20,6 @@ const bulkCardItemSchema = z.object({
 });
 
 const bulkCardsSchema = z.array(bulkCardItemSchema).min(1).max(50);
-
-async function benefitsPathAfterAdding(userId: string, addedAmex: boolean): Promise<string> {
-  return addedAmex && await loadAmexReaderSuggestion(userId)
-    ? `/benefits?${AMEX_READER_SUGGESTION_PARAM}=1`
-    : '/benefits';
-}
 
 export async function addCardAction(formData: FormData) {
   const session = await getServerSession(authOptions);
@@ -109,7 +101,7 @@ export async function addCardAction(formData: FormData) {
   }
 
 
-  redirect(await benefitsPathAfterAdding(userId, isAmexCard(predefinedCard.issuer)));
+  redirect('/benefits');
 }
 
 export async function bulkAddCardsAction(formData: FormData) {
@@ -188,8 +180,5 @@ export async function bulkAddCardsAction(formData: FormData) {
   revalidatePath('/cards');
   revalidatePath('/benefits');
 
-  redirect(await benefitsPathAfterAdding(
-    session.user.id,
-    items.some((item) => isAmexCard(cardById.get(item.predefinedCardId)?.issuer ?? '')),
-  ));
+  redirect('/benefits');
 }

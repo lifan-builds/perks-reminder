@@ -7,7 +7,6 @@ import { SESSION_HINT_COOKIE } from '@/lib/session-cookie';
 const TRUSTED_PRODUCTION_HOSTS = new Set([
   'perks-reminder.com',
   'www.perks-reminder.com',
-  'loyalty.perks-reminder.com',
 ]);
 
 const SESSION_COOKIE_NAMES = [
@@ -45,8 +44,7 @@ function getCookieNames(): string[] {
 }
 
 function isExactLocalhostHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  return lower === 'localhost' || lower === 'loyalty.localhost';
+  return hostname.toLowerCase() === 'localhost';
 }
 
 function getSharedCookieDomain(hostname: string): string | undefined {

@@ -9,34 +9,12 @@ const publicSurfaceFiles = [
   'src/app/page.tsx',
   'src/app/landing/page.tsx',
   'src/components/home/PublicLanding.tsx',
-  'src/app/cards/browse/page.tsx',
-  'src/app/cards/browse/[name]/page.tsx',
-  'src/app/benefits/how-to-use/page.tsx',
-  'src/app/benefits/how-to-use/[slug]/page.tsx',
-  'src/app/referrals/page.tsx',
-  'src/app/expiring/page.tsx',
-  'src/app/expiring/YearEndRescueClient.tsx',
-  'src/app/expiring/RescueCardPicker.tsx',
-  'src/app/expiring/RescueSummaryAside.tsx',
-  'src/app/expiring/RescueCreditsList.tsx',
-  'src/app/expiring/RescueShareModal.tsx',
+  'src/app/privacy/page.tsx',
+  'src/app/terms/page.tsx',
   'src/lib/year-end-rescue.ts',
-  'src/lib/year-end-rescue-query.ts',
   'src/lib/year-end-rescue-ics.ts',
-  'src/lib/year-end-rescue-card.ts',
-  'src/lib/year-end-rescue-export.ts',
   'src/lib/format-currency-date.ts',
   'src/lib/household-players.ts',
-  'src/app/integrations/amex-sync/setup/page.tsx',
-  'src/app/integrations/chase-sync/setup/page.tsx',
-  'src/app/sitemap.ts',
-  'src/components/SupportedCreditCards.tsx',
-];
-
-const publicApiFiles = [
-  'src/app/api/predefined-cards/route.ts',
-  'src/app/api/predefined-cards-with-benefits/route.ts',
-  'src/app/api/search/route.ts',
 ];
 
 const failures = [];
@@ -56,13 +34,6 @@ for (const path of publicSurfaceFiles) {
   }
   if (/fetch\(\s*['"`]\/api\/(?:predefined-cards|search)/.test(source)) {
     failures.push(`${path}: anonymous public surface must not fetch DB-backed catalog/search APIs`);
-  }
-}
-
-for (const path of publicApiFiles) {
-  const source = assertFile(path);
-  if (/^import .*['"]@\/lib\/prisma['"];?/m.test(source) || /^import .*['"]@\/lib\/auth['"];?/m.test(source)) {
-    failures.push(`${path}: public API must not load Prisma/auth at module scope`);
   }
 }
 

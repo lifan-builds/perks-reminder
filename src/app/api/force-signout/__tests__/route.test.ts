@@ -78,14 +78,14 @@ describe('/api/force-signout', () => {
     Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true });
     const response = await POST(
       makePostRequest('https://www.perks-reminder.com/api/force-signout', {
-        body: { callbackUrl: 'https://loyalty.perks-reminder.com/' },
+        body: { callbackUrl: 'https://perks-reminder.com/' },
       })
     );
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
-      callbackUrl: 'https://loyalty.perks-reminder.com/',
+      callbackUrl: 'https://perks-reminder.com/',
       nextStep: 'domain',
     });
     const setCookie = response.headers.get('set-cookie') ?? '';
@@ -134,17 +134,17 @@ describe('/api/force-signout', () => {
     }
   });
 
-  it('allows exact localhost and loyalty.localhost in non-production while rejecting spoofed localhost hosts', async () => {
+  it('allows exact localhost in non-production while rejecting spoofed localhost hosts', async () => {
     Object.defineProperty(process.env, 'NODE_ENV', { value: 'test', configurable: true });
 
     const allowed = await POST(
       makePostRequest('http://localhost:3000/api/force-signout', {
-        body: { callbackUrl: 'http://loyalty.localhost:3000/' },
+        body: { callbackUrl: 'http://localhost:3000/benefits' },
       })
     );
     expect(await allowed.json()).toEqual({
       ok: true,
-      callbackUrl: 'http://loyalty.localhost:3000/',
+      callbackUrl: 'http://localhost:3000/benefits',
       nextStep: null,
     });
 
@@ -152,6 +152,7 @@ describe('/api/force-signout', () => {
       'http://evil-localhost.com/',
       'http://localhost.attacker.example/',
       'http://sub.localhost/',
+      'http://loyalty.localhost:3000/',
     ]) {
       const rejected = await POST(
         makePostRequest('http://localhost:3000/api/force-signout', {
@@ -170,7 +171,7 @@ describe('/api/force-signout', () => {
     Object.defineProperty(process.env, 'NODE_ENV', { value: 'test', configurable: true });
     const response = await POST(
       makePostRequest('https://localhost:3000/api/force-signout', {
-        body: { callbackUrl: 'http://loyalty.localhost:3000/' },
+        body: { callbackUrl: 'http://localhost:3000/' },
       })
     );
     expect(await response.json()).toEqual({

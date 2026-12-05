@@ -3,10 +3,8 @@
 'use client';
 
 import React, { useId, useState, useTransition } from 'react';
-import Link from 'next/link';
 import {
   ArrowPathIcon,
-  BookOpenIcon,
   CheckIcon,
   ChevronDownIcon,
   Cog6ToothIcon,
@@ -27,7 +25,6 @@ import {
   type DisplayBenefitStatus,
 } from '@/lib/benefit-dashboard-client';
 import { resolveCardPlayerLabel } from '@/lib/household-players';
-import SuggestCorrectionLink from '@/components/SuggestCorrectionLink';
 
 const TRACKING_MODE_OPTIONS: ReadonlyArray<{
   mode: BenefitTrackingMode;
@@ -293,27 +290,6 @@ export default function BenefitCardClient({
             ) : (
               <span className="font-medium text-primary">Custom Benefit</span>
             )}
-
-            {status.usageWaySlug && (
-              <Link
-                href={`/benefits/how-to-use/${status.usageWaySlug}`}
-                className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                <BookOpenIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>How to use</span>
-              </Link>
-            )}
-
-            <SuggestCorrectionLink
-              subject={`Correction: ${status.benefit.description}`}
-              context={[
-                `Benefit: ${status.benefit.description}`,
-                `Category: ${status.benefit.category}`,
-                card ? `Card: ${card.displayName} (${card.name}, ${card.issuer})` : 'Card: Custom benefit',
-              ].join('\n')}
-              label="Suggest benefit fix"
-              className="text-xs"
-            />
           </div>
 
           {hasPartialProgress && (

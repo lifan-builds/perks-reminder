@@ -46,7 +46,7 @@ export default defineConfig({
     ? undefined
     : {
         command: `node scripts/with-dev-db.js npx next start -p ${port}`,
-        url: `${baseURL}/pricing`,
+        url: `${baseURL}/landing`,
         timeout: 120_000,
         reuseExistingServer: true,
         env: {

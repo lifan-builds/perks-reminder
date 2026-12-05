@@ -26,7 +26,6 @@ describe('updateNotificationSettingsAction', () => {
     const formData = new FormData();
     formData.append('notifyBenefitExpiration', 'on');
     formData.append('notifyExpirationDays', '30');
-    formData.append('pointsExpirationDays', '45');
 
     await updateNotificationSettingsAction(formData);
 
@@ -34,7 +33,6 @@ describe('updateNotificationSettingsAction', () => {
       where: { id: 'user-1' },
       data: expect.objectContaining({
         notifyExpirationDays: 30,
-        pointsExpirationDays: 45,
       }),
     }));
   });

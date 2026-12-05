@@ -7,9 +7,6 @@ import { redirect } from 'next/navigation';
 import BenefitsDisplayClient from '@/components/BenefitsDisplayClient';
 import { Metadata } from 'next';
 import { loadBenefitDashboard } from '@/lib/benefit-dashboard';
-import AmexReaderSuggestion from '@/components/AmexReaderSuggestion';
-import { AMEX_READER_SUGGESTION_PARAM } from '@/lib/amex-reader-suggestion';
-import { loadAmexReaderSuggestion } from '@/lib/amex-reader-suggestion.server';
 
 export const metadata: Metadata = {
   title: "Benefits Dashboard - Track All Your Credit Card Benefits",
@@ -26,40 +23,29 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function BenefitsDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function BenefitsDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect('/auth/signin?callbackUrl=%2Fbenefits');
   }
   const userId = session.user.id;
   const params = await searchParams;
-  const cardAdded = params[AMEX_READER_SUGGESTION_PARAM] === '1';
-  const initialRescueOnly = params.rescue === '1';
-  const initialReconcilerOpen = params.reconcile === '1';
   const initialPlayerFilter =
     typeof params.player === 'string' && params.player.trim()
       ? params.player.trim()
       : undefined;
   const now = new Date();
-  const [dashboard, amexReaderSuggestion] = await Promise.all([
-    loadBenefitDashboard(prisma, { userId, now }),
-    cardAdded ? loadAmexReaderSuggestion(userId) : null,
-  ]);
+  const dashboard = await loadBenefitDashboard(prisma, { userId, now });
 
   return (
-    <>
-      {amexReaderSuggestion && (
-        <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
-          <AmexReaderSuggestion {...amexReaderSuggestion} />
-        </div>
-      )}
-      <BenefitsDisplayClient
-        {...dashboard}
-        nowIso={now.toISOString()}
-        initialRescueOnly={initialRescueOnly}
-        initialPlayerFilter={initialPlayerFilter}
-        initialReconcilerOpen={initialReconcilerOpen}
-      />
-    </>
+    <BenefitsDisplayClient
+      {...dashboard}
+      nowIso={now.toISOString()}
+      initialPlayerFilter={initialPlayerFilter}
+    />
   );
 }

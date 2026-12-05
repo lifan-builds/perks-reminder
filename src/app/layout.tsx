@@ -11,8 +11,6 @@ import SkipLink from "@/components/ui/SkipLink";
 import PathAwareTelemetry from "@/components/PathAwareTelemetry";
 import { ErrorBoundary } from "@/lib/monitoring/errorBoundary";
 import { PRIMARY_SITE_URL, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
-import IosInstallPrompt from "@/components/IosInstallPrompt";
-import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 
 const geistSans = GeistSans;
 const geistMono = GeistMono;
@@ -20,26 +18,10 @@ const geistMono = GeistMono;
 export const metadata: Metadata = {
   applicationName: SITE_NAME,
   title: {
-    default: `${SITE_NAME} - Credit Card Benefits Tracker | Never Miss Rewards Again`,
+    default: `${SITE_NAME} - Credit Card Benefits Tracker`,
     template: `%s | ${SITE_NAME}`
   },
   description: SITE_DESCRIPTION,
-  keywords: [
-    "credit card benefits tracker",
-    "credit card rewards tracker", 
-    "credit card perks manager",
-    "Chase Sapphire benefits",
-    "American Express benefits",
-    "Capital One benefits",
-    "credit card annual fee ROI",
-    "travel credit tracker",
-    "dining credit tracker",
-    "Uber credit tracker",
-    "free credit card tool",
-    "maximize credit card rewards",
-    "credit card benefit calendar",
-    "premium credit card tracker"
-  ],
   authors: [{ name: `${SITE_NAME} Team` }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
@@ -94,12 +76,6 @@ export const metadata: Metadata = {
       sizes: "180x180",
     },
   },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: SITE_NAME,
-  },
 };
 
 const websiteJsonLd = {
@@ -129,10 +105,6 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="msapplication-TileColor" content="#1d54e2" />
-        <meta name="msapplication-tap-highlight" content="no" />
         <link rel="shortcut icon" href="/favicon.png" />
         <script
           type="application/ld+json"
@@ -149,7 +121,6 @@ export default function RootLayout({
       >
         <Providers>
           <ErrorBoundary>
-            <ServiceWorkerRegistrar />
             <SkipLink />
             <div className="app-shell flex min-h-[100dvh] flex-col bg-background">
               <Navbar />
@@ -165,7 +136,6 @@ export default function RootLayout({
               <Footer />
               <PathAwareTelemetry />
             </div>
-            <IosInstallPrompt />
           </ErrorBoundary>
         </Providers>
       </body>

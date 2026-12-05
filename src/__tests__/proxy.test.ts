@@ -20,8 +20,8 @@ describe('proxy', () => {
     );
   });
 
-  it('keeps the public catalog paths open', () => {
-    for (const path of ['/cards/browse', '/cards/browse/Chase%20Sapphire%20Reserve']) {
+  it('keeps public legal and landing paths open', () => {
+    for (const path of ['/landing', '/privacy', '/terms']) {
       expect(proxy(requestFor(`https://www.perks-reminder.com${path}`)).headers.get('location') ?? null).toBeNull();
     }
   });
@@ -41,42 +41,7 @@ describe('proxy', () => {
     expect(signedIn.cookies.get('pr_has_session')?.value).toBe('1');
   });
 
-  it('redirects loyalty auth pages to the canonical www auth host', () => {
-    const response = proxy(
-      requestFor('https://loyalty.perks-reminder.com/auth/signin')
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'https://www.perks-reminder.com/auth/signin?callbackUrl=https%3A%2F%2Floyalty.perks-reminder.com%2Floyalty'
-    );
-  });
-
-  it('preserves an explicit loyalty callback URL on auth redirects', () => {
-    const response = proxy(
-      requestFor(
-        'https://loyalty.perks-reminder.com/auth/signin?callbackUrl=https%3A%2F%2Floyalty.perks-reminder.com%2Floyalty'
-      )
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'https://www.perks-reminder.com/auth/signin?callbackUrl=https%3A%2F%2Floyalty.perks-reminder.com%2Floyalty'
-    );
-  });
-
-  it('keeps local loyalty auth redirects on localhost', () => {
-    const response = proxy(
-      requestFor('http://loyalty.localhost:3000/auth/signin')
-    );
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/auth/signin?callbackUrl=http%3A%2F%2Floyalty.localhost%3A3000%2Floyalty'
-    );
-  });
-
-  it('scopes proxy matcher rules with host or cookie predicates to avoid running on public traffic', () => {
+  it('scopes proxy matcher rules with cookie predicates to avoid running on public traffic', () => {
     expect(proxyConfig.matcher.length).toBeGreaterThan(0);
     for (const rule of proxyConfig.matcher) {
       expect(typeof rule).toBe('object');

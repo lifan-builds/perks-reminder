@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { SUPPORT_EMAIL } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Terms of Service - Perks Reminder',
@@ -18,7 +19,7 @@ export default function TermsPage() {
         Terms of Service
       </h1>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">
-        Last updated: February 2025
+        Last updated: December 2026
       </p>
 
       <div className="prose prose-gray dark:prose-invert max-w-none space-y-6 text-gray-700 dark:text-gray-300">
@@ -36,7 +37,7 @@ export default function TermsPage() {
             Description of Service
           </h2>
           <p>
-            Perks Reminder is a free web app that helps you track credit card benefits, cycles, and loyalty programs. We do not provide financial, tax, or legal advice. Benefit details are for reference; always confirm with your card issuer.
+            Perks Reminder is a free, open-source app that helps you track credit card benefits and reset cycles. We do not provide financial, tax, or legal advice. Benefit details are for reference; always confirm with your card issuer.
           </p>
         </section>
 
@@ -81,7 +82,19 @@ export default function TermsPage() {
             Contact
           </h2>
           <p>
-            Questions? <Link href="/contact" className="text-blue-600 dark:text-blue-400 hover:underline">Contact us</Link>.
+            Questions? Email{' '}
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-600 dark:text-blue-400 hover:underline">
+              {SUPPORT_EMAIL}
+            </a>{' '}
+            or open an issue on{' '}
+            <a
+              href="https://github.com/lifan-builds/perks-reminder/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              GitHub
+            </a>.
           </p>
         </section>
       </div>
@@ -91,7 +104,7 @@ export default function TermsPage() {
           href="/"
           className="text-blue-600 dark:text-blue-400 hover:underline text-sm font-medium"
         >
-          ← Back to Home
+          &larr; Back to Home
         </Link>
       </div>
     </div>

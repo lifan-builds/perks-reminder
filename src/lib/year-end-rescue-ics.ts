@@ -8,12 +8,22 @@ import {
   DEFAULT_POSTING_BUFFER_DAYS,
   isSlowPostingCredit,
   RESCUE_WINDOW_LABEL,
+  type RescueCredit,
 } from './year-end-rescue';
-import {
-  RESCUE_FOOTER_URL,
-  shortenCardName,
-  type ScopedRescueCredit,
-} from './year-end-rescue-query';
+
+export type RescueWalletSlot = 'P1' | 'P2';
+
+export interface ScopedRescueCredit extends RescueCredit {
+  instanceKey: string;
+  playerLabel: RescueWalletSlot | null;
+}
+
+export function shortenCardName(cardName: string): string {
+  return cardName
+    .replace(/^American Express /, 'Amex ')
+    .replace(/ World Elite Mastercard$/, '')
+    .replace(/ American Express Card$/, ' Amex');
+}
 
 const ICS_MAX_OCTETS = 75;
 const ICS_UID_TOKEN_MAX_LENGTH = 80;
@@ -125,7 +135,7 @@ export function buildRescueIcsCalendar({
   credits,
   year,
   baseBufferDays = DEFAULT_POSTING_BUFFER_DAYS,
-  shareUrl = `${PRIMARY_SITE_URL}/expiring`,
+  shareUrl = `${PRIMARY_SITE_URL}/benefits`,
   now = new Date(),
 }: BuildRescueIcsOptions): string {
   const dtstamp = formatIcsUtcTimestamp(now);
@@ -137,7 +147,7 @@ export function buildRescueIcsCalendar({
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(`Dec 31 Credit Rescue (${year})`)}`,
-    `X-WR-CALDESC:${escapeIcsText(`Safe-post deadlines for Dec 31 expiring credit card perks from ${RESCUE_FOOTER_URL}`)}`,
+    `X-WR-CALDESC:${escapeIcsText(`Safe-post deadlines for Dec 31 expiring credit card perks from ${PRIMARY_SITE_URL}`)}`,
   ];
 
   for (const credit of credits) {
@@ -151,11 +161,7 @@ export function buildRescueIcsCalendar({
     const playerPrefix = credit.playerLabel ? `[${credit.playerLabel}] ` : '';
 
     const summary = `${playerPrefix}Use ${amountLabel} — ${shortCard}: ${credit.description}`;
-    const guideUrl = sanitizeIcsUri(
-      credit.usageGuide
-        ? `${PRIMARY_SITE_URL}/benefits/how-to-use/${credit.usageGuide.slug}`
-        : cleanShareUrl
-    );
+    const eventUrl = cleanShareUrl;
 
     const descriptionParts: string[] = [
       `Card: ${credit.cardName}${credit.playerLabel ? ` (${credit.playerLabel})` : ''}`,
@@ -174,10 +180,7 @@ export function buildRescueIcsCalendar({
     if (credit.changeNote) {
       descriptionParts.push(`From Jan 1: ${credit.changeNote}`);
     }
-    if (credit.usageGuide) {
-      descriptionParts.push(`Usage guide: ${guideUrl}`);
-    }
-    descriptionParts.push(`Rescue checklist: ${cleanShareUrl}`);
+    descriptionParts.push(`Perks ledger: ${cleanShareUrl}`);
 
     const uid = `rescue-${year}-${sanitizeIcsUidToken(credit.instanceKey)}@perks-reminder.com`;
     const categories = ['Credit Card Perks', 'Year-End Rescue', credit.category]
@@ -193,7 +196,7 @@ export function buildRescueIcsCalendar({
       `DTEND;VALUE=DATE:${formatIcsDate(safeDayEnd)}`,
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(descriptionParts.join('\n'))}`,
-      `URL:${guideUrl}`,
+      `URL:${eventUrl}`,
       `CATEGORIES:${categories}`,
       'STATUS:CONFIRMED',
       'TRANSP:TRANSPARENT',

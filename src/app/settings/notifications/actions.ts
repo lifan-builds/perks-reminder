@@ -15,19 +15,12 @@ export async function updateNotificationSettingsAction(formData: FormData) {
 
   const notifyNewBenefit = formData.get('notifyNewBenefit') === 'on';
   const notifyBenefitExpiration = formData.get('notifyBenefitExpiration') === 'on';
-  const notifyPointsExpiration = formData.get('notifyPointsExpiration') === 'on';
   const notifyExpirationDaysString = formData.get('notifyExpirationDays') as string;
-  const pointsExpirationDaysString = formData.get('pointsExpirationDays') as string;
 
   let notifyExpirationDays = parseInt(notifyExpirationDaysString, 10);
   if (isNaN(notifyExpirationDays) || notifyExpirationDays < 1) {
     console.warn('Invalid benefit expiration days provided, defaulting to 7.');
     notifyExpirationDays = 7;
-  }
-  let pointsExpirationDays = parseInt(pointsExpirationDaysString, 10);
-  if (isNaN(pointsExpirationDays) || pointsExpirationDays < 1) {
-    console.warn('Invalid points expiration days provided, defaulting to 30.');
-    pointsExpirationDays = 30;
   }
 
   try {
@@ -37,8 +30,6 @@ export async function updateNotificationSettingsAction(formData: FormData) {
         notifyNewBenefit,
         notifyBenefitExpiration,
         notifyExpirationDays,
-        notifyPointsExpiration,
-        pointsExpirationDays,
       },
     });
 

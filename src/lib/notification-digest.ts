@@ -34,15 +34,17 @@ export async function runNotificationDigest({
     const usersToNotify = await prisma.user.findMany({
       where: {
         AND: [
-          { OR: [{ notifyNewBenefit: true }, { notifyBenefitExpiration: true }, { notifyPointsExpiration: true }] },
+          { OR: [{ notifyNewBenefit: true }, { notifyBenefitExpiration: true }] },
           { email: { contains: '@' } },
         ],
       },
       select: {
-        id: true, email: true, name: true,
-        notifyNewBenefit: true, notifyBenefitExpiration: true,
-        notifyExpirationDays: true, notifyPointsExpiration: true,
-        pointsExpirationDays: true,
+        id: true,
+        email: true,
+        name: true,
+        notifyNewBenefit: true,
+        notifyBenefitExpiration: true,
+        notifyExpirationDays: true,
       },
     });
 
@@ -54,10 +56,7 @@ export async function runNotificationDigest({
     const userMap = new Map(usersToNotify.map((user) => [user.id, user]));
     const newBenefitUserIds = usersToNotify.filter((user) => user.notifyNewBenefit).map((user) => user.id);
     const effectiveExpirationDaysByUser = new Map(
-      usersToNotify.map((user) => [
-        user.id,
-        user.notifyExpirationDays,
-      ])
+      usersToNotify.map((user) => [user.id, user.notifyExpirationDays])
     );
 
     const expirationUsers = usersToNotify.filter((user) => {
@@ -68,18 +67,11 @@ export async function runNotificationDigest({
     const maxExpirationDays = expirationUsers.length > 0
       ? Math.max(...expirationUsers.map((user) => effectiveExpirationDaysByUser.get(user.id)!))
       : 0;
-    const loyaltyUsers = usersToNotify.filter((user) =>
-      user.notifyPointsExpiration && user.pointsExpirationDays && user.pointsExpirationDays > 0
-    );
-    const loyaltyUserIds = loyaltyUsers.map((user) => user.id);
-    const maxPointsDays = loyaltyUsers.length > 0
-      ? Math.max(...loyaltyUsers.map((user) => user.pointsExpirationDays!))
-      : 0;
 
-    const maxWindow = new Date(today.getTime() + Math.max(maxExpirationDays, maxPointsDays) * 24 * 60 * 60 * 1000);
+    const maxWindow = new Date(today.getTime() + maxExpirationDays * 24 * 60 * 60 * 1000);
     maxWindow.setUTCHours(23, 59, 59, 999);
 
-    const [newStatuses, expiringStatuses, expiringLoyalty, expiringCertificates] = await Promise.all([
+    const [newStatuses, expiringStatuses] = await Promise.all([
       newBenefitUserIds.length > 0
         ? fetchTrackedBenefitStatuses(prisma, {
             userIds: newBenefitUserIds,
@@ -99,33 +91,6 @@ export async function runNotificationDigest({
             cycleEndOnOrBefore: maxWindow,
           })
         : Promise.resolve([]),
-
-      loyaltyUserIds.length > 0 && maxPointsDays > 0
-        ? prisma.loyaltyAccount.findMany({
-            where: {
-              userId: { in: loyaltyUserIds },
-              isActive: true,
-              expirationDate: { not: null, gte: today, lte: maxWindow },
-            },
-            include: { loyaltyProgram: true },
-          })
-        : Promise.resolve([]),
-
-      loyaltyUserIds.length > 0 && maxPointsDays > 0
-        ? prisma.loyaltyCertificate.findMany({
-            where: {
-              userId: { in: loyaltyUserIds },
-              isActive: true,
-              expirationDate: { gte: today, lte: maxWindow },
-              loyaltyAccount: { isActive: true },
-            },
-            include: {
-              loyaltyAccount: {
-                include: { loyaltyProgram: true },
-              },
-            },
-          })
-        : Promise.resolve([]),
     ]);
 
     const emailEligibleNewStatuses = newStatuses.filter(isEmailEligibleBenefitStatus);
@@ -134,8 +99,7 @@ export async function runNotificationDigest({
     const fetchMs = Date.now() - startMs;
     console.log(
       `📊 Fetched ${newStatuses.length} new (${emailEligibleNewStatuses.length} email-eligible), ` +
-      `${expiringStatuses.length} expiring (${emailEligibleExpiringStatuses.length} email-eligible), ` +
-      `${expiringLoyalty.length} loyalty, ${expiringCertificates.length} certificates in ${fetchMs}ms`
+      `${expiringStatuses.length} expiring (${emailEligibleExpiringStatuses.length} email-eligible) in ${fetchMs}ms`
     );
 
     const newByUser = groupByUserId(emailEligibleNewStatuses);
@@ -146,26 +110,11 @@ export async function runNotificationDigest({
       (user) => effectiveExpirationDaysByUser.get(user.id),
       (status) => status.cycleEndDate,
     );
-    const loyaltyByUser = filterByReminderWindow(
-      expiringLoyalty,
-      userMap,
-      today,
-      (user) => user.pointsExpirationDays,
-      (account) => account.expirationDate,
-    );
-    const certificatesByUser = filterByReminderWindow(
-      expiringCertificates,
-      userMap,
-      today,
-      (user) => user.pointsExpirationDays,
-      (certificate) => certificate.expirationDate,
-    );
+
     const emailTasks = buildDigestEmailTasks({
       usersToNotify,
       newByUser,
       expiringByUser,
-      loyaltyByUser,
-      certificatesByUser,
       effectiveExpirationDaysByUser,
       baseUrl,
     });
@@ -264,16 +213,12 @@ function buildDigestEmailTasks({
   usersToNotify,
   newByUser,
   expiringByUser,
-  loyaltyByUser,
-  certificatesByUser,
   effectiveExpirationDaysByUser,
   baseUrl,
 }: {
   usersToNotify: NotificationUser[];
   newByUser: Map<string, EmailBenefitStatus[]>;
   expiringByUser: Map<string, EmailBenefitStatus[]>;
-  loyaltyByUser: Map<string, EmailLoyaltyAccount[]>;
-  certificatesByUser: Map<string, EmailLoyaltyCertificate[]>;
   effectiveExpirationDaysByUser: Map<string, number>;
   baseUrl: string;
 }): Array<{ to: string; userId: string; subject: string; html: string }> {
@@ -284,14 +229,10 @@ function buildDigestEmailTasks({
 
     const newBenefits = newByUser.get(user.id);
     const expiring = expiringByUser.get(user.id);
-    const loyalty = loyaltyByUser.get(user.id);
-    const certificates = certificatesByUser.get(user.id);
 
     const hasNew = Boolean(newBenefits?.length);
     const hasExpiring = Boolean(expiring?.length);
-    const hasLoyalty = Boolean(loyalty?.length);
-    const hasCertificates = Boolean(certificates?.length);
-    if (!hasNew && !hasExpiring && !hasLoyalty && !hasCertificates) continue;
+    if (!hasNew && !hasExpiring) continue;
 
     const sections: string[] = [];
     const sectionLabels: string[] = [];
@@ -318,35 +259,6 @@ function buildDigestEmailTasks({
         `<h2 style="color:#DC2626;margin:24px 0 8px;">Benefits Expiring Soon</h2>` +
         `<p>Don't miss out on these benefits:</p><ul>${items}</ul>` +
         `<p><a href="${escapeHtml(baseUrl)}/benefits" style="color:#4F46E5;">View Your Benefits &rarr;</a></p>`
-      );
-    }
-
-    if (hasLoyalty && loyalty) {
-      sectionLabels.push('Expiring Points');
-      const items = loyalty.map((account) => {
-        const expDate = account.expirationDate ? fmtDate(account.expirationDate) : 'Unknown';
-        return `<li><strong>${escapeHtml(account.loyaltyProgram.displayName)}</strong> points expiring on ${expDate} (in ${user.pointsExpirationDays} day(s)).${account.accountNumber ? ` Account: ${escapeHtml(account.accountNumber)}` : ''}</li>`;
-      }).join('');
-      sections.push(
-        `<h2 style="color:#D97706;margin:24px 0 8px;">Loyalty Points Expiring Soon</h2>` +
-        `<p>Consider earning or redeeming to prevent expiration:</p><ul>${items}</ul>` +
-        `<p><a href="${escapeHtml(baseUrl)}/loyalty" style="color:#4F46E5;">Manage Loyalty Accounts &rarr;</a></p>`
-      );
-    }
-
-    if (hasCertificates && certificates) {
-      sectionLabels.push('Expiring Certificates');
-      const items = certificates.map((certificate) => {
-        const expDate = fmtDate(certificate.expirationDate);
-        const programName = escapeHtml(certificate.loyaltyAccount.loyaltyProgram.displayName);
-        const label = escapeHtml(certificate.label || 'Free night certificate');
-        const quantity = certificate.quantity > 1 ? ` (${certificate.quantity} available)` : '';
-        return `<li><strong>${label}</strong>${quantity} for ${programName}, expiring on ${expDate} (in ${user.pointsExpirationDays} day(s)).</li>`;
-      }).join('');
-      sections.push(
-        `<h2 style="color:#D97706;margin:24px 0 8px;">Free Night Certificates Expiring Soon</h2>` +
-        `<p>Use these certificates before their expiration dates:</p><ul>${items}</ul>` +
-        `<p><a href="${escapeHtml(baseUrl)}/loyalty" style="color:#4F46E5;">Manage Loyalty Accounts &rarr;</a></p>`
       );
     }
 
@@ -390,8 +302,6 @@ function digestSubjectForSection(label: string): string {
   switch (label) {
     case 'New Benefits': return 'New Benefit Cycles Have Started!';
     case 'Expiring Benefits': return 'Benefits Expiring Soon!';
-    case 'Expiring Points': return 'Loyalty Points Expiring Soon!';
-    case 'Expiring Certificates': return 'Free Night Certificates Expiring Soon!';
     default: return `Your ${SITE_NAME} Daily Update`;
   }
 }
@@ -433,8 +343,6 @@ interface NotificationUser {
   notifyNewBenefit: boolean;
   notifyBenefitExpiration: boolean;
   notifyExpirationDays: number;
-  notifyPointsExpiration: boolean | null;
-  pointsExpirationDays: number | null;
 }
 
 interface EmailBenefitStatus {
@@ -446,26 +354,5 @@ interface EmailBenefitStatus {
     creditCard?: { name: string } | null;
     creditCardId?: string | null;
     frequency?: BenefitFrequency | string | null;
-  };
-}
-
-interface EmailLoyaltyAccount {
-  userId: string;
-  loyaltyProgram: {
-    displayName: string;
-  };
-  accountNumber?: string | null;
-  expirationDate: Date | null;
-}
-
-interface EmailLoyaltyCertificate {
-  userId: string;
-  label: string | null;
-  quantity: number;
-  expirationDate: Date;
-  loyaltyAccount: {
-    loyaltyProgram: {
-      displayName: string;
-    };
   };
 }

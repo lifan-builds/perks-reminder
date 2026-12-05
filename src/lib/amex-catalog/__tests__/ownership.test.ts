@@ -20,15 +20,6 @@ describe('neutral AMEX catalog ownership', () => {
     expect(source('src/lib/catalog/validation.ts')).not.toContain('amex-sync');
   });
 
-  it('keeps browser reader modules independent from amex-sync implementation', () => {
-    const directory = join(ROOT, 'src/lib/amex-benefit-reader');
-    const readerImports = readdirSync(directory)
-      .filter((name) => name.endsWith('.ts'))
-      .flatMap((name) => importSpecifiers(readFileSync(join(directory, name), 'utf8')));
-
-    expect(readerImports.some((specifier) => specifier.includes('/amex-sync/'))).toBe(false);
-  });
-
   it('keeps the neutral module free of reader and sync ownership imports', () => {
     const directory = join(ROOT, 'src/lib/amex-catalog');
     const neutralImports = readdirSync(directory)

@@ -187,7 +187,7 @@ describe('BenefitsDisplayClient', () => {
     render(<BenefitsDisplayClient {...defaultProps} />);
 
     expect(screen.getByRole('heading', { name: 'Add your first card' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Browse supported cards' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add your first card' })).toHaveAttribute('href', '/cards/new');
   });
 
   it('renders view mode toggle (Group by Category / Group by Card)', () => {

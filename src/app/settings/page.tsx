@@ -13,7 +13,6 @@ import {
   UserCircleIcon,
   ShieldCheckIcon,
   SparklesIcon,
-  PuzzlePieceIcon,
   AdjustmentsHorizontalIcon,
 } from '@heroicons/react/24/outline';
 import PageHeader from '@/components/ui/PageHeader';
@@ -93,20 +92,6 @@ export default async function SettingsPage() {
       title: 'Benefit Tracking',
       description: 'Review benefits you auto-claim or ignore, and return them to normal tracking.',
     },
-    {
-      href: '/integrations/chase-sync/setup',
-      icon: <PuzzlePieceIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-      title: 'Chase & Amex extension setup',
-      description: 'Install Chrome Extension v2.0 to inspect Chase credits, Chase Offers, and Amex benefits locally.',
-      badge: 'New',
-    },
-    {
-      href: '/integrations/amex-sync/setup',
-      icon: <PuzzlePieceIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-      title: 'Amex reader setup',
-      description: 'Install the Greasy Fork reader and review the manual, local-only scan flow.',
-      badge: 'Optional',
-    },
   ];
 
   const quickActions = [
@@ -121,13 +106,6 @@ export default async function SettingsPage() {
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
       </svg>,
       label: 'View Benefits',
-    },
-    {
-      href: '/loyalty',
-      icon: <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-      </svg>,
-      label: 'Loyalty Programs',
     },
   ];
 

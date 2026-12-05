@@ -8,22 +8,20 @@ import { PrismaPlugin } from '@prisma/nextjs-monorepo-workaround-plugin';
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
-  // Lock workspace root so Vercel/Next doesn't pick a parent lockfile (avoids deploy failures)
+  // Lock workspace root so container/Next builds don't pick a parent lockfile
   outputFileTracingRoot: appDir,
   output: 'standalone',
-  /* config options here */
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.plugins = [...config.plugins, new PrismaPlugin()];
     }
     return config;
   },
-  // SEO and Performance optimizations
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   generateEtags: true,
-  
+
   // Image optimization (avoid on-the-fly AVIF encoding on single-CPU container hosts)
   images: {
     formats: ['image/webp'],
@@ -45,19 +43,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  
-  // Headers for better SEO and static card-art edge caching
+
   async headers() {
     return [
-      {
-        source: '/images/cards/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=86400, stale-while-revalidate=604800',
-          },
-        ],
-      },
       {
         source: '/(.*)',
         headers: [
@@ -75,31 +63,10 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Keep these after the catch-all so the stricter referrer policy wins.
-      {
-        source: '/integrations/amex-sync',
-        headers: [
-          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
-      },
-      {
-        source: '/integrations/chase-sync',
-        headers: [
-          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
-      },
     ];
   },
-  
-  // Redirects for SEO and zero-CPU anonymous route gating
+
+  // Redirects for zero-CPU anonymous route gating
   async redirects() {
     const anonymousSessionMissing = [
       { type: 'cookie' as const, key: 'next-auth.session-token' },
@@ -135,7 +102,6 @@ const nextConfig: NextConfig = {
           missing: [
             { type: 'cookie', key: 'next-auth.session-token' },
             { type: 'cookie', key: '__Secure-next-auth.session-token' },
-            { type: 'host', value: 'loyalty\\..*' },
           ],
           destination: '/landing',
         },

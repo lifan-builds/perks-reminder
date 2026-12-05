@@ -10,7 +10,6 @@ import {
   CheckCircleIcon,
   ClockIcon,
   CreditCardIcon,
-  DocumentArrowUpIcon,
   ExclamationTriangleIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline';
@@ -102,17 +101,11 @@ export default async function Home({
     upcomingBenefits: Awaited<ReturnType<typeof import('@/lib/benefit-dashboard')['loadHomeDashboardSummaryForUser']>>['upcomingBenefits'];
     householdPlayers: Awaited<ReturnType<typeof import('@/lib/benefit-dashboard')['loadHomeDashboardSummaryForUser']>>['householdPlayers'];
     activePlayerFilter: string;
-    amexReaderSuggestion: Awaited<ReturnType<typeof import('@/lib/amex-reader-suggestion.server')['loadAmexReaderSuggestion']>>;
-    AmexReaderSuggestion: typeof import('@/components/AmexReaderSuggestion')['default'];
   } | null = null;
 
   try {
-    const [{ loadHomeDashboardSummaryForUser }, { loadAmexReaderSuggestion }, { default: AmexReaderSuggestion }] = await Promise.all([
-      import('@/lib/benefit-dashboard'),
-      import('@/lib/amex-reader-suggestion.server'),
-      import('@/components/AmexReaderSuggestion'),
-    ]);
-    const [{
+    const { loadHomeDashboardSummaryForUser } = await import('@/lib/benefit-dashboard');
+    const {
       cardCount,
       totalAnnualFees,
       totalClaimedValue,
@@ -122,10 +115,7 @@ export default async function Home({
       upcomingBenefits,
       householdPlayers,
       activePlayerFilter,
-    }, amexReaderSuggestion] = await Promise.all([
-      loadHomeDashboardSummaryForUser(userId, now, playerFilter),
-      loadAmexReaderSuggestion(userId),
-    ]);
+    } = await loadHomeDashboardSummaryForUser(userId, now, playerFilter);
     dashboardData = {
       cardCount,
       totalAnnualFees,
@@ -136,8 +126,6 @@ export default async function Home({
       upcomingBenefits,
       householdPlayers,
       activePlayerFilter,
-      amexReaderSuggestion,
-      AmexReaderSuggestion,
     };
   } catch (error) {
     console.error('Failed to load homepage dashboard:', error);
@@ -157,8 +145,6 @@ export default async function Home({
     upcomingBenefits,
     householdPlayers,
     activePlayerFilter,
-    amexReaderSuggestion,
-    AmexReaderSuggestion,
   } = dashboardData;
   const netRoi = totalClaimedValue - totalAnnualFees;
   const benefitsHref =
@@ -180,17 +166,6 @@ export default async function Home({
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href={
-              activePlayerFilter !== ALL_PLAYERS_FILTER
-                ? `/benefits?reconcile=1&player=${encodeURIComponent(activePlayerFilter)}`
-                : '/benefits?reconcile=1'
-            }
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-          >
-            <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
-            Reconcile statement
-          </Link>
-          <Link
             href="/cards/new"
             className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
           >
@@ -209,12 +184,6 @@ export default async function Home({
               player === ALL_PLAYERS_FILTER ? '/' : `/?player=${encodeURIComponent(player)}`
             }
           />
-        </div>
-      )}
-
-      {amexReaderSuggestion && (
-        <div className="mt-5">
-          <AmexReaderSuggestion {...amexReaderSuggestion} />
         </div>
       )}
 
@@ -364,7 +333,7 @@ function DashboardUnavailable() {
           Try again
         </Link>
         <Link
-          href="/pricing"
+          href="/landing"
           className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
         >
           View public site

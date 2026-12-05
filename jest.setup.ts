@@ -94,21 +94,6 @@ jest.mock('@/lib/prisma', () => {
     benefitUsageWay: {
       findMany: jest.fn(),
     },
-    loyaltyProgram: {
-      findUnique: jest.fn(),
-    },
-    loyaltyAccount: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-    },
-    loyaltyCertificate: {
-      findMany: jest.fn(),
-      createMany: jest.fn(),
-      deleteMany: jest.fn(),
-    },
     statementCreditClaim: {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
@@ -125,11 +110,6 @@ jest.mock('@/lib/prisma', () => {
   });
   return { prisma };
 });
-
-jest.mock('@vercel/analytics', () => ({
-  Analytics: () => null,
-  track: jest.fn(),
-}));
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({

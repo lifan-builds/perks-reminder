@@ -15,10 +15,6 @@ import {
   applyStatementReconciliationClaims,
   previewStatementReconciliationForUser,
 } from '../service';
-import {
-  extractTextFromScreenshot,
-  resolveScreenshotMimeType,
-} from '../vision-ocr';
 import { POST } from '@/app/api/benefits/reconcile/route';
 
 jest.mock('@/lib/auth', () => ({ authOptions: {} }));
@@ -438,7 +434,7 @@ describe('reconcileStatementCredits — partial credits, dates, multi-card disam
   });
 });
 
-describe('applyStatementReconciliationClaims, vision-ocr MIME inference, & POST /api/benefits/reconcile guards', () => {
+describe('applyStatementReconciliationClaims & POST /api/benefits/reconcile guards', () => {
   const claimedFingerprints = new Set<string>();
   let currentUsedAmount = 0;
   let currentIsCompleted = false;
@@ -704,47 +700,7 @@ describe('applyStatementReconciliationClaims, vision-ocr MIME inference, & POST 
     );
   });
 
-  it('infers image/jpeg and image/webp accurately from image/jpg MIME, .jpg/.webp filenames, and magic bytes in vision-ocr', async () => {
-    expect(resolveScreenshotMimeType('image/jpg', null)).toBe('image/jpeg');
-    expect(resolveScreenshotMimeType('IMAGE/JPEG', null)).toBe('image/jpeg');
-    expect(resolveScreenshotMimeType('application/octet-stream', 'statement.jpg')).toBe('image/jpeg');
-    expect(resolveScreenshotMimeType('', 'statement.jpeg')).toBe('image/jpeg');
-    expect(resolveScreenshotMimeType('', 'statement.webp')).toBe('image/webp');
-    expect(
-      resolveScreenshotMimeType('', null, Buffer.from([0xff, 0xd8, 0xff, 0xe0]))
-    ).toBe('image/jpeg');
-
-    const prevGemini = process.env.GEMINI_API_KEY;
-    process.env.GEMINI_API_KEY = 'test-gemini-key';
-    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ text: '2026-12-05 PLATINUM SAKS CREDIT -$50.00' }] } }],
-      }),
-    } as unknown as Response);
-
-    try {
-      const ocr = await extractTextFromScreenshot(
-        Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-        'image/jpg',
-        'shot.jpg'
-      );
-      expect(ocr).toEqual({
-        ok: true,
-        text: '2026-12-05 PLATINUM SAKS CREDIT -$50.00',
-        provider: 'gemini',
-      });
-      const sentBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
-      expect(sentBody.contents[0].parts[1].inline_data.mime_type).toBe('image/jpeg');
-    } finally {
-      fetchSpy.mockRestore();
-      if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
-      else process.env.GEMINI_API_KEY = prevGemini;
-    }
-  });
-
-  it('serves POST /api/benefits/reconcile with auth checks, postedDate validation, 1MB multipart text caps, PDF uploads, and OCR guards', async () => {
+  it('serves POST /api/benefits/reconcile with auth checks, postedDate validation, 1MB multipart text caps, and PDF uploads', async () => {
     // 1. Unauthenticated -> 401
     mockGetServerSession.mockResolvedValueOnce(null);
     const unauthRes = await POST(
@@ -880,24 +836,5 @@ describe('applyStatementReconciliationClaims, vision-ocr MIME inference, & POST 
     expect(await pdfRes.json()).toMatchObject({
       metadata: expect.objectContaining({ sourceFormat: 'pdf', creditLinesDetected: 1 }),
     });
-
-    // 7. Screenshot image upload with zero paid API keys configured -> 422 VISION_UNCONFIGURED
-    const prevOpenai = process.env.OPENAI_API_KEY;
-    const prevGemini = process.env.GEMINI_API_KEY;
-    delete process.env.OPENAI_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-    try {
-      const imgForm = new FormData();
-      imgForm.set('file', new File([Buffer.from([0x89, 0x50, 0x4e, 0x47])], 'shot.png', { type: 'image/png' }));
-      const imgRes = await POST({
-        headers: new Map([['content-type', 'multipart/form-data']]),
-        formData: async () => imgForm,
-      } as unknown as Request);
-      expect(imgRes.status).toBe(422);
-      expect(await imgRes.json()).toMatchObject({ code: 'VISION_UNCONFIGURED' });
-    } finally {
-      if (prevOpenai !== undefined) process.env.OPENAI_API_KEY = prevOpenai;
-      if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
-    }
   });
 });

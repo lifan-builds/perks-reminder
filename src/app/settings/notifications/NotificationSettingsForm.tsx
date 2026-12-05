@@ -8,8 +8,6 @@ interface NotificationSettings {
   notifyNewBenefit: boolean;
   notifyBenefitExpiration: boolean;
   notifyExpirationDays: number;
-  notifyPointsExpiration: boolean | null;
-  pointsExpirationDays: number | null;
 }
 
 interface NotificationSettingsFormProps {
@@ -139,44 +137,6 @@ export default function NotificationSettingsForm({
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             Enter the number of days before the benefit cycle end date to receive the reminder.
           </p>
-        </div>
-
-        <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-        <div className="flex items-start">
-          <div className="flex items-center h-5">
-            <input
-              id="notifyPointsExpiration"
-              name="notifyPointsExpiration"
-              type="checkbox"
-              defaultChecked={initialSettings.notifyPointsExpiration ?? true}
-              className="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800"
-            />
-          </div>
-          <div className="ml-3 text-sm">
-            <label htmlFor="notifyPointsExpiration" className="font-medium text-gray-700 dark:text-gray-100">
-              Loyalty Points Expiration Notifications
-            </label>
-            <p className="text-gray-500 dark:text-gray-400">Send an email reminder before your loyalty program points/miles are about to expire.</p>
-          </div>
-        </div>
-        </div>
-
-        <div>
-          <label htmlFor="pointsExpirationDays" className="block text-sm font-medium text-gray-700 dark:text-gray-100">
-            Days Before Points Expiration to Notify
-          </label>
-          <div className="mt-1">
-            <input
-              type="number"
-              id="pointsExpirationDays"
-              name="pointsExpirationDays"
-              min="1"
-              defaultValue={initialSettings.pointsExpirationDays ?? 30}
-              required
-              className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm max-w-xs dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-500 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-            />
-          </div>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Enter the number of days before your points/miles expire to receive the reminder.</p>
         </div>
 
         <div>

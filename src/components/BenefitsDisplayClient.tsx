@@ -8,9 +8,8 @@ import CategoryBenefitsGroup from '@/components/CategoryBenefitsGroup';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
-import StatementReconcilerDrawer from '@/components/StatementReconcilerDrawer';
 import Link from 'next/link';
-import { BellAlertIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ChevronRightIcon, DocumentArrowUpIcon } from '@heroicons/react/24/outline';
+import { BellAlertIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import {
   applyBenefitDashboardFilters,
   CUSTOM_BENEFITS_CARD_NAME,
@@ -27,9 +26,6 @@ import {
   summarizeHouseholdPlayers,
 } from '@/lib/household-players';
 import type { BenefitTrackingMode } from '@/lib/benefit-tracking-modes';
-import type { StatementReconcileApplyResult } from '@/lib/statement-reconciler/types';
-import YearEndRescueBanner, { summarizeYearEndRescue } from '@/components/YearEndRescueBanner';
-import { closesAtYearEnd } from '@/lib/year-end-rescue';
 
 interface BenefitsDisplayProps {
   upcomingBenefits: DisplayBenefitStatus[];
@@ -45,9 +41,7 @@ interface BenefitsDisplayProps {
   notifyBenefitExpiration?: boolean;
   notifyExpirationDays?: number;
   nowIso?: string;
-  initialRescueOnly?: boolean;
   initialPlayerFilter?: string;
-  initialReconcilerOpen?: boolean;
 }
 
 export default function BenefitsDisplayClient({
@@ -64,9 +58,7 @@ export default function BenefitsDisplayClient({
   notifyBenefitExpiration = false,
   notifyExpirationDays = 7,
   nowIso,
-  initialRescueOnly = false,
   initialPlayerFilter = ALL_PLAYERS_FILTER,
-  initialReconcilerOpen = false,
 }: BenefitsDisplayProps) {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,13 +67,11 @@ export default function BenefitsDisplayClient({
   const [filterFrequency, setFilterFrequency] = useState<BenefitDashboardFrequency>('ALL');
   const [freeNightOnly, setFreeNightOnly] = useState(false);
   const [playerFilter, setPlayerFilter] = useState<string>(initialPlayerFilter);
-  const [showReconciler, setShowReconciler] = useState<boolean>(initialReconcilerOpen);
   const [showFilters, setShowFilters] = useState(false);
   const [showRoiBreakdown, setShowRoiBreakdown] = useState(false);
   const [isReminderPromptDismissed, setIsReminderPromptDismissed] = useState(false);
 
   const [viewMode, setViewMode] = useState<'category' | 'card'>('card');
-  const [rescueOnly, setRescueOnly] = useState(initialRescueOnly);
   const [now] = useState(() => (nowIso ? new Date(nowIso) : new Date()));
   const [sortMode, setSortMode] = useState<'expires' | 'value' | 'card'>('expires');
   const [localUpcomingBenefits, setLocalUpcomingBenefits] = useState(upcomingBenefits);
@@ -402,23 +392,6 @@ export default function BenefitsDisplayClient({
 
 
 
-  const handleReconcilerAppliedClaims = (
-    updatedStatuses: StatementReconcileApplyResult['updatedStatuses']
-  ) => {
-    for (const updated of updatedStatuses) {
-      if (updated.isCompleted) {
-        handleStatusChange(updated.benefitStatusId, true, updated.usedAmount);
-      } else {
-        handlePartialCompletionChange(updated.benefitStatusId, updated.usedAmount, false);
-      }
-    }
-  };
-
-  const rescueSummary = useMemo(
-    () => summarizeYearEndRescue(playerScopedUpcoming, now),
-    [playerScopedUpcoming, now]
-  );
-
   const setCategoryView = () => setViewMode('category');
   const setCardView = () => setViewMode('card');
 
@@ -435,8 +408,7 @@ export default function BenefitsDisplayClient({
       const categoryMatch = !filterCategory || status.benefit.category === filterCategory;
       const cardKey = status.benefit.creditCard?.id ?? CUSTOM_BENEFITS_CARD_NAME;
       const cardMatch = !filterCardId || cardKey === filterCardId;
-      const rescueMatch = !rescueOnly || closesAtYearEnd(status.cycleEndDate, now.getUTCFullYear());
-      return descMatch && categoryMatch && cardMatch && rescueMatch;
+      return descMatch && categoryMatch && cardMatch;
     });
   };
 
@@ -605,8 +577,6 @@ export default function BenefitsDisplayClient({
           description: 'Choose a card to create your benefit checklist. Recurring credits, reset windows, and reminders will appear here.',
           actionLabel: 'Add your first card',
           actionHref: '/cards/new',
-          secondaryActionLabel: 'Browse supported cards',
-          secondaryActionHref: '/cards/browse',
         } : {
           icon: 'clock' as const,
           title: 'No upcoming benefits',
@@ -658,8 +628,6 @@ export default function BenefitsDisplayClient({
           description: 'Choose a card to create your benefit checklist. Recurring credits, reset windows, and reminders will appear here.',
           actionLabel: 'Add your first card',
           actionHref: '/cards/new',
-          secondaryActionLabel: 'Browse supported cards',
-          secondaryActionHref: '/cards/browse',
         } : {
           icon: 'credit-card' as const,
           title: 'No Benefits Available',
@@ -709,20 +677,6 @@ export default function BenefitsDisplayClient({
         title="Benefits Dashboard"
         description="Prioritize what expires soon, record claimed value, and keep annual fees honest."
       >
-        <button
-          type="button"
-          onClick={() => setShowReconciler(true)}
-          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-        >
-          <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
-          Reconcile statement
-        </button>
-        <Link
-          href="/benefits/how-to-use"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-        >
-          How-to guides
-        </Link>
         <Link
           href="/benefits/custom"
           className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
@@ -740,19 +694,6 @@ export default function BenefitsDisplayClient({
         }}
         className="mb-5"
       />
-
-      {rescueSummary && (
-        <YearEndRescueBanner
-          summary={rescueSummary}
-          rescueOnly={rescueOnly}
-          activePlayer={playerFilter}
-          onOpenReconciler={() => setShowReconciler(true)}
-          onToggle={() => {
-            setRescueOnly((current) => !current);
-            setActiveTab('upcoming');
-          }}
-        />
-      )}
 
       {shouldShowReminderPrompt && (
         <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4">
@@ -1116,15 +1057,6 @@ export default function BenefitsDisplayClient({
           </section>
         )}
       </div>
-
-      <StatementReconcilerDrawer
-        open={showReconciler}
-        onClose={() => setShowReconciler(false)}
-        cards={effectiveDashboardCards}
-        householdSummary={householdSummary}
-        initialPlayerFilter={playerFilter}
-        onAppliedClaims={handleReconcilerAppliedClaims}
-      />
     </div>
   );
 }

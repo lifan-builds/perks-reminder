@@ -89,6 +89,9 @@ temp-prod-dump.sql
 marketing-lessons-learned.md
 docs/MARKETING.md
 
+# Local promotional media renders (archived outside app repo)
+/media/
+
 # lifan-builds maintainer-only (local; backed up by agent/scripts/harness-sync.py snapshot)
 /RESEARCH.md
 /PRODUCT.md
