@@ -9,7 +9,7 @@ Perks Reminder is a free, open-source credit card perks, statement credits, and 
 Both **Perks Reminder Local** and **Perks Reminder Web** share the exact same 13 MCP tools (`@perks-reminder/core`), canonical 45-card / 166-benefit / 34-guide catalog, and lossless `ledger.json` v2.0 format:
 
 - **Perks Reminder Local** (`packages/local-mcp`, npm package `perks-reminder`): Headless stdio MCP server (`npx perks-reminder mcp`) and CLI backed by an atomic local JSON ledger (`~/.perks-reminder/ledger.json` by default). Works completely offline using the bundled catalog, with on-demand ETag refresh from `https://www.perks-reminder.com/catalog.json`. Zero native C++ addons.
-- **Perks Reminder Web** (`www.perks-reminder.com`): Hosted web dashboard with OAuth sign-in, P1/P2 wallet views, Audit Log + 1-click Undo, statement reconciler, optional email/`.ics` reminders, and lossless `ledger.json` v2.0 import/export.
+- **Perks Reminder Web** (`www.perks-reminder.com`): Hosted web dashboard with Google/GitHub/email sign-in, P1/P2 wallet views, optional daily email reminders, and static `/catalog.json` feed *(Phase 2 adds Remote Streamable HTTP MCP, OAuth 2.1 for ChatGPT & Claude directories, Web Audit Log + Undo, and lossless `ledger.json` v2.0 import/export)*.
 
 ### Configurable Ledger Path Precedence (Local Mode)
 
