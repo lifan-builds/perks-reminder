@@ -3,10 +3,9 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
-import Providers from "@/components/Providers"; // Reinstate original Providers
+import Providers from "@/components/Providers";
 import Footer from "@/components/Footer";
 import SkipLink from "@/components/ui/SkipLink";
 import PathAwareTelemetry from "@/components/PathAwareTelemetry";
@@ -17,12 +16,6 @@ import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 
 const geistSans = GeistSans;
 const geistMono = GeistMono;
-const displayFace = localFont({
-  src: "../../node_modules/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-opsz-normal.woff2",
-  variable: "--font-display-face",
-  weight: "400 900",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   applicationName: SITE_NAME,
@@ -122,8 +115,8 @@ export const viewport = {
   initialScale: 1,
   userScalable: true,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f5ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#121a2b" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0e14" },
   ],
   viewportFit: "cover",
 };
@@ -134,11 +127,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="msapplication-TileColor" content="#1f2a4d" />
+        <meta name="msapplication-TileColor" content="#1d54e2" />
         <meta name="msapplication-tap-highlight" content="no" />
         <link rel="shortcut icon" href="/favicon.png" />
         <script
@@ -152,14 +145,13 @@ export default function RootLayout({
         )}
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${displayFace.variable} antialiased h-full`}
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
-        {/* <ThemeProviders> */}
         <Providers>
           <ErrorBoundary>
             <ServiceWorkerRegistrar />
             <SkipLink />
-            <div className="app-shell flex min-h-full flex-col bg-background">
+            <div className="app-shell flex min-h-[100dvh] flex-col bg-background">
               <Navbar />
               <main 
                 id="main-content" 
@@ -176,7 +168,6 @@ export default function RootLayout({
             <IosInstallPrompt />
           </ErrorBoundary>
         </Providers>
-        {/* </ThemeProviders> */}
       </body>
     </html>
   );

@@ -19,8 +19,8 @@ describe('SupportedCreditCards', () => {
     render(<SupportedCreditCards cards={cards} />);
 
     const cardCount = cards.length;
-    expect(screen.getByText(`Track benefits from ${cardCount} popular credit cards. We support cards from major issuers with detailed benefit tracking and automated cycle management.`)).toBeInTheDocument();
+    expect(screen.getByText(`Track benefits from ${cardCount} popular credit cards. Click any card to inspect its credit schedule and usage guides.`)).toBeInTheDocument();
 
-    expect(screen.queryByText(new RegExp(`${cardCount}\\\\+ popular credit cards`, 'i'))).not.toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(`${cardCount}\\+ popular credit cards`, 'i'))).not.toBeInTheDocument();
   });
 });

@@ -4,11 +4,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Visual world: the security-printed travel document. Security paper as the
- * ground, intaglio ink as the type, a guilloche rosette as the one ornament,
- * and two stamp inks with fixed meaning: vermilion = a window is closing,
- * visa green = claimed. Dark mode is the passport cover at night: navy board,
- * foil-gold primary, paper-white type.
+ * Visual system: Precision Financial Ledger.
+ * Porcelain light ground and obsidian-slate dark ground, unified Geist Sans
+ * typography with tabular figures, cobalt primary actions, emerald for claimed
+ * value and positive ROI, and vermilion reserved strictly for closing windows.
  */
 
 @theme inline {
@@ -16,7 +15,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-display-face), "Bodoni Moda", "Didot", serif;
+  --font-display: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -54,136 +53,130 @@
 }
 
 /*
- * The app carries ~500 raw gray and ~160 raw blue utility classes. Re-tuning the
- * scales themselves keeps every Operate surface inside the same inks without
- * rewriting each class: grays run from security paper to intaglio navy, blues
- * become passport ink.
+ * Neutral slate grays and crisp cobalt/emerald ramps keep legacy utility
+ * classes across Operate, Settings, and Read views inside the same palette.
  */
 @theme {
-  --color-gray-50: oklch(0.975 0.009 85);
-  --color-gray-100: oklch(0.953 0.012 84);
-  --color-gray-200: oklch(0.905 0.014 80);
-  --color-gray-300: oklch(0.835 0.016 76);
-  --color-gray-400: oklch(0.66 0.022 262);
-  --color-gray-500: oklch(0.54 0.027 262);
-  --color-gray-600: oklch(0.45 0.032 262);
-  --color-gray-700: oklch(0.37 0.036 262);
-  --color-gray-800: oklch(0.275 0.036 262);
-  --color-gray-900: oklch(0.215 0.036 262);
-  --color-gray-950: oklch(0.165 0.032 262);
+  --color-gray-50: oklch(0.985 0.002 260);
+  --color-gray-100: oklch(0.96 0.004 260);
+  --color-gray-200: oklch(0.915 0.006 260);
+  --color-gray-300: oklch(0.845 0.009 260);
+  --color-gray-400: oklch(0.68 0.013 260);
+  --color-gray-500: oklch(0.55 0.016 260);
+  --color-gray-600: oklch(0.45 0.018 260);
+  --color-gray-700: oklch(0.35 0.018 260);
+  --color-gray-800: oklch(0.24 0.016 260);
+  --color-gray-900: oklch(0.185 0.014 260);
+  --color-gray-950: oklch(0.14 0.012 260);
 
-  --color-blue-50: oklch(0.965 0.014 262);
-  --color-blue-100: oklch(0.925 0.03 262);
-  --color-blue-200: oklch(0.86 0.055 262);
-  --color-blue-300: oklch(0.77 0.085 262);
-  --color-blue-400: oklch(0.66 0.11 262);
-  --color-blue-500: oklch(0.55 0.13 262);
-  --color-blue-600: oklch(0.46 0.13 262);
-  --color-blue-700: oklch(0.39 0.115 262);
-  --color-blue-800: oklch(0.32 0.095 262);
-  --color-blue-900: oklch(0.26 0.075 262);
-  --color-blue-950: oklch(0.2 0.055 262);
+  --color-blue-50: oklch(0.97 0.014 262);
+  --color-blue-100: oklch(0.935 0.032 262);
+  --color-blue-200: oklch(0.875 0.062 262);
+  --color-blue-300: oklch(0.785 0.105 262);
+  --color-blue-400: oklch(0.68 0.155 262);
+  --color-blue-500: oklch(0.58 0.19 262);
+  --color-blue-600: oklch(0.50 0.195 262);
+  --color-blue-700: oklch(0.43 0.175 262);
+  --color-blue-800: oklch(0.36 0.145 262);
+  --color-blue-900: oklch(0.29 0.11 262);
+  --color-blue-950: oklch(0.22 0.075 262);
 
+  --color-green-50: oklch(0.975 0.018 160);
+  --color-green-100: oklch(0.94 0.04 160);
+  --color-green-200: oklch(0.88 0.075 160);
+  --color-green-300: oklch(0.80 0.11 160);
+  --color-green-400: oklch(0.72 0.14 160);
+  --color-green-500: oklch(0.61 0.145 160);
+  --color-green-600: oklch(0.50 0.13 160);
+  --color-green-700: oklch(0.43 0.11 160);
+  --color-green-800: oklch(0.36 0.09 160);
+  --color-green-900: oklch(0.29 0.07 160);
+  --color-green-950: oklch(0.21 0.05 160);
 
-
-
-  --color-green-50: oklch(0.97 0.02 160);
-  --color-green-100: oklch(0.935 0.04 160);
-  --color-green-200: oklch(0.87 0.07 160);
-  --color-green-300: oklch(0.79 0.1 160);
-  --color-green-400: oklch(0.7 0.12 160);
-  --color-green-500: oklch(0.6 0.12 160);
-  --color-green-600: oklch(0.5 0.105 160);
-  --color-green-700: oklch(0.43 0.09 160);
-  --color-green-800: oklch(0.36 0.075 160);
-  --color-green-900: oklch(0.3 0.06 160);
-  --color-green-950: oklch(0.22 0.045 160);
-
-  --color-emerald-50: oklch(0.97 0.02 160);
-  --color-emerald-100: oklch(0.935 0.04 160);
-  --color-emerald-200: oklch(0.87 0.07 160);
-  --color-emerald-300: oklch(0.79 0.1 160);
-  --color-emerald-400: oklch(0.7 0.12 160);
-  --color-emerald-500: oklch(0.6 0.12 160);
-  --color-emerald-600: oklch(0.5 0.105 160);
-  --color-emerald-700: oklch(0.43 0.09 160);
-  --color-emerald-800: oklch(0.36 0.075 160);
-  --color-emerald-900: oklch(0.3 0.06 160);
-  --color-emerald-950: oklch(0.22 0.045 160);
+  --color-emerald-50: oklch(0.975 0.018 160);
+  --color-emerald-100: oklch(0.94 0.04 160);
+  --color-emerald-200: oklch(0.88 0.075 160);
+  --color-emerald-300: oklch(0.80 0.11 160);
+  --color-emerald-400: oklch(0.72 0.14 160);
+  --color-emerald-500: oklch(0.61 0.145 160);
+  --color-emerald-600: oklch(0.50 0.13 160);
+  --color-emerald-700: oklch(0.43 0.11 160);
+  --color-emerald-800: oklch(0.36 0.09 160);
+  --color-emerald-900: oklch(0.29 0.07 160);
+  --color-emerald-950: oklch(0.21 0.05 160);
 }
 
 :root {
   --radius: 0.625rem;
-  --paper: oklch(0.975 0.011 84);
-  --ink: oklch(0.255 0.06 262);
+  --paper: oklch(0.986 0.002 260);
+  --ink: oklch(0.175 0.014 260);
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: oklch(0.99 0.007 85);
+  --card: oklch(1 0 0);
   --card-foreground: var(--ink);
-  --popover: oklch(0.99 0.007 85);
+  --popover: oklch(1 0 0);
   --popover-foreground: var(--ink);
-  --primary: oklch(0.32 0.09 262);
-  --primary-foreground: oklch(0.975 0.011 84);
-  --secondary: oklch(0.945 0.014 82);
+  --primary: oklch(0.49 0.195 262);
+  --primary-foreground: oklch(0.99 0.002 260);
+  --secondary: oklch(0.955 0.004 260);
   --secondary-foreground: var(--ink);
-  --muted: oklch(0.948 0.013 82);
-  --muted-foreground: oklch(0.455 0.033 262);
-  --accent: oklch(0.93 0.02 262);
+  --muted: oklch(0.958 0.004 260);
+  --muted-foreground: oklch(0.47 0.018 260);
+  --accent: oklch(0.948 0.016 262);
   --accent-foreground: var(--ink);
-  --destructive: oklch(0.53 0.19 29);
-  --border: oklch(0.875 0.017 78);
-  --input: oklch(0.84 0.018 76);
-  --ring: oklch(0.46 0.13 262);
-  --hairline: oklch(0.32 0.09 262 / 14%);
-  --microline: oklch(0.32 0.09 262 / 6%);
-  --stamp: oklch(0.545 0.185 33);
-  --stamp-foreground: oklch(0.985 0.008 85);
-  --stamp-wash: oklch(0.95 0.035 45);
-  --visa: oklch(0.47 0.1 160);
-  --visa-wash: oklch(0.95 0.03 160);
-  --foil: oklch(0.64 0.1 80);
-  --chart-1: oklch(0.46 0.13 262);
-  --chart-2: oklch(0.47 0.1 160);
-  --chart-3: oklch(0.64 0.1 80);
-  --chart-4: oklch(0.545 0.185 33);
-  --chart-5: oklch(0.6 0.05 262);
+  --destructive: oklch(0.54 0.2 27);
+  --border: oklch(0.91 0.006 260);
+  --input: oklch(0.865 0.008 260);
+  --ring: oklch(0.52 0.19 262);
+  --hairline: oklch(0.175 0.014 260 / 8%);
+  --microline: oklch(0.49 0.195 262 / 4%);
+  --stamp: oklch(0.55 0.195 28);
+  --stamp-foreground: oklch(0.99 0.002 90);
+  --stamp-wash: oklch(0.96 0.024 30);
+  --visa: oklch(0.48 0.13 160);
+  --visa-wash: oklch(0.96 0.024 160);
+  --foil: oklch(0.66 0.13 78);
+  --chart-1: oklch(0.50 0.195 262);
+  --chart-2: oklch(0.48 0.13 160);
+  --chart-3: oklch(0.66 0.13 78);
+  --chart-4: oklch(0.55 0.195 28);
+  --chart-5: oklch(0.58 0.04 260);
 }
 
 .dark {
-  --paper: oklch(0.93 0.016 84);
-  --ink: oklch(0.175 0.035 262);
-  --background: oklch(0.175 0.035 262);
-  --foreground: oklch(0.94 0.014 84);
-  --card: oklch(0.215 0.04 262);
-  --card-foreground: oklch(0.94 0.014 84);
-  --popover: oklch(0.235 0.042 262);
-  --popover-foreground: oklch(0.94 0.014 84);
-  --primary: oklch(0.85 0.075 82);
-  --primary-foreground: oklch(0.2 0.04 262);
-  --secondary: oklch(0.265 0.042 262);
-  --secondary-foreground: oklch(0.94 0.014 84);
-  --muted: oklch(0.25 0.04 262);
-  --muted-foreground: oklch(0.76 0.025 262);
-  --accent: oklch(0.29 0.048 262);
-  --accent-foreground: oklch(0.94 0.014 84);
-  --destructive: oklch(0.7 0.16 30);
-  --border: oklch(0.94 0.014 84 / 13%);
-  --input: oklch(0.94 0.014 84 / 18%);
-  --ring: oklch(0.85 0.075 82);
-  --hairline: oklch(0.85 0.075 82 / 16%);
-  --microline: oklch(0.85 0.075 82 / 5%);
-  --stamp: oklch(0.72 0.15 38);
-  --stamp-foreground: oklch(0.18 0.035 262);
-  --stamp-wash: oklch(0.72 0.15 38 / 14%);
-  --visa: oklch(0.78 0.11 160);
-  --visa-wash: oklch(0.78 0.11 160 / 13%);
-  --foil: oklch(0.85 0.075 82);
-  --chart-1: oklch(0.85 0.075 82);
-  --chart-2: oklch(0.78 0.11 160);
-  --chart-3: oklch(0.72 0.12 262);
-  --chart-4: oklch(0.72 0.15 38);
-  --chart-5: oklch(0.6 0.04 262);
-
+  --paper: oklch(0.96 0.004 260);
+  --ink: oklch(0.145 0.012 260);
+  --background: oklch(0.145 0.012 260);
+  --foreground: oklch(0.96 0.004 260);
+  --card: oklch(0.185 0.014 260);
+  --card-foreground: oklch(0.96 0.004 260);
+  --popover: oklch(0.205 0.015 260);
+  --popover-foreground: oklch(0.96 0.004 260);
+  --primary: oklch(0.56 0.19 262);
+  --primary-foreground: oklch(0.99 0.002 260);
+  --secondary: oklch(0.225 0.016 260);
+  --secondary-foreground: oklch(0.96 0.004 260);
+  --muted: oklch(0.22 0.015 260);
+  --muted-foreground: oklch(0.71 0.014 260);
+  --accent: oklch(0.255 0.022 262);
+  --accent-foreground: oklch(0.96 0.004 260);
+  --destructive: oklch(0.68 0.18 28);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.62 0.185 262);
+  --hairline: oklch(1 0 0 / 8%);
+  --microline: oklch(0.62 0.185 262 / 5%);
+  --stamp: oklch(0.70 0.175 30);
+  --stamp-foreground: oklch(0.145 0.012 260);
+  --stamp-wash: oklch(0.70 0.175 30 / 13%);
+  --visa: oklch(0.74 0.145 162);
+  --visa-wash: oklch(0.74 0.145 162 / 12%);
+  --foil: oklch(0.78 0.11 80);
+  --chart-1: oklch(0.62 0.185 262);
+  --chart-2: oklch(0.74 0.145 162);
+  --chart-3: oklch(0.78 0.11 80);
+  --chart-4: oklch(0.70 0.175 30);
+  --chart-5: oklch(0.62 0.03 260);
 }
 
 @layer base {
@@ -193,17 +186,17 @@
 
   html {
     color-scheme: light;
-    scrollbar-color: color-mix(in oklch, var(--ring) 35%, transparent) transparent;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
   }
 
   html.dark {
     color-scheme: dark;
-    scrollbar-color: color-mix(in oklch, var(--ring) 30%, transparent) transparent;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 28%, transparent) transparent;
   }
 
   body {
     @apply min-h-[100dvh] bg-background text-foreground antialiased;
-    caret-color: var(--stamp);
+    caret-color: var(--primary);
     font-feature-settings: "ss01", "cv11";
   }
 
@@ -230,12 +223,12 @@
   }
 
   ::selection {
-    background: var(--stamp-wash);
+    background: color-mix(in oklch, var(--primary) 18%, transparent);
     color: var(--foreground);
   }
 
   .dark ::selection {
-    background: color-mix(in oklch, var(--ring) 30%, transparent);
+    background: color-mix(in oklch, var(--primary) 32%, transparent);
     color: var(--foreground);
   }
 
@@ -245,52 +238,51 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in oklch, var(--ring) 28%, transparent);
+    background: color-mix(in oklch, var(--muted-foreground) 26%, transparent);
     border-radius: 999px;
     border: 2px solid transparent;
-    background-clip: padding-box;
-  }
-
-  .dark ::-webkit-scrollbar-thumb {
-    background: color-mix(in oklch, var(--ring) 26%, transparent);
     background-clip: padding-box;
   }
 }
 
 @layer components {
-  /* Display voice: engraved, high-contrast, optical-size aware. */
+  /* Architectural geometric sans display headings — crisp in light and dark. */
   .font-display {
     font-family: var(--font-display);
-    font-variation-settings: "opsz" 36;
-    font-weight: 560;
+    font-weight: 650;
     font-kerning: normal;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.028em;
+    font-feature-settings: "ss01", "cv11";
   }
 
-  /* Small engraved capitals used for document field labels (VALID UNTIL, ISSUED). */
+  /* Compact uppercase metadata labels for structured fields (VALID UNTIL, CHARGE BY). */
   .field-label {
     font-size: 0.6875rem;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
 
-  /* Security paper: a faint microline field under document surfaces. */
+  /* Subtle hero canvas surface with quiet ambient depth instead of noisy patterns. */
   .security-paper {
     background-color: var(--background);
-    background-image:
-      repeating-linear-gradient(115deg, var(--microline) 0 1px, transparent 1px 7px),
-      repeating-linear-gradient(65deg, var(--microline) 0 1px, transparent 1px 11px);
-    background-blend-mode: multiply;
+    background-image: radial-gradient(
+      900px 420px at 82% -10%,
+      color-mix(in oklch, var(--primary) 8%, transparent),
+      transparent 70%
+    );
   }
 
   .dark .security-paper {
-    background-blend-mode: screen;
+    background-image: radial-gradient(
+      900px 460px at 82% -10%,
+      color-mix(in oklch, var(--primary) 14%, transparent),
+      transparent 72%
+    );
   }
 
-
-  /* Read surfaces: an engraved document page with a 68ch measure. */
+  /* Read surfaces: calm editorial reading column with a 68ch measure. */
   .prose {
     color: var(--foreground);
     font-size: 1.0625rem;
@@ -300,19 +292,17 @@
   .prose > * + * { margin-top: 1.1em; }
   .prose h1 {
     font-family: var(--font-display);
-    font-variation-settings: "opsz" 36;
-    font-weight: 560;
-    letter-spacing: -0.035em;
-    font-size: clamp(2.5rem, 5vw, 3.75rem);
-    line-height: 1.04;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    line-height: 1.1;
   }
   .prose h2 {
     font-family: var(--font-display);
-    font-variation-settings: "opsz" 36;
-    font-weight: 560;
+    font-weight: 650;
     letter-spacing: -0.025em;
-    font-size: clamp(1.75rem, 3vw, 2.25rem);
-    line-height: 1.15;
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    line-height: 1.2;
     margin-top: 2.4em;
     padding-top: 0.9em;
     border-top: 1px solid var(--border);
@@ -338,7 +328,7 @@
     left: -1.05em;
     top: 0.72em;
     width: 0.4em;
-    height: 1px;
+    height: 1.5px;
     background: var(--primary);
   }
   .prose ol { list-style: decimal; }
@@ -348,26 +338,30 @@
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
     padding: 0.9em 0;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    line-height: 1.5;
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.55;
   }
-  .prose code { font-family: var(--font-mono); font-size: 0.9em; background: var(--muted); padding: 0.1em 0.35em; border-radius: 6px; }
+  .prose code { font-family: var(--font-mono); font-size: 0.875em; background: var(--muted); padding: 0.15em 0.35em; border-radius: 6px; }
   .prose table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
-  .prose th, .prose td { border-bottom: 1px solid var(--border); padding: 0.55em 0.6em; text-align: left; vertical-align: top; }
-  .prose th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); }
+  .prose th, .prose td { border-bottom: 1px solid var(--border); padding: 0.6em 0.65em; text-align: left; vertical-align: top; }
+  .prose th { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
   .prose hr { border: 0; border-top: 1px solid var(--border); margin: 2.5em 0; }
   .prose .not-prose, .prose .not-prose * { max-width: none; }
 
-  /* A document page edge: hairline frame with an inset rule. */
+  /* Elevated ledger container with crisp hairline border and subtle contact shadow. */
   .document-frame {
     border: 1px solid var(--border);
     box-shadow:
-      inset 0 0 0 4px var(--card),
-      inset 0 0 0 5px var(--hairline),
-      0 1px 2px oklch(0.2 0.04 262 / 6%),
-      0 12px 32px -18px oklch(0.2 0.04 262 / 28%);
+      0 1px 2px oklch(0.15 0.02 260 / 5%),
+      0 14px 36px -20px oklch(0.15 0.02 260 / 18%);
     background-color: var(--card);
+  }
+
+  .dark .document-frame {
+    box-shadow:
+      0 1px 0 oklch(1 0 0 / 5%) inset,
+      0 18px 40px -22px oklch(0 0 0 / 55%);
   }
 }
 

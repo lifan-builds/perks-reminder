@@ -138,6 +138,7 @@ export default async function ReferralsPage() {
                             src={cardImageMap[card.name]!}
                             alt={card.name}
                             fill
+                            unoptimized
                             className="object-contain"
                             sizes="128px"
                           />

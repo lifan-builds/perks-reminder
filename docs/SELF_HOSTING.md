@@ -172,7 +172,7 @@ Configure under **Caching → Cache Rules**. All public HTML rules MUST check `n
      ```
    - Action: **Eligible for cache**
    - Edge TTL: **Ignore cache-control header and use this TTL** → `1 hour` (`3600` seconds).
-   - Browser TTL: **Override origin** → `5 minutes` (`300` seconds).
+   - Browser TTL: **Bypass cache** (or **Respect origin** with `max-age=0`). **Do not** set a non-zero Browser TTL override on `/`, because browsers do not key their HTTP cache on `next-auth.session-token` and would serve cached anonymous `/landing` HTML after OAuth sign-in until the Browser TTL expires.
    - Note: Keep `loyalty.perks-reminder.com/` either bypassed or on its own rule/cache key because `src/proxy.ts` rewrites `/` differently by host.
 
 ---

@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 export default async function BenefitsDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/benefits');
+    redirect('/auth/signin?callbackUrl=%2Fbenefits');
   }
   const userId = session.user.id;
   const params = await searchParams;

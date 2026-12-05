@@ -347,12 +347,22 @@ export interface LoadedBenefitDashboard extends BenefitDashboardProjection {
   notifyExpirationDays: number;
 }
 
+export interface HomeDashboardBenefitStatus extends EffectiveBenefitStatus {
+  benefit: EffectiveBenefitStatus['benefit'] & {
+    creditCard: (NonNullable<EffectiveBenefitStatus['benefit']['creditCard']> & {
+      displayName: string;
+    }) | null;
+  };
+}
+
 export interface HomeDashboardSummary {
   cardCount: number;
   totalAnnualFees: number;
   totalClaimedValue: number;
-  expiringSoonBenefits: EffectiveBenefitStatus[];
-  upcomingBenefits: EffectiveBenefitStatus[];
+  expiringSoonBenefits: HomeDashboardBenefitStatus[];
+  expiringWithin30DaysCount: number;
+  expiringWithin30DaysValue: number;
+  upcomingBenefits: HomeDashboardBenefitStatus[];
   householdPlayers: HouseholdPlayerSummary;
   activePlayerFilter: string;
 }
@@ -528,6 +538,41 @@ export async function loadHomeDashboardSummary(
   // Ignored benefits stay out of the home summary the same way they stay out
   // of the dashboard projection.
   const activeStatuses = excludeIgnoredBenefits(rawActiveStatuses, trackingModes);
+  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const expiringWithin30Days = activeStatuses.filter(
+    (status) => status.cycleEndDate <= thirtyDaysFromNow
+  );
+  const expiringWithin30DaysValue = expiringWithin30Days.reduce((sum, status) => {
+    const max = Math.max(0, status.benefit.maxAmount ?? 0);
+    const used = Math.max(0, status.usedAmount ?? 0);
+    return sum + Math.max(0, max - used);
+  }, 0);
+
+  const displayNameMap = createCardDisplayNameMap(
+    cardTerms.map((card) => ({
+      id: card.creditCardId,
+      name: card.name,
+      issuer: card.issuer,
+      lastFourDigits: card.lastFourDigits ?? null,
+      nickname: card.nickname ?? null,
+    }))
+  );
+
+  const attachDisplayName = (status: EffectiveBenefitStatus): HomeDashboardBenefitStatus => ({
+    ...status,
+    benefit: {
+      ...status.benefit,
+      creditCard: status.benefit.creditCard
+        ? {
+            ...status.benefit.creditCard,
+            displayName:
+              displayNameMap.get(status.benefit.creditCard.id) ??
+              status.benefit.creditCard.name,
+          }
+        : null,
+    },
+  });
+
   const claimedStatuses = deduplicateBenefitStatusesForDashboard(
     augmentBenefitStatusesForDashboard(
       excludeIgnoredBenefits(currentYearStatuses, trackingModes),
@@ -545,11 +590,19 @@ export async function loadHomeDashboardSummary(
     totalClaimedValue,
     expiringSoonBenefits: activeStatuses
       .filter((status) => status.cycleEndDate <= sevenDaysFromNow)
-      .sort((left, right) => left.cycleEndDate.getTime() - right.cycleEndDate.getTime()),
+      .sort((left, right) => left.cycleEndDate.getTime() - right.cycleEndDate.getTime())
+      .map(attachDisplayName),
+    expiringWithin30DaysCount: expiringWithin30Days.length,
+    expiringWithin30DaysValue,
     upcomingBenefits: activeStatuses
       .filter((status) => status.cycleEndDate > sevenDaysFromNow)
-      .sort((left, right) => left.cycleEndDate.getTime() - right.cycleEndDate.getTime())
-      .slice(0, 5),
+      .sort(
+        (left, right) =>
+          left.cycleEndDate.getTime() - right.cycleEndDate.getTime() ||
+          (right.benefit.maxAmount ?? 0) - (left.benefit.maxAmount ?? 0)
+      )
+      .slice(0, 8)
+      .map(attachDisplayName),
     householdPlayers,
     activePlayerFilter: playerFilter,
   };

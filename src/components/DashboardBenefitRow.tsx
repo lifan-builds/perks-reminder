@@ -4,12 +4,20 @@
 
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { CheckIcon, ChevronRightIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { formatDate } from '@/lib/dateUtils';
 import { resolveCardPlayerLabel } from '@/lib/household-players';
 import {
   markFullCompletionAction,
   addPartialCompletionAction,
 } from '@/app/benefits/actions';
+
+function formatMoney(amount: number): string {
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 interface DashboardBenefitRowProps {
   status: {
@@ -20,7 +28,13 @@ interface DashboardBenefitRowProps {
     benefit: {
       description: string;
       maxAmount: number | null;
-      creditCard: { name: string; playerLabel?: string | null; nickname?: string | null } | null;
+      creditCard: {
+        name: string;
+        displayName?: string | null;
+        lastFourDigits?: string | null;
+        playerLabel?: string | null;
+        nickname?: string | null;
+      } | null;
     };
   };
   nowIso: string;
@@ -45,6 +59,8 @@ export default function DashboardBenefitRow({
   const daysLeft = Math.ceil(
     (new Date(status.cycleEndDate).getTime() - new Date(nowIso).getTime()) / (1000 * 60 * 60 * 24)
   );
+  const card = status.benefit.creditCard;
+  const cardLabel = card?.displayName || card?.nickname || card?.name || null;
 
   const handleFullCompletion = () => {
     const formData = new FormData();
@@ -92,216 +108,136 @@ export default function DashboardBenefitRow({
   return (
     <>
       <li
-        className={`group px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-200 ${
-          isExpiringSoon
-            ? 'bg-stamp-wash/60'
-            : ''
+        className={`group px-4 py-3.5 transition-colors hover:bg-muted/35 sm:px-5 ${
+          isExpiringSoon ? 'bg-stamp-wash/50' : ''
         }`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start space-x-3 flex-1 min-w-0">
-            <div className="flex-shrink-0 mt-0.5">
-              <div
-                className={`p-2 rounded-lg ${
-                  isExpiringSoon
-                    ? 'bg-orange-100 dark:bg-orange-800/30'
-                    : 'bg-blue-100 dark:bg-blue-800/30'
-                }`}
-              >
-                <svg
-                  className={`h-5 w-5 ${
-                    isExpiringSoon
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : 'text-blue-600 dark:text-blue-400'
-                  }`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div
+              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                isExpiringSoon
+                  ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                  : 'border-border bg-muted/60 text-muted-foreground'
+              }`}
+            >
+              <ClockIcon className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white leading-tight">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-snug text-foreground">
                 {status.benefit.description}
               </p>
-              <div className="mt-1 space-y-1">
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                  {status.benefit.creditCard ? (
-                    <>
-                      <span className="truncate">{status.benefit.creditCard.name}</span>
-                      {resolveCardPlayerLabel(status.benefit.creditCard) && (
-                        <span className="inline-flex flex-shrink-0 items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                          {resolveCardPlayerLabel(status.benefit.creditCard)}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-blue-600 dark:text-blue-400">Custom Benefit</span>
-                  )}
-                </div>
-                {benefitAmount > 0 && (
-                  <div className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-                    ${benefitAmount.toFixed(2)}
-                    {usedAmount > 0 && (
-                      <span className="font-normal text-gray-500 dark:text-gray-400">
-                        {' '}
-                        (used ${usedAmount.toFixed(2)})
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                {card ? (
+                  <>
+                    <span className="truncate font-medium text-foreground/85">{cardLabel}</span>
+                    {card.lastFourDigits && !cardLabel?.includes(card.lastFourDigits) && (
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        ••••{card.lastFourDigits}
                       </span>
                     )}
-                  </div>
+                    {resolveCardPlayerLabel(card) && (
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                        {resolveCardPlayerLabel(card)}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="font-medium text-primary">Custom Benefit</span>
+                )}
+                {benefitAmount > 0 && (
+                  <>
+                    <span className="text-border" aria-hidden="true">·</span>
+                    <span className="font-semibold text-foreground tabular">
+                      {formatMoney(remainingAmount)}
+                      {usedAmount > 0 && (
+                        <span className="font-normal text-muted-foreground">
+                          {' '}left of {formatMoney(benefitAmount)}
+                        </span>
+                      )}
+                    </span>
+                  </>
                 )}
               </div>
             </div>
           </div>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
-            <div className="text-left sm:text-right">
-              <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-white">
-                Due: {formatDate(status.cycleEndDate)}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+            <div className="text-left sm:text-right tabular">
+              <p className="text-xs font-semibold text-foreground">
+                Due {formatDate(status.cycleEndDate)}
               </p>
               <p
                 className={`text-xs font-medium ${
-                  isExpiringSoon && daysLeft <= 3
-                    ? 'text-red-600 dark:text-red-400'
-                    : isExpiringSoon
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : 'text-gray-500 dark:text-gray-400'
+                  isExpiringSoon || daysLeft <= 7 ? 'text-stamp' : 'text-muted-foreground'
                 }`}
               >
-                {daysLeft} days left
-                {isExpiringSoon && daysLeft <= 3 && (
-                  <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                    Urgent
-                  </span>
-                )}
+                {daysLeft} day{daysLeft === 1 ? '' : 's'} left
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
+
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleFullCompletion}
                 disabled={isPending}
-                className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-green-500 hover:bg-green-600 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isPending ? (
-                  <svg
-                    className="animate-spin h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                ) : (
-                  <>
-                    <svg
-                      className="h-3.5 w-3.5 mr-1"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                    Complete
-                  </>
-                )}
+                <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Complete
               </button>
               {benefitAmount > 0 && remainingAmount > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowPartialModal(true)}
                   disabled={isPending}
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="inline-flex min-h-8 items-center rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Partial
                 </button>
               )}
               <Link
                 href="/benefits"
-                className="inline-flex items-center p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 aria-label="View all benefits"
               >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
+                <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </div>
       </li>
 
-      {/* Partial Amount Modal */}
       {showPartialModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-              Add Partial Amount
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">
-              {status.benefit.description}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-foreground">Add Partial Amount</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{status.benefit.description}</p>
+            <p className="mt-2 text-xs text-muted-foreground tabular">
+              Remaining: {formatMoney(remainingAmount)}
             </p>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              Remaining: ${remainingAmount.toFixed(2)}
-            </p>
-            <form onSubmit={handlePartialSubmit}>
-              <div className="mb-4">
-                <label
-                  htmlFor="partialAmount"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-                >
-                  Amount to add
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
-                    $
-                  </span>
-                  <input
-                    type="number"
-                    id="partialAmount"
-                    value={partialAmount}
-                    onChange={(e) => setPartialAmount(e.target.value)}
-                    placeholder={remainingAmount.toFixed(2)}
-                    step="0.01"
-                    min="0.01"
-                    max={remainingAmount}
-                    className="w-full pl-7 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-amber-500 dark:bg-gray-700 dark:text-white"
-                    autoFocus
-                  />
-                </div>
+            <form onSubmit={handlePartialSubmit} className="mt-4">
+              <label htmlFor="partialAmount" className="block text-sm font-medium text-foreground">
+                Amount to add
+              </label>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  $
+                </span>
+                <input
+                  type="number"
+                  id="partialAmount"
+                  value={partialAmount}
+                  onChange={(e) => setPartialAmount(e.target.value)}
+                  placeholder={remainingAmount.toFixed(2)}
+                  step="0.01"
+                  min="0.01"
+                  max={remainingAmount}
+                  className="h-11 w-full rounded-lg border border-input bg-background pl-8 pr-4 text-base text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
+                  autoFocus
+                />
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="mt-6 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -309,7 +245,7 @@ export default function DashboardBenefitRow({
                     setPartialAmount('');
                   }}
                   disabled={isPending}
-                  className="px-4 py-2 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-border bg-background px-4 text-sm font-semibold text-foreground hover:bg-muted"
                 >
                   Cancel
                 </button>
@@ -321,7 +257,7 @@ export default function DashboardBenefitRow({
                     parseFloat(partialAmount) <= 0 ||
                     parseFloat(partialAmount) > remainingAmount
                   }
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Add
                 </button>

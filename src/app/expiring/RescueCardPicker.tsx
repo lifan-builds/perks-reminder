@@ -101,7 +101,7 @@ export default function RescueCardPicker({
                   className={cn(
                     'rounded-full px-2.5 py-0.5 font-semibold transition-colors',
                     active
-                      ? 'bg-foreground text-background'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -162,6 +162,7 @@ export default function RescueCardPicker({
                       alt=""
                       width={44}
                       height={28}
+                      unoptimized
                       className="h-7 w-11 rounded-[3px] object-cover"
                     />
                   )}

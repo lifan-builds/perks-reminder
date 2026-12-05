@@ -85,7 +85,7 @@ export default function RescueCreditsList({
                 className={cn(
                   'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                   active
-                    ? 'border-foreground bg-foreground text-background'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-background text-foreground hover:bg-accent'
                 )}
               >
@@ -122,14 +122,14 @@ export default function RescueCreditsList({
                 disabled={count === 0 && value !== 'all'}
                 onClick={() => onWindowFilterChange(value)}
                 className={cn(
-                  'min-h-9 rounded-full border px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                  'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   windowFilter === value
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-card text-foreground hover:bg-accent'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
                 )}
               >
-                {value === 'all' ? 'All' : RESCUE_WINDOW_LABEL[value]}
-                <span className="ml-1.5 tabular opacity-60">{count}</span>
+                <span>{value === 'all' ? 'All' : RESCUE_WINDOW_LABEL[value]}</span>
+                <span className="tabular opacity-75">{count}</span>
               </button>
             );
           })}
@@ -161,6 +161,7 @@ export default function RescueCreditsList({
                     alt=""
                     width={76}
                     height={48}
+                    unoptimized
                     className="h-12 w-[76px] rounded-[5px] object-cover shadow-sm shadow-black/20"
                   />
                 ) : (
@@ -194,7 +195,7 @@ export default function RescueCreditsList({
                       Charge by{' '}
                       <time dateTime={creditChargeBy}>{formatShortUtcDay(creditChargeBy)}</time>
                       {slowPosting && (
-                        <span className="ml-1 font-normal text-muted-foreground">(slow posting)</span>
+                        <span className="ml-1 font-normal text-muted-foreground"> (slow posting)</span>
                       )}
                     </span>
                     {credit.endsForGood && (
@@ -210,7 +211,7 @@ export default function RescueCreditsList({
                   )}
                 </div>
                 <div className="col-span-2 flex items-center justify-between gap-4 border-t border-border pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
-                  <p className="font-display text-2xl leading-none text-foreground tabular">
+                  <p className="text-xl font-bold leading-none text-foreground tabular">
                     {credit.amount > 0 ? formatRescueMoney(credit.amount) : 'Certificate'}
                   </p>
                   {credit.usageGuide && (

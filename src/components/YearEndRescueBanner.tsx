@@ -3,7 +3,6 @@
 'use client';
 
 import Link from 'next/link';
-import InkStamp from '@/components/art/InkStamp';
 import { cn } from '@/lib/utils';
 import type { DisplayBenefitStatus } from '@/lib/benefit-dashboard-client';
 import { formatRescueMoney, formatShortUtcDay } from '@/lib/format-currency-date';
@@ -68,26 +67,34 @@ export default function YearEndRescueBanner({
   return (
     <section
       aria-label="Year-end rescue"
-      className="document-frame mb-6 flex flex-col gap-4 rounded-xl p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5"
+      className="mb-5 flex flex-col gap-4 rounded-xl border border-stamp/30 bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:gap-5 sm:px-5"
     >
-      <InkStamp rim="CHARGE BY" center={summary.chargeBy.slice(8)} caption={`DEC ${summary.year}`} className="hidden h-20 w-20 sm:block" />
+      <div
+        aria-hidden="true"
+        className="hidden h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-stamp/25 bg-stamp-wash text-center sm:flex"
+      >
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-stamp">Dec</span>
+        <span className="text-xl font-bold leading-none text-stamp tabular">{summary.chargeBy.slice(8)}</span>
+      </div>
+
       <div className="min-w-0 flex-1">
-        <h2 className="font-display text-2xl leading-tight text-foreground">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground tabular sm:text-xl">
           {amount} closes on Dec 31{playerSuffix}
         </h2>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        <p className="mt-0.5 text-sm leading-5 text-muted-foreground">
           {summary.count} unclaimed credit{summary.count === 1 ? '' : 's'} reset at year end. Charge by{' '}
           <time dateTime={summary.chargeBy} className="font-semibold text-stamp">{chargeByLabel}</time> so the post date clears before Jan 1.{' '}
           <span className={cn(summary.daysToChargeBy <= 7 && 'font-semibold text-stamp')}>{timing}.</span>
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           aria-pressed={rescueOnly}
           onClick={onToggle}
           className={cn(
-            'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors',
+            'inline-flex min-h-9 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition-colors',
             rescueOnly
               ? 'bg-stamp text-stamp-foreground hover:bg-stamp/90'
               : 'bg-primary text-primary-foreground hover:bg-primary/90'
@@ -99,14 +106,14 @@ export default function YearEndRescueBanner({
           <button
             type="button"
             onClick={onOpenReconciler}
-            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
           >
             Reconcile statement
           </button>
         )}
         <Link
           href="/expiring"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+          className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
         >
           Rescue guide
         </Link>

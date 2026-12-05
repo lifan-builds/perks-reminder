@@ -24,17 +24,17 @@ export default function PageHeader({
       )}
     >
       <div className="min-w-0">
-        <h1 className="font-display text-3xl leading-tight text-foreground sm:text-4xl">
+        <h1 className="font-display text-2xl leading-tight tracking-tight text-foreground sm:text-3xl">
           {title}
         </h1>
         {description && (
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
             {description}
           </p>
         )}
       </div>
       {children && (
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           {children}
         </div>
       )}

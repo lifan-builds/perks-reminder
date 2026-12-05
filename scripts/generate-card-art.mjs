@@ -7,10 +7,11 @@
  *   npm run card-art:generate            # write public/images/cards/* + manifest.json
  *   npm run card-art:generate -- --check # exit 1 if any committed art differs from a fresh render
  *
- * Artwork is ISO/IEC 7810 ID-1 (85.60 x 53.98 mm, 1.586:1) at 1012x638 px with
- * transparent rounded corners. It carries a material treatment per card family,
- * a geometric EMV chip, a generic contactless glyph, and a generic tier word —
- * never an issuer or network logo, wordmark, or scraped pixel.
+ * Artwork is ISO/IEC 7810 ID-1 (85.60 x 53.98 mm, 1.586:1) at 682x430 px with
+ * transparent rounded corners, sized for crisp retina rendering and fast static
+ * CDN delivery. It carries a material finish per card family, a metallic EMV
+ * chip, a contactless glyph, and generic tier typography — never an issuer or
+ * network logo, wordmark, or scraped pixel.
  */
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
@@ -18,45 +19,45 @@ import path from "node:path";
 import sharp from "sharp";
 import { predefinedCardsData } from "../src/lib/static-catalog.ts";
 
-export const GENERATOR_VERSION = "studio-1";
-export const ART_WIDTH = 1012;
-export const ART_HEIGHT = 638;
-const CORNER = 38;
+export const GENERATOR_VERSION = "studio-2";
+export const ART_WIDTH = 682;
+export const ART_HEIGHT = 430;
+const CORNER = 26;
 const OUTPUT_DIR = path.join(process.cwd(), "public", "images", "cards");
 const MANIFEST_PATH = path.join(OUTPUT_DIR, "manifest.json");
 
-/** Material family per card; colors are [deep, mid, light, ink]. */
+/** Material family per card — distinct visual finishes so cards in a wallet read apart at a glance. */
 const FAMILY_BY_CARD = {
-  "card:american-express-platinum-card": "platinum",
-  "card:american-express-business-platinum-card": "platinum",
-  "card:citi-strata-elite": "platinum",
-  "card:hilton-honors-american-express-aspire-card": "platinum",
-  "card:delta-skymiles-platinum-american-express-card": "platinum",
+  "card:american-express-platinum-card": "platinum-silver",
+  "card:american-express-business-platinum-card": "platinum-slate",
+  "card:citi-strata-elite": "platinum-slate",
+  "card:hilton-honors-american-express-aspire-card": "pearl-aspire",
+  "card:delta-skymiles-platinum-american-express-card": "airline-indigo",
   "card:csr": "obsidian",
-  "card:sapphire-reserve-business": "obsidian",
-  "card:venture-x": "obsidian",
+  "card:sapphire-reserve-business": "obsidian-navy",
+  "card:venture-x": "obsidian-navy",
   "card:bilt-obsidian": "obsidian",
   "card:ritz-carlton": "obsidian",
-  "card:delta-skymiles-reserve-american-express-card": "obsidian",
-  "card:marriott-bonvoy-brilliant-american-express-card": "obsidian",
+  "card:delta-skymiles-reserve-american-express-card": "burgundy-reserve",
+  "card:marriott-bonvoy-brilliant-american-express-card": "burgundy-reserve",
   "card:csp": "sapphire",
   "card:freedom-flex": "sapphire",
   "card:ink-business-preferred": "sapphire",
-  "card:united-explorer": "sapphire",
-  "card:united-quest": "sapphire",
-  "card:united-business": "sapphire",
-  "card:southwest-plus": "sapphire",
-  "card:southwest-priority": "sapphire",
-  "card:southwest-premier": "sapphire",
-  "card:southwest-performance-business": "sapphire",
+  "card:united-explorer": "airline-indigo",
+  "card:united-quest": "airline-indigo",
+  "card:united-business": "airline-indigo",
+  "card:southwest-plus": "airline-copper",
+  "card:southwest-priority": "airline-copper",
+  "card:southwest-premier": "airline-copper",
+  "card:southwest-performance-business": "airline-copper",
   "card:bilt-blue": "sapphire",
-  "card:american-express-gold-card": "rose-brass",
-  "card:american-express-business-gold-card": "rose-brass",
-  "card:delta-skymiles-gold-american-express-card": "rose-brass",
-  "card:hilton-honors-american-express-surpass-card": "rose-brass",
-  "card:marriott-bonvoy-business-american-express-card": "rose-brass",
-  "card:marriott-boundless": "rose-brass",
-  "card:discover-it": "rose-brass",
+  "card:american-express-gold-card": "champagne-gold",
+  "card:american-express-business-gold-card": "champagne-gold",
+  "card:delta-skymiles-gold-american-express-card": "airline-copper",
+  "card:hilton-honors-american-express-surpass-card": "pearl-aspire",
+  "card:marriott-bonvoy-business-american-express-card": "champagne-gold",
+  "card:marriott-boundless": "champagne-gold",
+  "card:discover-it": "airline-copper",
   "card:alaska-visa": "emerald",
   "card:atmos-summit": "emerald",
   "card:atmos-ascent": "emerald",
@@ -66,34 +67,124 @@ const FAMILY_BY_CARD = {
   "card:hilton-honors-american-express-business-card": "emerald",
   "card:bilt-palladium": "titanium",
   "card:citi-strata-premier": "titanium",
-  "card:hsbc-elite": "titanium",
+  "card:hsbc-elite": "burgundy-reserve",
   "card:citi-aadvantage-executive": "titanium",
-  "card:citi-aadvantage-globe": "titanium",
+  "card:citi-aadvantage-globe": "airline-indigo",
   "card:citi-aadvantage-mileup": "titanium",
   "card:citi-aadvantage-platinum-select": "titanium",
-  "card:citi-aadvantage-business": "titanium",
+  "card:citi-aadvantage-business": "platinum-slate",
 };
 
+/** [deep, mid, light, ink, accent] */
 const FAMILIES = {
-  platinum: { colors: ["#8d939b", "#c9ced4", "#f1f3f5", "#2b2f35"], chip: "silver", texture: "brushed", hueSpread: 6 },
-  obsidian: { colors: ["#07080b", "#16181e", "#2c3039", "#d9dce2"], chip: "gold", texture: "carbon", hueSpread: 18 },
-  sapphire: { colors: ["#071a3d", "#123a7a", "#3f74c4", "#eef3fb"], chip: "silver", texture: "facets", hueSpread: 22 },
-  "rose-brass": { colors: ["#7a4a2c", "#c08a5b", "#ecc9a0", "#2c1a10"], chip: "gold", texture: "arcs", hueSpread: 14 },
-  emerald: { colors: ["#03261d", "#0b5a43", "#3aa27f", "#e9f6f0"], chip: "gold", texture: "fluted", hueSpread: 20 },
-  titanium: { colors: ["#3a3f46", "#6e757e", "#aeb5bd", "#f4f6f8"], chip: "silver", texture: "guilloche", hueSpread: 10 },
+  "platinum-silver": {
+    colors: ["#9aa1ab", "#d2d7de", "#f4f6f8", "#1d2229", "#5c6675"],
+    chip: "silver",
+    texture: "brushed",
+    hueSpread: 6,
+    darkInk: true,
+  },
+  "platinum-slate": {
+    colors: ["#202631", "#3a4353", "#647085", "#f3f6fb", "#94a3b8"],
+    chip: "silver",
+    texture: "brushed",
+    hueSpread: 10,
+    darkInk: false,
+  },
+  obsidian: {
+    colors: ["#090b10", "#171b24", "#2d3342", "#eef2f8", "#d4af63"],
+    chip: "gold",
+    texture: "carbon",
+    hueSpread: 12,
+    darkInk: false,
+  },
+  "obsidian-navy": {
+    colors: ["#081226", "#13264a", "#26467e", "#eef4ff", "#7fa8f8"],
+    chip: "silver",
+    texture: "facets",
+    hueSpread: 14,
+    darkInk: false,
+  },
+  sapphire: {
+    colors: ["#0c2459", "#1a4aa3", "#4178dc", "#f2f7ff", "#9ec0ff"],
+    chip: "silver",
+    texture: "facets",
+    hueSpread: 16,
+    darkInk: false,
+  },
+  "champagne-gold": {
+    colors: ["#7c5426", "#c69653", "#f0d39a", "#281909", "#fff2d1"],
+    chip: "gold",
+    texture: "arcs",
+    hueSpread: 10,
+    darkInk: true,
+  },
+  "pearl-aspire": {
+    colors: ["#253549", "#465e79", "#7b93ad", "#f5f8fc", "#e2c792"],
+    chip: "gold",
+    texture: "guilloche",
+    hueSpread: 12,
+    darkInk: false,
+  },
+  "airline-indigo": {
+    colors: ["#0c1738", "#1b316b", "#3a5ca8", "#f1f5ff", "#8fb3ff"],
+    chip: "silver",
+    texture: "arcs",
+    hueSpread: 16,
+    darkInk: false,
+  },
+  "airline-copper": {
+    colors: ["#5a2618", "#9a462a", "#d47c4e", "#fff6f0", "#f8caa8"],
+    chip: "gold",
+    texture: "fluted",
+    hueSpread: 14,
+    darkInk: false,
+  },
+  "burgundy-reserve": {
+    colors: ["#2b0b18", "#591731", "#8c2b4f", "#fdf2f6", "#e8a8bd"],
+    chip: "gold",
+    texture: "guilloche",
+    hueSpread: 12,
+    darkInk: false,
+  },
+  emerald: {
+    colors: ["#062a21", "#0f5c47", "#2b9474", "#edfbf5", "#7ce0be"],
+    chip: "gold",
+    texture: "fluted",
+    hueSpread: 16,
+    darkInk: false,
+  },
+  titanium: {
+    colors: ["#2d333d", "#555e6c", "#8c96a5", "#f6f8fb", "#cbd5e1"],
+    chip: "silver",
+    texture: "guilloche",
+    hueSpread: 10,
+    darkInk: false,
+  },
 };
 
 /** Generic English tier words only — no product marks, issuer names, or networks. */
 const TIER_WORDS = [
   "Reserve", "Preferred", "Platinum", "Gold", "Elite", "Premier", "Executive", "Summit", "Ascent",
   "Performance", "Priority", "Explorer", "Quest", "Globe", "Select", "Plus", "Flex", "Obsidian",
-  "Palladium", "Blue", "Cash Back", "Business",
+  "Palladium", "Blue", "Cash Back", "Aspire", "Surpass", "Brilliant", "Boundless", "Venture", "Business",
 ];
 
 function tierWords(name) {
   const words = TIER_WORDS.filter((word) => new RegExp(`\\b${word}\\b`, "i").test(name));
   const primary = words.find((word) => word !== "Business") ?? (words.includes("Business") ? "Business" : "Rewards");
-  return { primary, business: words.includes("Business") || /\bInk\b/i.test(name) };
+  const business = words.includes("Business") || /\bInk\b/i.test(name);
+  let subtitle = "";
+  if (business && primary !== "Business") {
+    subtitle = "BUSINESS";
+  } else if (/\bHotel|Hilton|Marriott|IHG|Ritz/i.test(name)) {
+    subtitle = "HOSPITALITY";
+  } else if (/\bAirlines|SkyMiles|United|Southwest|AAdvantage|Atmos/i.test(name)) {
+    subtitle = "AVIATION";
+  } else if (/\bTravel|Venture|Sapphire/i.test(name)) {
+    subtitle = "TRAVEL";
+  }
+  return { primary, subtitle };
 }
 
 function seededRandom(seedText) {
@@ -128,35 +219,35 @@ function shiftHue(hex, degrees) {
 const round = (value) => Math.round(value * 100) / 100;
 
 function textureMarkup(texture, random, palette) {
-  const [, , light, ink] = palette;
+  const [, , light, , accent] = palette;
   switch (texture) {
     case "brushed": {
       const lines = [];
       for (let y = 0; y < ART_HEIGHT; y += 2) {
-        const opacity = round(0.03 + random() * 0.09);
+        const opacity = round(0.025 + random() * 0.065);
         lines.push(`<rect x="0" y="${y}" width="${ART_WIDTH}" height="1" fill="${random() > 0.5 ? "#ffffff" : "#000000"}" opacity="${opacity}"/>`);
       }
       return `<g>${lines.join("")}</g>`;
     }
     case "carbon":
-      return `<defs><pattern id="weave" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="9" height="18" fill="#ffffff" opacity="0.035"/><rect x="9" width="9" height="9" fill="#ffffff" opacity="0.07"/>
-        <rect x="0" y="9" width="9" height="9" fill="#000000" opacity="0.25"/></pattern></defs>
+      return `<defs><pattern id="weave" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="14" fill="#ffffff" opacity="0.03"/><rect x="7" width="7" height="7" fill="#ffffff" opacity="0.06"/>
+        <rect x="0" y="7" width="7" height="7" fill="#000000" opacity="0.22"/></pattern></defs>
         <rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="url(#weave)"/>`;
     case "facets": {
       const polygons = [];
-      const columns = 9;
-      const rows = 6;
+      const columns = 8;
+      const rows = 5;
       const point = (column, row) => [
-        (column / columns) * ART_WIDTH + (column % columns ? (random() - 0.5) * 70 : 0),
-        (row / rows) * ART_HEIGHT + (row % rows ? (random() - 0.5) * 60 : 0),
+        (column / columns) * ART_WIDTH + (column % columns ? (random() - 0.5) * 48 : 0),
+        (row / rows) * ART_HEIGHT + (row % rows ? (random() - 0.5) * 40 : 0),
       ];
       const grid = Array.from({ length: rows + 1 }, (_, row) => Array.from({ length: columns + 1 }, (_, column) => point(column, row)));
       for (let row = 0; row < rows; row += 1) {
         for (let column = 0; column < columns; column += 1) {
           const [a, b, c, d] = [grid[row][column], grid[row][column + 1], grid[row + 1][column + 1], grid[row + 1][column]];
           for (const triangle of [[a, b, c], [a, c, d]]) {
-            const opacity = round(random() * 0.14);
+            const opacity = round(random() * 0.12);
             polygons.push(`<polygon points="${triangle.map(([x, y]) => `${round(x)},${round(y)}`).join(" ")}" fill="${random() > 0.45 ? light : "#000814"}" opacity="${opacity}"/>`);
           }
         }
@@ -165,40 +256,40 @@ function textureMarkup(texture, random, palette) {
     }
     case "arcs": {
       const arcs = [];
-      const cx = ART_WIDTH * (0.82 + random() * 0.1);
-      const cy = ART_HEIGHT * (1.05 + random() * 0.2);
-      for (let radius = 60; radius < 1300; radius += 9) {
-        arcs.push(`<circle cx="${round(cx)}" cy="${round(cy)}" r="${radius}" fill="none" stroke="${radius % 27 === 6 ? "#fff6e8" : ink}" stroke-width="0.9" opacity="${round(radius % 27 === 6 ? 0.22 : 0.06)}"/>`);
+      const cx = ART_WIDTH * (0.85 + random() * 0.12);
+      const cy = ART_HEIGHT * (1.05 + random() * 0.18);
+      for (let radius = 48; radius < 920; radius += 10) {
+        arcs.push(`<circle cx="${round(cx)}" cy="${round(cy)}" r="${radius}" fill="none" stroke="${radius % 30 === 8 ? "#ffffff" : accent}" stroke-width="0.85" opacity="${round(radius % 30 === 8 ? 0.18 : 0.08)}"/>`);
       }
       return `<g>${arcs.join("")}</g>`;
     }
     case "fluted": {
       const bands = [];
-      const width = 26;
+      const width = 20;
       for (let x = -width; x < ART_WIDTH + width; x += width) {
         bands.push(`<rect x="${x}" y="0" width="${width}" height="${ART_HEIGHT}" fill="url(#flute)"/>`);
       }
       return `<defs><linearGradient id="flute" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stop-color="#000000" stop-opacity="0.22"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.10"/>
-        <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.02"/><stop offset="1" stop-color="#000000" stop-opacity="0.18"/></linearGradient></defs>
+        <stop offset="0" stop-color="#000000" stop-opacity="0.18"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.09"/>
+        <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.02"/><stop offset="1" stop-color="#000000" stop-opacity="0.16"/></linearGradient></defs>
         <g opacity="0.85">${bands.join("")}</g>`;
     }
     case "guilloche": {
       const paths = [];
-      const cx = ART_WIDTH * (0.7 + random() * 0.08);
-      const cy = ART_HEIGHT * (0.42 + random() * 0.1);
-      const petals = 9 + Math.floor(random() * 5);
-      for (let ring = 0; ring < 14; ring += 1) {
-        const base = 120 + ring * 22;
-        const amplitude = 26 + ring * 2.5;
-        const phase = ring * 0.21;
+      const cx = ART_WIDTH * (0.74 + random() * 0.08);
+      const cy = ART_HEIGHT * (0.48 + random() * 0.1);
+      const petals = 8 + Math.floor(random() * 5);
+      for (let ring = 0; ring < 11; ring += 1) {
+        const base = 76 + ring * 16;
+        const amplitude = 16 + ring * 1.8;
+        const phase = ring * 0.24;
         const points = [];
-        for (let step = 0; step <= 720; step += 1) {
-          const angle = (step / 720) * Math.PI * 2;
-          const radius = base + amplitude * Math.sin(petals * angle + phase) + 8 * Math.cos(3 * petals * angle);
-          points.push(`${round(cx + radius * Math.cos(angle))},${round(cy + radius * Math.sin(angle) * 0.78)}`);
+        for (let step = 0; step <= 480; step += 1) {
+          const angle = (step / 480) * Math.PI * 2;
+          const radius = base + amplitude * Math.sin(petals * angle + phase) + 5 * Math.cos(3 * petals * angle);
+          points.push(`${round(cx + radius * Math.cos(angle))},${round(cy + radius * Math.sin(angle) * 0.8)}`);
         }
-        paths.push(`<polyline points="${points.join(" ")}" fill="none" stroke="${ring % 3 === 0 ? light : ink}" stroke-width="1" opacity="${ring % 3 === 0 ? 0.34 : 0.14}"/>`);
+        paths.push(`<polyline points="${points.join(" ")}" fill="none" stroke="${ring % 3 === 0 ? "#ffffff" : accent}" stroke-width="0.9" opacity="${ring % 3 === 0 ? 0.24 : 0.12}"/>`);
       }
       return `<g>${paths.join("")}</g>`;
     }
@@ -209,31 +300,31 @@ function textureMarkup(texture, random, palette) {
 
 function chipMarkup(kind) {
   const stops = kind === "gold"
-    ? ["#8a6a2f", "#e3c27a", "#f7e3ae", "#b08a43"]
-    : ["#7d848c", "#d7dce1", "#f6f7f8", "#9aa1a9"];
-  const x = 96;
-  const y = 232;
-  const width = 132;
-  const height = 100;
+    ? ["#8f6b2a", "#e4c37b", "#f8e5b2", "#b38c40"]
+    : ["#848c96", "#d8dde4", "#f7f8fa", "#9fa7b2"];
+  const x = 62;
+  const y = 172;
+  const width = 92;
+  const height = 70;
   return `<defs><linearGradient id="chip" x1="0" y1="0" x2="1" y2="1">
       ${stops.map((color, index) => `<stop offset="${index / (stops.length - 1)}" stop-color="${color}"/>`).join("")}
     </linearGradient></defs>
     <g>
-      <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="16" fill="url(#chip)"/>
-      <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="16" fill="none" stroke="#000000" stroke-opacity="0.28" stroke-width="1.5"/>
-      <g fill="none" stroke="#3b2f1c" stroke-opacity="0.45" stroke-width="2">
-        <path d="M${x} ${y + 34} H${x + 40} M${x} ${y + 66} H${x + 40} M${x + 92} ${y + 34} H${x + width} M${x + 92} ${y + 66} H${x + width}"/>
-        <rect x="${x + 40}" y="${y + 18}" width="52" height="64" rx="10"/>
-        <path d="M${x + 66} ${y} V${y + 18} M${x + 66} ${y + 82} V${y + height}"/>
+      <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="url(#chip)"/>
+      <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="none" stroke="#000000" stroke-opacity="0.24" stroke-width="1.2"/>
+      <g fill="none" stroke="#2d2416" stroke-opacity="0.42" stroke-width="1.5">
+        <path d="M${x} ${y + 24} H${x + 28} M${x} ${y + 46} H${x + 28} M${x + 64} ${y + 24} H${x + width} M${x + 64} ${y + 46} H${x + width}"/>
+        <rect x="${x + 28}" y="${y + 12}" width="36" height="46" rx="7"/>
+        <path d="M${x + 46} ${y} V${y + 12} M${x + 46} ${y + 58} V${y + height}"/>
       </g>
     </g>`;
 }
 
 function contactlessMarkup(color) {
-  const cx = 270;
-  const cy = 282;
-  return `<g fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" opacity="0.72">
-    ${[16, 30, 44, 58].map((radius) => {
+  const cx = 182;
+  const cy = 207;
+  return `<g fill="none" stroke="${color}" stroke-width="3.6" stroke-linecap="round" opacity="0.68">
+    ${[11, 21, 31, 41].map((radius) => {
       const dx = round(radius * Math.cos(Math.PI / 4));
       const dy = round(radius * Math.sin(Math.PI / 4));
       return `<path d="M${cx + dx} ${cy - dy} A${radius} ${radius} 0 0 1 ${cx + dx} ${cy + dy}"/>`;
@@ -244,28 +335,27 @@ function contactlessMarkup(color) {
 export function renderCardArtSvg(card) {
   const family = FAMILY_BY_CARD[card.catalogKey];
   if (!family) throw new Error(`No card-art family for ${card.catalogKey}; add it to FAMILY_BY_CARD.`);
-  const { colors, chip, texture, hueSpread } = FAMILIES[family];
+  const { colors, chip, texture, hueSpread, darkInk } = FAMILIES[family];
   const random = seededRandom(`${GENERATOR_VERSION}:${card.catalogKey}`);
   const hue = (random() - 0.5) * hueSpread;
   const palette = colors.map((color) => shiftHue(color, hue));
-  const [deep, mid, light, ink] = palette;
-  const sheenAngle = round(18 + random() * 24);
-  const edition = String(1 + Math.floor(random() * 99)).padStart(2, "0");
-  const { primary, business } = tierWords(card.name);
-  const darkInk = family === "platinum" || family === "rose-brass" || family === "titanium";
+  const [deep, mid, light, ink, accent] = palette;
+  const sheenAngle = round(20 + random() * 22);
+  const { primary, subtitle } = tierWords(card.name);
+  const textFill = darkInk ? ink : "#f5f7fb";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${ART_WIDTH}" height="${ART_HEIGHT}" viewBox="0 0 ${ART_WIDTH} ${ART_HEIGHT}">
   <defs>
     <clipPath id="card"><rect width="${ART_WIDTH}" height="${ART_HEIGHT}" rx="${CORNER}"/></clipPath>
     <linearGradient id="base" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="${deep}"/><stop offset="0.55" stop-color="${mid}"/><stop offset="1" stop-color="${light}"/>
+      <stop offset="0" stop-color="${deep}"/><stop offset="0.52" stop-color="${mid}"/><stop offset="1" stop-color="${light}"/>
     </linearGradient>
     <linearGradient id="sheen" gradientTransform="rotate(${sheenAngle} 0.5 0.5)">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.48" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="0.52" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.46" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.52" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="vignette" cx="0.35" cy="0.3" r="0.95">
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.32"/>
+    <radialGradient id="vignette" cx="0.28" cy="0.24" r="0.95">
+      <stop offset="0.5" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
   <g clip-path="url(#card)">
@@ -274,26 +364,26 @@ export function renderCardArtSvg(card) {
     <rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="url(#sheen)"/>
     <rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="url(#vignette)"/>
     ${chipMarkup(chip)}
-    ${contactlessMarkup(darkInk ? ink : "#f4f6fa")}
-    <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="${darkInk ? ink : "#f4f6fa"}">
-      <text x="96" y="132" font-size="34" font-weight="500" letter-spacing="10" opacity="0.92">${primary.toUpperCase()}</text>
-      ${business && primary !== "Business" ? `<text x="98" y="170" font-size="17" font-weight="400" letter-spacing="7" opacity="0.6">BUSINESS</text>` : ""}
-      <text x="96" y="556" font-size="18" font-weight="400" letter-spacing="6" opacity="0.55">STUDIO EDITION · NO. ${edition}</text>
+    ${contactlessMarkup(textFill)}
+    <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="${textFill}">
+      <text x="62" y="96" font-size="29" font-weight="600" letter-spacing="6.5" opacity="0.95">${primary.toUpperCase()}</text>
+      ${subtitle ? `<text x="64" y="124" font-size="13" font-weight="600" letter-spacing="4.5" opacity="0.68">${subtitle}</text>` : ""}
     </g>
-    <g transform="translate(${ART_WIDTH - 128} ${ART_HEIGHT - 132})" fill="none" stroke="${darkInk ? ink : "#f4f6fa"}" stroke-width="2.5" opacity="${darkInk ? 0.45 : 0.55}">
-      <rect x="4" y="4" width="52" height="52" rx="10" transform="rotate(45 30 30)"/>
-      <path d="M18 31 L27 40 L43 22" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="62" y1="354" x2="180" y2="354" stroke="${accent}" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+    <g transform="translate(${ART_WIDTH - 86} ${ART_HEIGHT - 84})" fill="none" stroke="${textFill}" stroke-width="1.8" opacity="${darkInk ? 0.34 : 0.42}">
+      <rect x="6" y="6" width="32" height="32" rx="7"/>
+      <path d="M15 22h14M22 15v14" stroke-linecap="round"/>
     </g>
   </g>
-  <rect x="1" y="1" width="${ART_WIDTH - 2}" height="${ART_HEIGHT - 2}" rx="${CORNER - 1}" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <rect x="1" y="1" width="${ART_WIDTH - 2}" height="${ART_HEIGHT - 2}" rx="${CORNER - 1}" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="1.5"/>
 </svg>`;
 }
 
 const OUTPUT_FORMAT = {
-  ".png": (image) => image.png({ compressionLevel: 9, adaptiveFiltering: true }),
-  ".webp": (image) => image.webp({ quality: 92, alphaQuality: 100, effort: 6 }),
-  ".avif": (image) => image.avif({ quality: 70, effort: 6 }),
-  ".jpg": (image) => image.flatten({ background: "#f3f4f6" }).jpeg({ quality: 90, mozjpeg: true }),
+  ".png": (image) => image.png({ compressionLevel: 9, palette: true, quality: 92, effort: 8 }),
+  ".webp": (image) => image.webp({ quality: 88, alphaQuality: 100, effort: 6 }),
+  ".avif": (image) => image.avif({ quality: 68, effort: 6 }),
+  ".jpg": (image) => image.flatten({ background: "#f3f4f6" }).jpeg({ quality: 88, mozjpeg: true }),
 };
 
 /** Target files per card: the catalog path, plus a legacy alias when a stored path cannot carry alpha. */

@@ -196,6 +196,13 @@ export const authOptions: NextAuthOptions = {
         typeof token.sessionVersion !== 'string' ||
         !sessionVersionsMatch(token.sessionVersion, currentSessionVersion)
       ) {
+        // Passwordless OAuth accounts have no password hash to rotate; upgrade
+        // pre-sessionVersion OAuth JWTs in place instead of stranding users
+        // with a revoked session cookie.
+        if (!dbUser.password && token.sessionVersion === undefined) {
+          token.sessionVersion = currentSessionVersion;
+          return token;
+        }
         throw new Error('SESSION_REVOKED');
       }
 

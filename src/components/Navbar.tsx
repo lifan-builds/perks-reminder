@@ -18,13 +18,14 @@ interface NavItem {
   name: string;
   href: string;
   authRequired?: boolean;
+  accentDot?: boolean;
 }
 
 const mainNavigation: NavItem[] = [
   { name: 'Dashboard', href: '/' },
   { name: 'Cards', href: '/cards' },
   { name: 'Benefits', href: '/benefits' },
-  { name: 'Dec 31', href: '/expiring' },
+  { name: 'Dec 31', href: '/expiring', accentDot: true },
   { name: 'Notifications', href: '/settings/notifications', authRequired: true },
   { name: 'Account', href: '/settings', authRequired: true },
 ];
@@ -43,6 +44,12 @@ function getSignOutCallbackUrl(isLoyaltyContext: boolean, origin: string | null)
   }
 
   return '/loyalty-landing';
+}
+
+function isNavItemActive(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
+  if (href === '/settings') return pathname === '/settings' || pathname === '/settings/data' || pathname === '/settings/benefit-tracking';
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 const Navbar = () => {
@@ -105,38 +112,42 @@ const Navbar = () => {
   };
 
   return (
-    <header role="banner" className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+    <header role="banner" className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
       <nav role="navigation" aria-label="Main navigation">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-5">
-              <Link href="/" className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+          <div className="flex h-15 items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-6">
+              <Link href="/" className="flex min-w-0 items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground">
                 <Image
                   src="/favicon.png"
                   alt="Perks Reminder Logo"
-                  width={30}
-                  height={30}
+                  width={28}
+                  height={28}
+                  unoptimized
                   className="rounded-lg"
                 />
-                <span className="truncate text-base">Perks Reminder</span>
+                <span className="truncate text-[0.95rem] font-semibold">Perks Reminder</span>
               </Link>
 
               <div className="hidden lg:flex lg:items-center lg:gap-1">
                 {navigation.map((item) => {
-                  const isActive = pathname === item.href;
+                  const isActive = isNavItemActive(pathname, item.href);
                   return (
                     <Link
                       key={item.name}
                       href={item.href}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-foreground text-background'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                          ? 'bg-accent text-foreground font-semibold'
+                          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
                       )}
                       onClick={() => setIsMobileMenuOpen(false)}
                     >
+                      {item.accentDot && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-stamp" aria-hidden="true" />
+                      )}
                       {item.name}
                     </Link>
                   );
@@ -147,10 +158,10 @@ const Navbar = () => {
             <div className="flex items-center gap-2">
               <a
                 href={switchHref}
-                className="hidden items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent lg:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
               >
                 {switchLabel}
-                <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+                <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
 
               <div className="hidden lg:block">
@@ -163,14 +174,14 @@ const Navbar = () => {
                     type="button"
                     onClick={handleSignOut}
                     disabled={isSigningOut}
-                    className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent disabled:opacity-50"
+                    className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                   >
                     Sign out
                   </button>
                 ) : (
                   <Link
                     href="/auth/signin"
-                    className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/5 transition-colors hover:bg-primary/90"
+                    className="rounded-lg bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
                   >
                     Sign in
                   </Link>
@@ -181,7 +192,7 @@ const Navbar = () => {
                 <ThemeToggle />
                 <button
                   onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                  className="ml-2 inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
+                  className="ml-1.5 inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
                   aria-expanded={isMobileMenuOpen}
                   aria-controls="mobile-menu"
                 >
@@ -201,21 +212,24 @@ const Navbar = () => {
           <div className="border-t border-border bg-background lg:hidden" id="mobile-menu" role="menu" aria-label="Mobile navigation menu">
             <div className="space-y-1 px-4 py-3">
               {navigation.map((item) => {
-                const isActive = pathname === item.href;
+                const isActive = isNavItemActive(pathname, item.href);
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
                     className={cn(
-                      'block rounded-lg px-3 py-2 text-base font-medium transition-colors',
+                      'flex items-center gap-2 rounded-lg px-3 py-2.5 text-base font-medium transition-colors',
                       isActive
-                        ? 'bg-foreground text-background'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                        ? 'bg-accent text-foreground font-semibold'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => setIsMobileMenuOpen(false)}
                     role="menuitem"
                   >
+                    {item.accentDot && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-stamp" aria-hidden="true" />
+                    )}
                     {item.name}
                   </Link>
                 );
@@ -223,7 +237,7 @@ const Navbar = () => {
 
               <a
                 href={switchHref}
-                className="flex items-center justify-between rounded-lg px-3 py-2 text-base font-medium text-foreground transition-colors hover:bg-accent"
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-muted"
                 onClick={() => setIsMobileMenuOpen(false)}
                 role="menuitem"
               >
@@ -238,7 +252,7 @@ const Navbar = () => {
                   type="button"
                   onClick={handleSignOut}
                   disabled={isSigningOut}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-base font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                  className="block w-full rounded-lg border border-border bg-card px-3 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                 >
                   Sign out
                 </button>
@@ -246,7 +260,7 @@ const Navbar = () => {
                 <Link
                   href="/auth/signin"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block w-full rounded-lg bg-primary px-3 py-2 text-center text-base font-semibold text-primary-foreground shadow-sm shadow-black/5 transition-colors hover:bg-primary/90"
+                  className="block w-full rounded-lg bg-primary px-3 py-2.5 text-center text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
                 >
                   Sign in
                 </Link>

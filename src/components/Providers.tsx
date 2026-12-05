@@ -19,6 +19,11 @@ function hasClientSessionHint(): boolean {
   return document.cookie.split('; ').some((entry) => entry === `${SESSION_HINT_COOKIE}=1`);
 }
 
+function clearClientSessionHint(): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 function SessionHintSync({
   children,
   initialSession,
@@ -33,11 +38,24 @@ function SessionHintSync({
   useEffect(() => {
     if (initialSession !== undefined || hydratedSession || !hasClientSessionHint()) return;
     let cancelled = false;
-    getSession({ broadcast: false }).then((loaded) => {
-      if (!cancelled && loaded) {
-        setHydratedSession(loaded);
-      }
-    }).catch(() => {});
+    getSession({ broadcast: false })
+      .then((loaded) => {
+        if (cancelled) return;
+        if (loaded) {
+          setHydratedSession(loaded);
+        } else {
+          // Stale or revoked session hint — clear the hint and zombie cookie
+          // so subsequent visits do not get stranded in a half-signed-in state.
+          clearClientSessionHint();
+          fetch('/api/force-signout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ callbackUrl: pathname || '/' }),
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -65,7 +83,7 @@ export default function Providers({ children, session }: ProvidersProps) {
   return (
     <SessionProvider session={session ?? null} refetchOnWindowFocus={false}>
       <SessionHintSync initialSession={session}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>
       </SessionHintSync>

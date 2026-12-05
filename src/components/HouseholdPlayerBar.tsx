@@ -74,7 +74,7 @@ export default function HouseholdPlayerBar({
         const pillClasses = cn(
           'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
           isActive
-            ? 'border-foreground bg-foreground text-background'
+            ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-background text-foreground hover:bg-accent'
         );
 

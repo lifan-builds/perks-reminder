@@ -690,6 +690,7 @@ export default function BenefitsDisplayClient({
           <CategoryBenefitsGroup
             key={cardKey}
             category={group.label}
+            iconCategory="credit_card"
             benefits={group.benefits}
             onStatusChange={handleStatusChange}
             onDelete={handleDeleteBenefit}
@@ -711,45 +712,23 @@ export default function BenefitsDisplayClient({
         <button
           type="button"
           onClick={() => setShowReconciler(true)}
-          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
+          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
         >
           <DocumentArrowUpIcon className="h-4 w-4" aria-hidden="true" />
           Reconcile statement
         </button>
         <Link
           href="/benefits/how-to-use"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm shadow-black/[0.03] transition-colors hover:bg-accent"
+          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
         >
           How-to guides
         </Link>
         <Link
           href="/benefits/custom"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-black/5 transition-colors hover:bg-primary/90"
+          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
         >
           Add custom
         </Link>
-        <button
-          type="button"
-          onClick={setCategoryView}
-          className={`inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            viewMode === 'category'
-              ? 'bg-foreground text-background'
-              : 'border border-border bg-card text-foreground shadow-sm shadow-black/[0.03] hover:bg-accent'
-          }`}
-        >
-          Group by Category
-        </button>
-        <button
-          type="button"
-          onClick={setCardView}
-          className={`inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            viewMode === 'card'
-              ? 'bg-foreground text-background'
-              : 'border border-border bg-card text-foreground shadow-sm shadow-black/[0.03] hover:bg-accent'
-          }`}
-        >
-          Group by Card
-        </button>
       </PageHeader>
 
       <HouseholdPlayerBar
@@ -759,7 +738,7 @@ export default function BenefitsDisplayClient({
           setPlayerFilter(next);
           setFilterCardId('');
         }}
-        className="mb-6"
+        className="mb-5"
       />
 
       {rescueSummary && (
@@ -776,29 +755,29 @@ export default function BenefitsDisplayClient({
       )}
 
       {shouldShowReminderPrompt && (
-        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm shadow-black/[0.03] dark:border-amber-900/60 dark:bg-amber-950/30">
+        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+            <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
               <BellAlertIcon className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+              <h2 className="text-sm font-semibold text-foreground">
                 Turn on benefit expiration reminders
               </h2>
-              <p className="mt-1 text-sm leading-6 text-amber-900/80 dark:text-amber-100/80">
+              <p className="mt-1 text-sm leading-5 text-muted-foreground">
                 You have {expiringReminderBenefitCount} benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next {reminderWindowDays} day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
               </p>
-              <div className="mt-3 flex flex-wrap gap-3">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   href="/settings/notifications#notifyBenefitExpiration"
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-amber-700 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-800 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   Enable reminders
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsReminderPromptDismissed(true)}
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-amber-300 bg-transparent px-3 py-2 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-700 dark:text-amber-100 dark:hover:bg-amber-900/40"
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
                 >
                   Dismiss
                 </button>
@@ -807,7 +786,7 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setIsReminderPromptDismissed(true)}
-              className="rounded-lg p-1 text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900 dark:text-amber-300 dark:hover:bg-amber-900/40 dark:hover:text-amber-100"
+              className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Dismiss reminder prompt"
             >
               <XMarkIcon className="h-5 w-5" aria-hidden="true" />
@@ -816,58 +795,78 @@ export default function BenefitsDisplayClient({
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          ['Upcoming Benefits', `$${displayedUnusedValue.toFixed(2)}`, 'Still available this cycle'],
-          ['Claimed Benefits', `$${displayedUsedValue.toFixed(2)}`, 'Recorded as used'],
-          ['Annual Fee ROI', `$${(displayedUsedValue - displayedAnnualFees).toFixed(2)}`, `$${displayedUsedValue.toFixed(2)} claimed vs $${displayedAnnualFees.toFixed(2)} fees`],
-        ].map(([label, value, detail]) => (
-          <div key={label} className="rounded-xl border border-border bg-card p-4 shadow-sm shadow-black/[0.03]">
-            <p className="text-sm font-medium text-muted-foreground">{label}</p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">{value}</p>
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">{detail}</p>
-          </div>
-        ))}
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {(() => {
+          const fmt = (n: number) =>
+            `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          const netRoi = displayedUsedValue - displayedAnnualFees;
+          return [
+            {
+              label: 'Upcoming Benefits',
+              value: fmt(displayedUnusedValue),
+              detail: 'Still available this cycle',
+              tone: 'text-foreground',
+            },
+            {
+              label: 'Claimed Benefits',
+              value: fmt(displayedUsedValue),
+              detail: 'Recorded as used this year',
+              tone: 'text-visa',
+            },
+            {
+              label: 'Annual Fee ROI',
+              value: `${netRoi >= 0 ? '+' : '−'}${fmt(netRoi)}`,
+              detail: `${fmt(displayedUsedValue)} claimed vs ${fmt(displayedAnnualFees)} fees`,
+              tone: netRoi >= 0 ? 'text-visa' : 'text-stamp',
+            },
+          ].map((metric) => (
+            <div key={metric.label} className="rounded-xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
+              <p className={`mt-1.5 text-2xl font-bold tabular-nums tracking-tight ${metric.tone}`}>
+                {metric.value}
+              </p>
+              <p className="mt-1.5 text-xs text-muted-foreground tabular">{metric.detail}</p>
+            </div>
+          ));
+        })()}
       </div>
 
       {/* Card-level ROI breakdown (collapsible) */}
       {cardLevelRoiLive.length > 0 && (
-        <div className="mb-6 overflow-hidden rounded-xl border border-border bg-card shadow-sm shadow-black/[0.03]">
+        <div className="mb-5 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           <button
             type="button"
             onClick={() => setShowRoiBreakdown(prev => !prev)}
-            className="w-full min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-700/50 active:bg-gray-200 dark:active:bg-gray-700 transition-colors cursor-pointer touch-manipulation"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/40"
             aria-expanded={showRoiBreakdown}
             aria-controls="roi-by-card-list"
           >
-            <div className="text-left">
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-white">ROI by card</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Claimed value vs annual fee per card</p>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">ROI by card</h2>
+              <p className="text-xs text-muted-foreground">Claimed value vs annual fee per card</p>
             </div>
             <ChevronRightIcon
-              className={`h-5 w-5 text-gray-400 transition-transform duration-200 ${showRoiBreakdown ? 'rotate-90' : ''}`}
+              className={`h-4 w-4 text-muted-foreground transition-transform duration-150 ${showRoiBreakdown ? 'rotate-90' : ''}`}
             />
           </button>
           {showRoiBreakdown && (
-            <ul id="roi-by-card-list" className="divide-y divide-gray-200 dark:divide-gray-700" role="region" aria-label="ROI by card breakdown">
+            <ul id="roi-by-card-list" className="divide-y divide-border border-t border-border" role="region" aria-label="ROI by card breakdown">
               {cardLevelRoiLive.map((row) => (
-                <li key={row.cardName} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-gray-900 dark:text-white truncate">{row.cardDisplayName}</span>
-                  <div className="flex items-center gap-4 text-sm">
+                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm tabular">
+                  <span className="truncate font-medium text-foreground">{row.cardDisplayName}</span>
+                  <div className="flex items-center gap-4 text-xs sm:text-sm">
                     <span className="text-muted-foreground">
-                      ${row.claimedValue.toFixed(2)} claimed
+                      ${row.claimedValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} claimed
                     </span>
                     <span className="text-muted-foreground">
-                      ${row.annualFee.toFixed(2)} fee
+                      ${row.annualFee.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} fee
                     </span>
                     <span
                       className={`font-semibold ${
-                        row.netRoi >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-red-600 dark:text-red-400'
+                        row.netRoi >= 0 ? 'text-visa' : 'text-stamp'
                       }`}
                     >
-                      {row.netRoi >= 0 ? '+' : ''}${row.netRoi.toFixed(2)}
+                      {row.netRoi >= 0 ? '+' : '−'}${Math.abs(row.netRoi).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                 </li>
@@ -877,68 +876,98 @@ export default function BenefitsDisplayClient({
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mb-4 overflow-x-auto border-b border-border">
-        <nav className="-mb-px flex min-w-max gap-4 sm:gap-6" aria-label="Tabs">
-          <button
-            onClick={() => setActiveTab('upcoming')}
-            className={`flex-shrink-0 py-4 px-1 border-b-2 font-medium text-sm
-              ${activeTab === 'upcoming'
-                ? 'border-foreground text-foreground'
-                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
-            `}
-          >
-            <span className="hidden sm:inline">Upcoming ({playerScopedUpcoming.length})</span>
-            <span className="sm:hidden">Upcoming ({playerScopedUpcoming.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('completed')}
-            className={`flex-shrink-0 py-4 px-1 border-b-2 font-medium text-sm
-              ${activeTab === 'completed'
-                ? 'border-foreground text-foreground'
-                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
-            `}
-          >
-            <span className="hidden sm:inline">Claimed ({playerScopedCompleted.length})</span>
-            <span className="sm:hidden">Claimed ({playerScopedCompleted.length})</span>
-          </button>
-          {playerScopedScheduled.length > 0 && (
+      {/* Tabs + View mode toggle */}
+      <div className="mb-4 flex flex-col gap-3 border-b border-border sm:flex-row sm:items-center sm:justify-between">
+        <div className="overflow-x-auto">
+          <nav className="-mb-px flex min-w-max gap-5" aria-label="Tabs">
             <button
-              onClick={() => setActiveTab('scheduled')}
-              className={`flex-shrink-0 py-4 px-1 border-b-2 font-medium text-sm
-                ${activeTab === 'scheduled'
-                  ? 'border-foreground text-foreground'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
-              `}
+              type="button"
+              onClick={() => setActiveTab('upcoming')}
+              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+                activeTab === 'upcoming'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+              }`}
             >
-              <span className="hidden sm:inline">Scheduled ({playerScopedScheduled.length})</span>
-              <span className="sm:hidden">Scheduled ({playerScopedScheduled.length})</span>
+              Upcoming ({playerScopedUpcoming.length})
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('completed')}
+              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+                activeTab === 'completed'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+              }`}
+            >
+              Claimed ({playerScopedCompleted.length})
+            </button>
+            {playerScopedScheduled.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('scheduled')}
+                className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+                  activeTab === 'scheduled'
+                    ? 'border-primary text-foreground'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+                }`}
+              >
+                Scheduled ({playerScopedScheduled.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('ignored')}
+              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+                activeTab === 'ignored'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+              }`}
+            >
+              Ignored ({playerScopedIgnored.length})
+            </button>
+          </nav>
+        </div>
+
+        <div className="mb-2 inline-flex self-start rounded-lg border border-border bg-muted p-0.5 sm:mb-1.5 sm:self-auto" role="group" aria-label="Group benefits">
           <button
-            onClick={() => setActiveTab('ignored')}
-            className={`flex-shrink-0 py-4 px-1 border-b-2 font-medium text-sm
-              ${activeTab === 'ignored'
-                ? 'border-foreground text-foreground'
-                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}
-            `}
+            type="button"
+            aria-pressed={viewMode === 'card'}
+            onClick={setCardView}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              viewMode === 'card'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
           >
-            <span>Ignored ({playerScopedIgnored.length})</span>
+            Group by Card
           </button>
-        </nav>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'category'}
+            onClick={setCategoryView}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              viewMode === 'category'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Group by Category
+          </button>
+        </div>
       </div>
 
       {/* Search & Filters */}
-      <div className="mb-5 space-y-3 rounded-xl border border-border bg-card p-3 shadow-sm shadow-black/[0.03]">
-        <div className="flex flex-col gap-3 lg:flex-row">
+      <div className="mb-5 space-y-3 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="flex flex-col gap-2.5 lg:flex-row">
           <div className="relative flex-1">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search benefits, cards, categories..."
-              className="w-full rounded-lg border border-input bg-card py-2 pl-10 pr-4 text-sm text-foreground shadow-sm shadow-black/[0.02] focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="h-10 w-full rounded-lg border border-input bg-background pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -948,7 +977,7 @@ export default function BenefitsDisplayClient({
               aria-label="Sort benefits"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as typeof sortMode)}
-              className="min-h-10 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm shadow-black/[0.02] focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
             >
               <option value="expires">Expires soon</option>
               <option value="value">Highest value</option>
@@ -960,7 +989,7 @@ export default function BenefitsDisplayClient({
               aria-label="Filter by frequency"
               value={filterFrequency}
               onChange={(e) => setFilterFrequency(e.target.value as BenefitDashboardFrequency)}
-              className="min-h-10 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm shadow-black/[0.02] focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
             >
               <option value="ALL">All cycles</option>
               <option value="WEEKLY">Weekly</option>
@@ -972,10 +1001,10 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setFreeNightOnly((value) => !value)}
-              className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
                 freeNightOnly
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-foreground hover:bg-accent'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-foreground hover:bg-muted'
               }`}
               aria-pressed={freeNightOnly}
             >
@@ -984,16 +1013,16 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
                 showFilters || hasActiveFilters
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-foreground hover:bg-accent'
+                  ? 'border-primary bg-accent text-foreground'
+                  : 'border-border bg-background text-foreground hover:bg-muted'
               }`}
             >
-              <FunnelIcon className="h-5 w-5 mr-2" />
+              <FunnelIcon className="h-4 w-4" />
               Filters
               {hasActiveFilters && (
-                <span className="ml-1 inline-flex items-center justify-center rounded-full bg-background px-2 py-0.5 text-xs font-medium text-foreground">
+                <span className="inline-flex items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
                   on
                 </span>
               )}
@@ -1002,25 +1031,25 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+                className="inline-flex h-10 items-center justify-center rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="Clear filters"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             )}
           </div>
         </div>
         {showFilters && (
-          <div className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/30 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="filter-category" className="block text-xs font-medium text-muted-foreground mb-1">
+              <label htmlFor="filter-category" className="mb-1 block text-xs font-medium text-muted-foreground">
                 Category
               </label>
               <select
                 id="filter-category"
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
-                className="block w-full sm:w-40 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-800 dark:text-white"
+                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
               >
                 <option value="">All categories</option>
                 {uniqueCategories.map((cat) => (
@@ -1031,14 +1060,14 @@ export default function BenefitsDisplayClient({
               </select>
             </div>
             <div>
-              <label htmlFor="filter-card" className="block text-xs font-medium text-muted-foreground mb-1">
+              <label htmlFor="filter-card" className="mb-1 block text-xs font-medium text-muted-foreground">
                 Card
               </label>
               <select
                 id="filter-card"
                 value={filterCardId}
                 onChange={(e) => setFilterCardId(e.target.value)}
-                className="block w-full sm:w-48 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm dark:bg-gray-800 dark:text-white"
+                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
               >
                 <option value="">All cards</option>
                 {uniqueCards.map((card) => (

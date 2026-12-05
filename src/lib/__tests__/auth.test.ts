@@ -116,6 +116,16 @@ describe('authOptions JWT session revocation', () => {
     ).rejects.toThrow('SESSION_REVOKED');
   });
 
+  it('upgrades legacy passwordless OAuth JWTs that lack sessionVersion instead of revoking them', async () => {
+    mockFindUnique.mockResolvedValueOnce({ password: null });
+    const upgraded = await jwtCallback({
+      token: { id: 'oauth-user-1' } as JWT,
+      user: undefined as never,
+      account: null,
+    });
+    expect(upgraded.sessionVersion).toBe('oauth');
+  });
+
   it('does not return a session when token lacks id or sessionVersion', async () => {
     const session = await sessionCallback({
       session: { user: { id: '' }, expires: '2026-12-31T00:00:00.000Z' } as Session,

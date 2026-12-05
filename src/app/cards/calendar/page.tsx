@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth/next';
+import { PlusIcon } from '@heroicons/react/24/outline';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import PageHeader from '@/components/ui/PageHeader';
 import { buildCardCalendarEvents } from '@/lib/card-lifecycle';
+import { createCardDisplayNameMap } from '@/lib/cardDisplayUtils';
 import { fetchEffectiveCardTerms } from '@/lib/effective-benefit';
 import { fetchTrackedBenefitStatuses } from '@/lib/benefit-tracking-preferences';
 
@@ -49,16 +51,16 @@ function getKindLabel(kind: string) {
 function getKindClass(kind: string) {
   switch (kind) {
     case 'annual_fee':
-      return 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:ring-amber-800';
+      return 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300';
     case 'benefit_expires':
-      return 'bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-900/30 dark:text-rose-200 dark:ring-rose-800';
+      return 'border-stamp/30 bg-stamp-wash text-stamp';
     case 'signup_bonus_deadline':
     case 'spend_deadline':
-      return 'bg-blue-50 text-blue-800 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-200 dark:ring-blue-800';
+      return 'border-primary/30 bg-accent text-primary';
     case 'anniversary':
-      return 'bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-200 dark:ring-emerald-800';
+      return 'border-visa/30 bg-visa-wash text-visa';
     default:
-      return 'bg-gray-100 text-gray-700 ring-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:ring-gray-600';
+      return 'border-border bg-muted text-muted-foreground';
   }
 }
 
@@ -124,16 +126,22 @@ export default async function CardCalendarPage() {
   }
 
   const termsByCardId = new Map(cardTerms.map((card) => [card.creditCardId, card]));
-  const calendarCards = cards.map((card) => {
+  const normalizedCards = cards.map((card) => {
     const terms = termsByCardId.get(card.id);
     return {
       ...card,
       name: terms?.name ?? card.name,
       issuer: terms?.issuer ?? card.issuer,
       annualFeeAmount: terms?.annualFee ?? card.annualFeeAmount,
-      benefits: benefitsByCard.get(card.id) ?? [],
     };
   });
+  const displayNameMap = createCardDisplayNameMap(normalizedCards);
+
+  const calendarCards = normalizedCards.map((card) => ({
+    ...card,
+    name: displayNameMap.get(card.id) ?? card.name,
+    benefits: benefitsByCard.get(card.id) ?? [],
+  }));
   const events = buildCardCalendarEvents(calendarCards, { referenceDate, daysAhead: 120 });
   const annualFeeCount = events.filter((event) => event.kind === 'annual_fee').length;
   const benefitExpirationCount = events.filter((event) => event.kind === 'benefit_expires').length;
@@ -148,66 +156,84 @@ export default async function CardCalendarPage() {
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Card Calendar"
-        description="Upcoming card dates and expiring benefit cycles."
+        description="Upcoming annual fee dates, anniversaries, and expiring benefit cycles."
       >
         <div className="flex flex-wrap gap-2">
-          <Link href="/cards" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700">
-            Cards
+          <Link
+            href="/cards"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+          >
+            My Cards
           </Link>
-          <Link href="/cards/new" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700">
+          <Link
+            href="/cards/new"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+          >
+            <PlusIcon className="h-4 w-4" aria-hidden="true" />
             Add Card
           </Link>
         </div>
       </PageHeader>
 
-      <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-gray-200 pb-4 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300">
-        <span><span className="font-semibold text-gray-950 dark:text-white">{cards.length}</span> cards</span>
-        <span><span className="font-semibold text-gray-950 dark:text-white">{events.length}</span> upcoming</span>
-        <span><span className="font-semibold text-gray-950 dark:text-white">{annualFeeCount}</span> annual fees</span>
-        <span><span className="font-semibold text-gray-950 dark:text-white">{benefitExpirationCount}</span> benefit expirations</span>
+      <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border pb-4 text-sm text-muted-foreground tabular">
+        <span><strong className="font-semibold text-foreground">{cards.length}</strong> cards</span>
+        <span><strong className="font-semibold text-foreground">{events.length}</strong> upcoming</span>
+        <span><strong className="font-semibold text-foreground">{annualFeeCount}</strong> annual {annualFeeCount === 1 ? 'fee' : 'fees'}</span>
+        <span><strong className="font-semibold text-foreground">{benefitExpirationCount}</strong> benefit {benefitExpirationCount === 1 ? 'expiration' : 'expirations'}</span>
       </div>
 
       {events.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800">
-          <h2 className="text-lg font-semibold text-gray-950 dark:text-white">No upcoming card dates</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-gray-600 dark:text-gray-300">
+        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+          <h2 className="text-base font-semibold text-foreground">No upcoming card dates</h2>
+          <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
             Add annual fee dates, spend deadlines, or timeline entries on each card to populate this view.
           </p>
         </div>
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-8">
           {Object.entries(groupedEvents).map(([month, monthEvents]) => (
             <section key={month} className="grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
-              <h2 className="pt-3 text-sm font-semibold text-gray-500 dark:text-gray-400">{month}</h2>
-              <ol className="divide-y divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
+              <div className="pt-2">
+                <h2 className="text-sm font-semibold text-foreground">{month}</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular">
+                  {monthEvents.length} {monthEvents.length === 1 ? 'event' : 'events'}
+                </p>
+              </div>
+              <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
                 {monthEvents.map((event) => (
-                  <li key={event.id} className="p-4">
-                    <div className="mb-3 flex items-center justify-between gap-3 sm:hidden">
-                      <time className="text-sm font-medium text-gray-700 dark:text-gray-200">{formatDay(event.date)}</time>
+                  <li key={event.id} className="p-4 transition-colors hover:bg-muted/25">
+                    <div className="mb-2.5 flex items-center justify-between gap-3 sm:hidden">
+                      <time className="text-xs font-semibold text-foreground tabular">{formatDay(event.date)}</time>
                       <Link
                         href={`/cards/${event.cardId}/edit`}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-800"
+                        className="inline-flex min-h-8 items-center justify-center rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
                       >
                         Edit
                       </Link>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-[132px_minmax(0,1fr)_auto] sm:items-center">
-                      <time className="hidden text-sm font-medium text-gray-700 dark:text-gray-200 sm:block">{formatDay(event.date)}</time>
+                    <div className="grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-center">
+                      <time className="hidden text-xs font-semibold text-muted-foreground tabular sm:block">
+                        {formatDay(event.date)}
+                      </time>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${getKindClass(event.kind)}`}>
+                          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getKindClass(event.kind)}`}>
                             {getKindLabel(event.kind)}
                           </span>
                           {typeof event.amount === 'number' && (
-                            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">${event.amount.toFixed(0)}</span>
+                            <span className="text-xs font-semibold text-foreground tabular">
+                              ${event.amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                            </span>
                           )}
                         </div>
-                        <h3 className="mt-2 truncate text-sm font-semibold text-gray-950 dark:text-white">{event.title}</h3>
-                        <p className="mt-1 truncate text-sm text-gray-500 dark:text-gray-400">{event.cardIssuer} · {event.cardName}</p>
+                        <h3 className="mt-1.5 truncate text-sm font-semibold text-foreground">{event.title}</h3>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {event.cardIssuer} · <span className="font-medium text-foreground/85">{event.cardName}</span>
+                        </p>
                       </div>
                       <Link
                         href={`/cards/${event.cardId}/edit`}
-                        className="hidden min-h-9 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-800 sm:inline-flex"
+                        className="hidden min-h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:inline-flex"
                       >
                         Edit
                       </Link>

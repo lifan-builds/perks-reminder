@@ -8,7 +8,6 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { SITE_NAME } from '@/lib/site';
 import { buildLoyaltyCallbackUrl } from '@/lib/loyalty-links';
-import GuillocheRosette from '@/components/art/GuillocheRosette';
 
 /** Build sign-in/sign-up callback URL so users stay on loyalty subdomain after login. */
 async function getLoyaltyCallbackUrl(): Promise<string | null> {
@@ -51,23 +50,22 @@ export default async function LoyaltyLandingPage() {
     <div>
       {/* Hero */}
       <section className="security-paper relative -mx-4 -mt-8 overflow-hidden border-b border-border">
-        <GuillocheRosette className="absolute -left-56 -bottom-64 h-[46rem] w-[46rem] text-primary/20 dark:text-foil/15" seed={2.1} petals={13} />
         <div className="relative container mx-auto grid min-h-[70vh] max-w-screen-xl px-4 py-10 lg:grid-cols-12 lg:gap-8 lg:py-16 xl:gap-0">
           <div className="mr-auto place-self-center lg:col-span-7">
-            <h1 className="font-display mb-5 max-w-2xl text-5xl leading-[1.03] text-foreground md:text-6xl xl:text-7xl">
+            <h1 className="font-display mb-5 max-w-2xl text-4xl font-semibold tracking-tight text-foreground md:text-5xl xl:text-6xl">
               Stop Losing Points &amp; Miles to Expiration
             </h1>
             <p className="mb-6 max-w-2xl text-base leading-7 text-muted-foreground md:text-lg lg:mb-8">
               Airlines, hotels, and loyalty programs quietly expire your hard-earned points. {SITE_NAME} tracks every program, sends timely alerts, and helps you keep your rewards alive.
             </p>
-            <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Link
                 href={signUpHref}
-                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-center text-base font-medium text-white hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-900"
+                className="inline-flex min-h-12 items-center justify-center rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
               >
                 Get Started Free
                 <svg
-                  className="ml-2 h-5 w-5"
+                  className="ml-2 h-4 w-4"
                   fill="currentColor"
                   viewBox="0 0 20 20"
                 >
@@ -80,7 +78,7 @@ export default async function LoyaltyLandingPage() {
               </Link>
               <Link
                 href={signInHref}
-                className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-3 text-base font-medium text-gray-900 hover:bg-gray-100 focus:ring-4 focus:ring-gray-100 dark:border-gray-700 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-gray-800"
+                className="inline-flex min-h-12 items-center justify-center rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
               >
                 Sign In
               </Link>
@@ -285,24 +283,24 @@ export default async function LoyaltyLandingPage() {
       </section>
 
       {/* CTA */}
-      <section className="bg-blue-600 py-16 dark:bg-blue-800">
+      <section className="border-t border-border bg-card py-16">
         <div className="container mx-auto max-w-screen-xl px-4 text-center">
-          <h2 className="font-display mb-4 text-4xl text-white">
+          <h2 className="font-display mb-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
             Start Protecting Your Points Today
           </h2>
-          <p className="mx-auto mb-8 max-w-xl text-blue-100">
+          <p className="mx-auto mb-8 max-w-xl text-sm text-muted-foreground sm:text-base">
             Join {SITE_NAME} and never lose another mile or point to expiration. It&apos;s free forever.
           </p>
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href={signUpHref}
-              className="inline-flex items-center justify-center rounded-lg bg-white px-6 py-3 text-base font-medium text-blue-600 hover:bg-blue-50 focus:ring-4 focus:ring-blue-300"
+              className="inline-flex min-h-12 items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
             >
               Create Free Account
             </Link>
             <Link
               href={signInHref}
-              className="inline-flex items-center justify-center rounded-lg border border-white px-6 py-3 text-base font-medium text-white hover:bg-blue-700 focus:ring-4 focus:ring-blue-300"
+              className="inline-flex min-h-12 items-center justify-center rounded-lg border border-border bg-background px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
             >
               Sign In with Google or GitHub
             </Link>

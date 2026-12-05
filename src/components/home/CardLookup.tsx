@@ -34,9 +34,14 @@ export default function CardLookup({ cards }: CardLookupProps) {
       }}
       className="relative"
     >
-      <label htmlFor="home-card-lookup" className="field-label">Look up a card you carry</label>
-      <div className="relative mt-2">
-        <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <label htmlFor="home-card-lookup" className="field-label">
+        Look up a card you carry
+      </label>
+      <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-input bg-card p-1 shadow-xs transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
+        <MagnifyingGlassIcon
+          className="ml-2.5 h-4 w-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
         <input
           id="home-card-lookup"
           type="search"
@@ -60,17 +65,21 @@ export default function CardLookup({ cards }: CardLookupProps) {
           aria-expanded={matches.length > 0}
           aria-controls="home-card-lookup-results"
           aria-activedescendant={matches[active] ? `home-card-option-${active}` : undefined}
-          className="h-12 w-full rounded-lg border border-input bg-card pl-11 pr-24 text-base text-foreground shadow-sm shadow-black/[0.03] placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
+          className="h-9 min-w-0 flex-1 bg-transparent px-1.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
         />
         <button
           type="submit"
-          className="absolute right-1.5 top-1/2 inline-flex h-9 -translate-y-1/2 items-center rounded-md bg-secondary px-3 text-sm font-semibold text-secondary-foreground hover:bg-accent"
+          className="inline-flex h-9 shrink-0 items-center rounded-md bg-secondary px-3 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-accent"
         >
           Look up
         </button>
       </div>
       {matches.length > 0 && (
-        <ul id="home-card-lookup-results" role="listbox" className="absolute z-20 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-lg shadow-black/10">
+        <ul
+          id="home-card-lookup-results"
+          role="listbox"
+          className="absolute z-20 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-lg shadow-black/10"
+        >
           {matches.map((card, index) => (
             <li
               key={card.name}
@@ -85,7 +94,9 @@ export default function CardLookup({ cards }: CardLookupProps) {
               className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-sm ${index === active ? 'bg-accent' : ''}`}
             >
               <span className="truncate font-medium text-foreground">{card.name}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{card.credits} credits</span>
+              <span className="shrink-0 text-xs tabular text-muted-foreground">
+                {card.credits} credit{card.credits === 1 ? '' : 's'}
+              </span>
             </li>
           ))}
         </ul>

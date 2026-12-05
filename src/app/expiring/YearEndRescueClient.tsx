@@ -3,7 +3,6 @@
 'use client';
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import GuillocheRosette from '@/components/art/GuillocheRosette';
 import {
   chargeByDate,
   daysUntil,
@@ -274,13 +273,9 @@ function YearEndRescueContent({
   return (
     <div className="-mx-4 -my-8">
       <section className="security-paper relative overflow-hidden border-b border-border">
-        <GuillocheRosette
-          className="absolute -right-40 -top-24 h-[44rem] w-[44rem] text-primary/25 dark:text-foil/20 max-sm:-right-64 max-sm:-top-40"
-          seed={0.7}
-        />
         <div className="relative mx-auto grid max-w-7xl gap-10 px-4 pb-12 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14 lg:px-8 lg:pb-16 lg:pt-14">
           <div>
-            <h1 className="font-display max-w-[14ch] text-5xl leading-[1.02] text-foreground sm:text-6xl lg:text-7xl">
+            <h1 className="font-display max-w-[15ch] text-4xl font-bold leading-[1.06] tracking-[-0.035em] text-foreground sm:text-5xl">
               What expires on 31&nbsp;December {rescue.year}
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">

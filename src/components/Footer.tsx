@@ -47,12 +47,12 @@ const Footer = () => {
   };
 
   return (
-    <footer className="border-t border-border bg-background" role="contentinfo" aria-label="Site footer">
+    <footer className="border-t border-border bg-muted/30" role="contentinfo" aria-label="Site footer">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Image src="/favicon.png" alt="Perks Reminder Logo" width={30} height={30} className="rounded-lg" />
+            <Link href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold text-foreground">
+              <Image src="/favicon.png" alt="Perks Reminder Logo" width={28} height={28} unoptimized loading="eager" className="rounded-lg" />
               <span>Perks Reminder</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">

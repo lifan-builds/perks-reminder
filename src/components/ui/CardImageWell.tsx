@@ -23,34 +23,47 @@ export default function CardImageWell({
   imageClassName,
   priority = false,
   sizes = "240px",
-  unoptimized = false,
+  unoptimized,
 }: CardImageWellProps) {
+  // Self-owned studio card art is pre-sized to crisp 682x430 ID-1 assets so
+  // serving directly bypasses on-the-fly container image transcoding and hits
+  // edge CDN cache immediately. Upgrade legacy .jpg DB rows to their transparent .png twin.
+  const resolvedUrl =
+    imageUrl && imageUrl.startsWith("/images/cards/") && imageUrl.endsWith(".jpg")
+      ? `${imageUrl.slice(0, -4)}.png`
+      : imageUrl;
+  const serveDirect = unoptimized ?? Boolean(resolvedUrl?.startsWith("/images/cards/"));
+
   return (
     <div
       className={cn(
-        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-muted p-4 dark:border-gray-700",
+        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/50 p-3.5",
         className
       )}
     >
-      {imageUrl ? (
-        <div className="relative h-full w-full max-w-[230px]">
+      {resolvedUrl ? (
+        <div className="relative h-full w-full max-w-[228px]">
           <Image
-            src={imageUrl}
+            src={resolvedUrl}
             alt={alt}
             fill
-            className={cn("object-contain drop-shadow-md", imageClassName)}
+            className={cn(
+              "object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.22)] transition-transform duration-200 group-hover:scale-[1.02]",
+              imageClassName
+            )}
             sizes={sizes}
             priority={priority}
-            unoptimized={unoptimized}
+            loading={priority ? undefined : "eager"}
+            unoptimized={serveDirect}
           />
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-11 w-16 items-center justify-center rounded-md border border-gray-300 bg-white/80 shadow-sm dark:border-gray-600 dark:bg-gray-800/80">
-            <CreditCardIcon className="h-7 w-7 text-gray-400 dark:text-gray-500" />
+          <div className="flex h-11 w-16 items-center justify-center rounded-md border border-border bg-card shadow-xs">
+            <CreditCardIcon className="h-6 w-6 text-muted-foreground" />
           </div>
           {issuer && (
-            <p className="max-w-[12rem] truncate text-xs font-medium text-gray-500 dark:text-gray-400">
+            <p className="max-w-[12rem] truncate text-xs font-medium text-muted-foreground">
               {issuer}
             </p>
           )}

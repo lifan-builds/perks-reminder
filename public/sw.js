@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 /**
- * Enhanced Service Worker for Perks Reminder PWA
- * Implements intelligent caching strategies for better offline experience
+ * Service Worker for Perks Reminder PWA (v4)
+ * Caches only offline shell assets and immutable static files.
+ * Never intercepts auth, API, RSC payloads, sync pages, or dynamic HTML.
  */
 
-const CACHE_NAME = 'perks-reminder-v3';
-const STATIC_CACHE = 'perks-reminder-static-v3';
-const DYNAMIC_CACHE = 'perks-reminder-dynamic-v3';
-const IMAGE_CACHE = 'perks-reminder-images-v3';
+const STATIC_CACHE = 'perks-reminder-static-v4';
+const IMAGE_CACHE = 'perks-reminder-images-v4';
+const CURRENT_CACHES = new Set([STATIC_CACHE, IMAGE_CACHE]);
 
-// Resources to cache immediately
 const STATIC_ASSETS = [
-  '/offline', // Offline fallback page
+  '/offline',
   '/favicon.png',
   '/icons/apple-touch-icon.png',
   '/icons/icon-192.png',
@@ -20,248 +19,122 @@ const STATIC_ASSETS = [
   '/manifest.json',
 ];
 
-// Network-first routes (always try network first)
-const NETWORK_FIRST_ROUTES = [
+const BYPASS_PREFIXES = [
   '/api/',
   '/auth/',
+  '/integrations/',
+  '/_next/image',
+  '/_next/webpack-hmr',
 ];
 
-// Cache-first routes (use cache if available)
-const CACHE_FIRST_ROUTES = [
+const STATIC_PREFIXES = [
   '/images/',
   '/icons/',
   '/favicon',
 ];
 
-// Install event - cache static assets
 self.addEventListener('install', (event) => {
-  console.log('Service Worker installing...');
-  
   event.waitUntil(
     Promise.all([
-      caches.open(STATIC_CACHE).then((cache) => {
-        return Promise.all(
+      caches.open(STATIC_CACHE).then((cache) =>
+        Promise.all(
           STATIC_ASSETS.map((asset) =>
-            cache.add(asset).catch((error) => {
-              console.warn('Unable to precache asset:', asset, error);
-            })
+            cache.add(asset).catch(() => {})
           )
-        );
-      }),
-      self.skipWaiting() // Activate immediately
+        )
+      ),
+      self.skipWaiting(),
     ])
   );
 });
 
-// Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
-  console.log('Service Worker activating...');
-  
   event.waitUntil(
     Promise.all([
-      // Clean up old caches
-      caches.keys().then((cacheNames) => {
-        return Promise.all(
+      caches.keys().then((cacheNames) =>
+        Promise.all(
           cacheNames.map((cacheName) => {
-            if (cacheName !== CACHE_NAME && 
-                cacheName !== STATIC_CACHE && 
-                cacheName !== DYNAMIC_CACHE &&
-                cacheName !== IMAGE_CACHE) {
-              console.log('Deleting old cache:', cacheName);
+            if (!CURRENT_CACHES.has(cacheName)) {
               return caches.delete(cacheName);
             }
+            return Promise.resolve(false);
           })
-        );
-      }),
-      self.clients.claim() // Take control of all clients
+        )
+      ),
+      self.clients.claim(),
     ])
   );
 });
 
-// Fetch event - implement caching strategies
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Skip non-HTTP requests
-  if (!url.protocol.startsWith('http')) return;
-
-  // Never intercept or cache the private Amex handoff page or its API calls.
-  if (url.pathname === '/integrations/amex-sync' || url.pathname.startsWith('/api/integrations/amex-sync/')) return;
-
-  // API requests - network first with fallback
-  if (NETWORK_FIRST_ROUTES.some(route => url.pathname.startsWith(route))) {
-    event.respondWith(networkFirstStrategy(request));
+  // Never intercept API, auth, sync handoffs, Next/Image, or Next.js RSC requests.
+  if (
+    BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
+    url.searchParams.has('_rsc')
+  ) {
     return;
   }
 
-  // Static assets - cache first
-  if (CACHE_FIRST_ROUTES.some(route => url.pathname.startsWith(route))) {
-    event.respondWith(cacheFirstStrategy(request));
-    return;
-  }
-
-  // Images - cache with expiration
-  if (request.destination === 'image') {
-    event.respondWith(imageStrategy(request));
-    return;
-  }
-
-  // HTML pages may contain user-specific auth state. Always use network so
-  // stale signed-in pages are not shown after logout.
+  // Always load navigations from network; fall back to /offline only when offline.
   if (request.mode === 'navigate') {
-    event.respondWith(navigationStrategy(request));
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        return (await cache.match('/offline')) || Response.error();
+      })
+    );
     return;
   }
 
-  // Default strategy
-  event.respondWith(networkFirstStrategy(request));
+  // Cache static card art, icons, and favicons cleanly with generous capacity.
+  if (STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(cacheFirstAsset(request, IMAGE_CACHE, 120));
+    return;
+  }
 });
 
-/**
- * Network first strategy - try network, fallback to cache
- */
-async function networkFirstStrategy(request) {
-  const cache = await caches.open(DYNAMIC_CACHE);
-  
-  try {
-    const networkResponse = await fetch(request);
-    
-    // Cache successful responses
-    if (networkResponse.status === 200) {
-      cache.put(request, networkResponse.clone());
+async function cacheFirstAsset(request, cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const networkResponse = await fetch(request);
+  if (networkResponse.ok) {
+    const keys = await cache.keys();
+    if (keys.length >= maxEntries) {
+      await cache.delete(keys[0]);
     }
-    
-    return networkResponse;
-  } catch (error) {
-    console.log('Network failed, trying cache for:', request.url);
-    
-    const cachedResponse = await cache.match(request);
-    if (cachedResponse) {
-      return cachedResponse;
-    }
-    
-    // Return offline page for navigation requests
-    if (request.mode === 'navigate') {
-      return cache.match('/offline');
-    }
-    
-    throw error;
+    cache.put(request, networkResponse.clone()).catch(() => {});
   }
+  return networkResponse;
 }
 
-/**
- * Cache first strategy - use cache if available, otherwise network
- */
-async function cacheFirstStrategy(request) {
-  const cache = await caches.open(STATIC_CACHE);
-  const cachedResponse = await cache.match(request);
-  
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-  
-  try {
-    const networkResponse = await fetch(request);
-    if (networkResponse.status === 200) {
-      cache.put(request, networkResponse.clone());
-    }
-    return networkResponse;
-  } catch (error) {
-    console.error('Cache first strategy failed for:', request.url);
-    throw error;
-  }
-}
-
-/**
- * Image caching strategy with size limits
- */
-async function imageStrategy(request) {
-  const cache = await caches.open(IMAGE_CACHE);
-  const cachedResponse = await cache.match(request);
-  
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-  
-  try {
-    const networkResponse = await fetch(request);
-    
-    if (networkResponse.status === 200) {
-      // Limit image cache size
-      const cacheKeys = await cache.keys();
-      if (cacheKeys.length > 50) {
-        // Remove oldest entries
-        await cache.delete(cacheKeys[0]);
-      }
-      
-      cache.put(request, networkResponse.clone());
-    }
-    
-    return networkResponse;
-  } catch (error) {
-    // Return placeholder image for failed image loads
-    return new Response(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250"><rect width="400" height="250" fill="#f3f4f6"/><text x="200" y="125" text-anchor="middle" fill="#6b7280">Image Unavailable</text></svg>',
-      {
-        headers: {
-          'Content-Type': 'image/svg+xml',
-          'Cache-Control': 'no-cache'
-        }
-      }
-    );
-  }
-}
-
-/**
- * Navigation strategy - never cache HTML pages because they can contain
- * user-specific auth state.
- */
-async function navigationStrategy(request) {
-  const cache = await caches.open(DYNAMIC_CACHE);
-
-  try {
-    return await fetch(request);
-  } catch {
-    return cache.match('/offline');
-  }
-}
-
-// Push notifications (for future implementation)
 self.addEventListener('push', (event) => {
   if (!event.data) return;
-  
   const data = event.data.json();
-  
-  const options = {
-    body: data.body,
-    icon: '/favicon.png',
-    badge: '/icons/icon-192.png',
-    actions: [
-      {
-        action: 'view',
-        title: 'View Benefits'
-      },
-      {
-        action: 'dismiss',
-        title: 'Dismiss'
-      }
-    ],
-    data: data.url
-  };
-  
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/favicon.png',
+      badge: '/icons/icon-192.png',
+      actions: [
+        { action: 'view', title: 'View Benefits' },
+        { action: 'dismiss', title: 'Dismiss' },
+      ],
+      data: data.url,
+    })
   );
 });
 
-// Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  
   if (event.action === 'view') {
-    event.waitUntil(
-      clients.openWindow(event.notification.data || '/benefits')
-    );
+    event.waitUntil(clients.openWindow(event.notification.data || '/benefits'));
   }
 });
