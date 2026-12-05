@@ -1,0 +1,58 @@
+{
+  "name": "perks-reminder",
+  "version": "0.1.0",
+  "description": "Perks Reminder Local — headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "perks-reminder": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./pdf-text": {
+      "types": "./dist/pdf-text.d.ts",
+      "import": "./dist/pdf-text.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "credit-cards",
+    "perks",
+    "statement-credits",
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "rewards"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lifan-builds/perks-reminder.git",
+    "directory": "packages/local-mcp"
+  },
+  "homepage": "https://www.perks-reminder.com",
+  "bugs": {
+    "url": "https://github.com/lifan-builds/perks-reminder/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');try{fs.chmodSync('dist/cli.js',0o755)}catch{}\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --config jest.config.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.0",
+    "@perks-reminder/core": "^0.1.0",
+    "zod": "^3.25.0"
+  }
+}

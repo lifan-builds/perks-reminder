@@ -5,7 +5,7 @@ import {
   extractTextFromPdfBuffer,
   MAX_PDF_STREAM_DECOMPRESSED_BYTES,
   MAX_PDF_STREAMS,
-} from '../pdf-text';
+} from 'perks-reminder/pdf-text';
 import { parseStatementContent } from '@perks-reminder/core';
 
 function buildSyntheticPdf(streamBodies: Array<{ content: string; compress?: boolean }>): Buffer {

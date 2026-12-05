@@ -1,6 +1,7 @@
 {
-  "name": "perks-reminder",
+  "name": "perks-reminder-web",
   "version": "0.1.0",
+  "private": true,
   "description": "A smart credit card benefits tracking application that helps you maximize your rewards and never miss valuable perks",
   "type": "module",
   "workspaces": [
@@ -25,7 +26,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "dev:devdb": "node scripts/with-dev-db.js next dev --webpack",
-    "build": "npm run build --workspace=@perks-reminder/core && prisma generate && next build --webpack",
+    "build": "npm run build --workspace=@perks-reminder/core && npm run build --workspace=perks-reminder && prisma generate && next build --webpack",
     "start": "next start",
     "lint": "eslint src",
     "test": "jest",
@@ -35,7 +36,7 @@
     "check:catalog-sync-workflow": "node scripts/check-catalog-sync-workflow.mjs",
     "sync:global-catalog": "tsx scripts/sync-global-catalog.ts",
     "migrate:global-benefits": "tsx scripts/migrate-global-benefits.ts",
-    "postinstall": "prisma generate && node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'})\"",
+    "postinstall": "prisma generate && node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'});if(fs.existsSync('packages/local-mcp/src/index.ts'))cp.execSync('npm run build --workspace=perks-reminder',{stdio:'inherit'})\"",
     "db:check": "node scripts/check-database-connection.js",
     "health": "node scripts/check-health.mjs",
     "db:dev:migrate": "node scripts/with-dev-db.js npx prisma migrate deploy",
@@ -64,6 +65,7 @@
     "next": "^16.4.6",
     "next-auth": "^4.24.15",
     "next-themes": "^0.4.6",
+    "perks-reminder": "^0.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "resend": "^4.5.1",

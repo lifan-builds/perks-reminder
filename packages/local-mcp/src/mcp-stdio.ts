@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
+
+import type { Readable, Writable } from 'node:stream';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { createPerksMcpServer, type CatalogIndex } from '@perks-reminder/core';
+import { loadCatalog } from './catalog/catalog-loader.js';
+import { resolveLedgerPath } from './storage/config.js';
+import { JsonLedgerRepository } from './storage/json-ledger-repository.js';
+
+export interface StartStdioMcpServerOptions {
+  ledgerPath?: string;
+  catalog?: CatalogIndex;
+  cacheDir?: string;
+  homeDir?: string;
+  configPath?: string;
+  env?: Record<string, string | undefined>;
+  now?: () => Date;
+  clientName?: string;
+  stdin?: Readable;
+  stdout?: Writable;
+}
+
+export interface StartedStdioMcpServer {
+  server: McpServer;
+  transport: StdioServerTransport;
+  repo: JsonLedgerRepository;
+  catalog: CatalogIndex;
+  ledgerPath: string;
+  close: () => Promise<void>;
+}
+
+/**
+ * Creates and connects the Perks Reminder Local stdio MCP server.
+ * Strictly avoids writing anything to `stdout` outside the JSON-RPC transport.
+ */
+export async function startStdioMcpServer(
+  options: StartStdioMcpServerOptions = {}
+): Promise<StartedStdioMcpServer> {
+  const resolved = resolveLedgerPath({
+    cliLedgerPath: options.ledgerPath,
+    env: options.env,
+    homeDir: options.homeDir,
+    configPath: options.configPath,
+  });
+
+  const catalog =
+    options.catalog ??
+    loadCatalog({
+      cacheDir: options.cacheDir,
+      homeDir: options.homeDir,
+    }).catalog;
+
+  const repo = new JsonLedgerRepository({
+    ledgerPath: resolved.ledgerPath,
+    catalog,
+    now: options.now,
+  });
+
+  const server = createPerksMcpServer({
+    repo,
+    catalog,
+    now: options.now,
+    actor: 'agent',
+    clientName: options.clientName ?? 'perks-reminder-local-mcp',
+  });
+
+  const transport = new StdioServerTransport(options.stdin, options.stdout);
+  await server.connect(transport);
+
+  let closed = false;
+  const close = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    await server.close();
+  };
+
+  return {
+    server,
+    transport,
+    repo,
+    catalog,
+    ledgerPath: resolved.ledgerPath,
+    close,
+  };
+}
+
+/**
+ * Runs the stdio MCP server until the transport closes, stdin ends, or SIGINT/SIGTERM arrives.
+ */
+export async function runStdioMcpServer(
+  options: StartStdioMcpServerOptions = {}
+): Promise<void> {
+  const started = await startStdioMcpServer(options);
+  const inputStream = options.stdin ?? process.stdin;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      process.off('SIGINT', onSignal);
+      process.off('SIGTERM', onSignal);
+      inputStream.off('end', onInputDone);
+      inputStream.off('close', onInputDone);
+      void started.close().finally(resolve);
+    };
+
+    const onSignal = () => finish();
+    const onInputDone = () => finish();
+
+    const prevOnClose = started.transport.onclose;
+    started.transport.onclose = () => {
+      prevOnClose?.();
+      finish();
+    };
+
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+    inputStream.once('end', onInputDone);
+    inputStream.once('close', onInputDone);
+  });
+}

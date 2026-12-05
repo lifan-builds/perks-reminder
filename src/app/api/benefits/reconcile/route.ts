@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { extractTextFromPdfBuffer } from '@/lib/statement-reconciler/pdf-text';
+import { extractTextFromPdfBuffer } from 'perks-reminder/pdf-text';
 import { isValidIsoCalendarDate } from '@perks-reminder/core';
 import {
   applyStatementReconciliationClaims,

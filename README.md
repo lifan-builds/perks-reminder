@@ -1,86 +1,200 @@
 # Perks Reminder
 
-Perks Reminder is a free, open-source credit card benefit tracker. It tracks recurring credits, Benefit Cycles, claimed value, annual fees, loyalty expirations, and practical Benefit Usage Guides without connecting to bank accounts.
+Perks Reminder is a free, open-source credit card perks, statement credits, and annual-fee ROI ledger for humans and AI agents. Track recurring benefits across P1/P2 households, reconcile statement PDFs/CSVs/screenshots, export safe-by `.ics` reminders, and look up benefit usage guides without connecting bank accounts.
 
-[Open Perks Reminder](https://www.perks-reminder.com/) · [Portfolio Overview (`clifan.com/perks-reminder`)](https://clifan.com/perks-reminder/)
+[Open Perks Reminder Web](https://www.perks-reminder.com/) · [Agent Skill (`skills/perks-reminder/SKILL.md`)](skills/perks-reminder/SKILL.md) · [Portfolio Overview (`clifan.com/perks-reminder`)](https://clifan.com/perks-reminder/)
 
-## Product model
+## Two Modes, One Tool Contract
 
-- A Physical Card is always tracked separately, even when a user owns several copies of the same product.
-- Standard Card Definitions and Standard Benefit Definitions come from the shared Catalog.
-- Custom Benefit Definitions remain user-owned.
-- Benefit Status stores usage state for one Benefit Cycle.
-- Every account receives unlimited cards, reminders, custom reminder timing, loyalty tracking, and import/export.
+Both **Perks Reminder Local** and **Perks Reminder Web** share the exact same 13 MCP tools (`@perks-reminder/core`), canonical 45-card / 166-benefit / 34-guide catalog, and lossless `ledger.json` v2.0 format:
 
-## Features
+- **Perks Reminder Local** (`packages/local-mcp`, npm package `perks-reminder`): Headless stdio MCP server (`npx perks-reminder mcp`) and CLI backed by an atomic local JSON ledger (`~/.perks-reminder/ledger.json` by default). Works completely offline using the bundled catalog, with on-demand ETag refresh from `https://www.perks-reminder.com/catalog.json`. Zero native C++ addons.
+- **Perks Reminder Web** (`www.perks-reminder.com`): Hosted web dashboard with OAuth sign-in, P1/P2 wallet views, Audit Log + 1-click Undo, statement reconciler, optional email/`.ics` reminders, and lossless `ledger.json` v2.0 import/export.
 
-- Monthly, quarterly, yearly, anniversary, and multi-year Benefit Cycles
-- Completion, partial completion, and not-usable tracking
-- Claimed-value and annual-fee ROI summaries
-- Duplicate Physical Card labels using nickname and stored ending digits
-- Benefit Usage Guides with qualification, timing, and caveats
-- Email reminders and loyalty-expiration tracking
-- Data import/export and bulk card onboarding
-- Optional read-only Chrome Extension v2.0 (AMEX + Chase Benefit & Offer Reader) and Greasy Fork AMEX userscript with local preview and user-confirmed sync
-- Installable PWA and focused Capacitor iOS shell
+### Configurable Ledger Path Precedence (Local Mode)
 
-## Technology
+1. Explicit `--ledger <path>` flag
+2. `PERKS_LEDGER_PATH` environment variable (or `PERKS_REMINDER_LEDGER`)
+3. Persistent config in `~/.perks-reminder/config.json` (`{ "ledgerPath": "..." }`, managed via `perks-reminder config set-ledger <path>`)
+4. Default `~/.perks-reminder/ledger.json`
 
-- Next.js 15, React 19, and TypeScript
-- PostgreSQL through Prisma
-- NextAuth authentication
-- Resend transactional email
-- Vercel hosting and cron scheduling
-- Jest and Playwright tests
+## Quick Start: Local MCP Configs
 
-## Local development
+Install globally (`npm install -g perks-reminder`) or invoke directly with `npx -y perks-reminder mcp`. Pair with [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md) for direct single-call agent workflows and OpenClaw heartbeats.
 
-Install dependencies and start the application using an already configured local environment:
+### Claude Code
+
+```bash
+claude mcp add perks-reminder -- npx -y perks-reminder mcp
+```
+
+Or add to `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"],
+      "env": {
+        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
+      }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+Add to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"],
+      "env": {
+        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
+      }
+    }
+  }
+}
+```
+
+### Codex
+
+Add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.perks-reminder]
+command = "npx"
+args = ["-y", "perks-reminder", "mcp"]
+
+[mcp_servers.perks-reminder.env]
+PERKS_LEDGER_PATH = "~/.perks-reminder/ledger.json"
+```
+
+### Gemini CLI
+
+Add to `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"],
+      "env": {
+        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
+      }
+    }
+  }
+}
+```
+
+### OpenClaw
+
+Register the local MCP server and load [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md):
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"],
+      "env": {
+        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
+      }
+    }
+  }
+}
+```
+
+For unattended expiring-credit alerts, add the heartbeat snippet from [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md) to `HEARTBEAT.md`.
+
+## MCP Tool Surface (13 Tools)
+
+See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for complete schemas, annotations, and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
+
+| Tool | Purpose |
+| --- | --- |
+| `list_catalog` | Browse or search canonical cards, benefits, and lifecycle metadata (`lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`) |
+| `get_benefit_guide` | Fetch enrollment rules, qualifying merchants, posting-lag caveats, and tips |
+| `get_wallet_summary` | Read materialized active cycles, claimed vs. remaining USD, annual-fee ROI, and expiring queue |
+| `add_cards` | Onboard cards via shorthand (`"plat x2, csr, aspire"`) or structured `cards[]` and materialize cycles |
+| `update_card` | Update `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status, or timeline events |
+| `delete_card` | Remove a card with full pre-delete audit snapshot for instant undo |
+| `set_benefit_usage` | Single-call deterministic perk update with optional CAS `expectedRevision` and `idempotencyKey` |
+| `batch_set_benefit_usage` | Atomically apply multiple perk updates under one undoable `auditId` |
+| `set_tracking_mode` | Set permanent `TRACK`, `AUTO_CLAIM`, or `IGNORE` preference per benefit |
+| `manage_custom_benefit` | Create or delete user-defined non-catalog perks (retention offers, certificates, custom credits) |
+| `reconcile_statement_lines` | Match structured `lines[]` or raw CSV/text against open perks with SHA-256 `lineFingerprint` dedupe |
+| `export_expiring_ics` | Generate RFC 5545 `.ics` calendar with safe-by posting buffers (4-day default, 7-day slow-posting floor) and 9 AM `VALARM` alerts |
+| `undo_audit_entry` | Inspect recent mutations (`listRecentLimit`) or revert a prior write (`auditId`) |
+
+## CLI Reference (`perks-reminder`)
+
+All commands accept `--ledger <path>` and `--json`:
+
+```bash
+perks-reminder mcp [--ledger <path>]                                  # Start stdio MCP server
+perks-reminder status [--expiring-days N] [--player P] [--json]       # Show wallet ROI & expiring perks
+perks-reminder add "plat x2, csr, aspire" [--player P] [--opened YYYY-MM-DD] [--last4 1234] [--nickname N]
+perks-reminder use <card> <benefit> --amount 50 | --complete | --unused | --not-usable [--player P] [--last4 1234]
+perks-reminder reconcile statement.pdf [--preview] [--player P]       # Reconcile CSV, PDF, or stdin (-)
+perks-reminder undo [<auditId> | --list [N]]                          # Inspect audit log or undo a write
+perks-reminder export [--out ledger.json]                             # Export lossless ledger.json v2.0
+perks-reminder import ledger.json [--mode merge|replace]              # Import ledger.json v2.0
+perks-reminder ics [--days 45] [--player P] [--out perks.ics]         # Export expiring credits .ics
+perks-reminder catalog refresh [--url <url>]                          # ETag-refresh cached catalog
+perks-reminder config [show | set-ledger <path> | clear-ledger]       # Inspect or save persistent ledger path
+perks-reminder --version                                              # Print version & attribution notice
+```
+
+## Architecture & Development
+
+Monorepo workspaces:
+
+- `packages/core` (`@perks-reminder/core`, Apache-2.0): Runtime-agnostic domain engine, static catalog (`packages/core/src/catalog/static-catalog.ts`), cycle materialization, statement reconciler, `.ics` generator, `ledger.json` v2.0 Zod schema, `LedgerRepository` contract, and shared 13-tool MCP server registration.
+- `packages/local-mcp` (`perks-reminder`, Apache-2.0): Local stdio MCP server, CLI, atomic `JsonLedgerRepository`, ETag catalog loader, and pure-Node PDF text extractor.
+- `skills/perks-reminder` (Apache-2.0): Agent Skill specification and tool cheatsheet.
+- `src/` + `prisma/` (AGPL-3.0-only): Next.js 16 + React 19 + Prisma/Neon PostgreSQL web app (`docs/SELF_HOSTING.md`), Resend email reminders, and Docker standalone deployment.
+
+### Local Development & Verification
 
 ```bash
 npm install
-npm run dev
-```
-
-## Safe verification
-
-These checks do not require a database or production access:
-
-```bash
+npm run build --workspaces --if-present
+npm test --workspace=@perks-reminder/core
+npm test --workspace=perks-reminder
 npm test -- --runInBand
-npx tsc --noEmit --pretty false --incremental false
+npm run lint
+npx tsc --noEmit
 npm run check:public-db
-npm run card-template:validate
-npm run check:amex-userscripts
-npm run check:amex-reader-extension
+npm run catalog:freshness
+npm run catalog:build-json
+npm run check:catalog-sync-workflow
 ```
 
-## Catalog contributions
+Start the hosted web app locally with `npm run dev` (or `npm run dev:devdb` against `DATABASE_URL_DEV`).
 
-The checked-in DB-free Catalog lives in `src/lib/static-catalog.ts`. `card-templates/` is the contributor intake format:
+## Project Guidance
 
-```bash
-npm run card-template:validate
-```
-
-A Catalog change is not complete until immutable keys, global synchronization, existing-card status propagation, and Benefit Usage Guide disposition are addressed. `prisma/seed.ts` consumes the shared source but is not the normal rollout mechanism.
-
-Read:
-
-- `AGENTS.md` — catalog and benefit update boundaries
-- [card-templates/README.md](card-templates/README.md)
-- [docs/community-data-quality-loop.md](docs/community-data-quality-loop.md)
-
-## Project guidance
-
+- [AGENTS.md](AGENTS.md) — repository invariants, deploy/DB boundaries, and verification checklist
 - [CONTRIBUTING.md](CONTRIBUTING.md) — contribution workflow
-- [AGENTS.md](AGENTS.md) — project entry point and safety boundary
-- [docs/version-history.md](docs/version-history.md) — user-facing release history
+- [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) — Docker standalone self-hosting and Cloudflare setup
+- [docs/version-history.md](docs/version-history.md) — release history
 
-## License
+## Licensing
 
-Open source under [AGPL-3.0-only](https://github.com/lifan-builds/perks-reminder/blob/main/LICENSE), with the Section 7 attribution terms in [ATTRIBUTION.md](https://github.com/lifan-builds/perks-reminder/blob/main/ATTRIBUTION.md). Copies and modified versions must keep this credit in their README and `--version` or About output, mark their changes, and may not use the Perks Reminder name:
+Perks Reminder uses a clean dual-license boundary across its workspaces:
+
+- **Apache-2.0 (+ `NOTICE`)**: `packages/core/`, `packages/local-mcp/`, `skills/perks-reminder/`, and `public/catalog.json` are licensed under the [Apache License, Version 2.0](packages/local-mcp/LICENSE) with the corresponding `NOTICE` file.
+- **AGPL-3.0-only (+ `ATTRIBUTION.md`)**: The hosted Web application (`src/`, `prisma/`, `scripts/`, `Dockerfile`, and root web config) is licensed under [AGPL-3.0-only](LICENSE) with the Section 7 attribution terms in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+Copies and modified versions must preserve this attribution credit in their README and `--version`, About, or MCP `serverInfo` output, mark their changes, and may not use the Perks Reminder name:
 
 > Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)
 
-Copyright © 2026 [lifan-builds](https://github.com/lifan-builds). Pull requests are welcome under [CONTRIBUTING.md](https://github.com/lifan-builds/perks-reminder/blob/main/CONTRIBUTING.md) with a one-time [CLA](https://github.com/lifan-builds/perks-reminder/blob/main/CLA.md). For licensing outside AGPL, open an issue.
+Copyright © 2026 [lifan-builds](https://github.com/lifan-builds). Pull requests are welcome under [CONTRIBUTING.md](CONTRIBUTING.md) with a one-time [CLA](CLA.md). For licensing outside AGPL, open an issue.
