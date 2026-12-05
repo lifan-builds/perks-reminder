@@ -55,6 +55,17 @@ function validateOptionalDate(value: string | null | undefined, field: string): 
   return parsed.data;
 }
 
+function validateRequiredDate(value: string | null | undefined, field: string): string {
+  const parsed = IsoDateSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new PerksCoreError(
+      PerksErrorCode.VALIDATION_ERROR,
+      `Invalid ${field} "${String(value ?? '')}"; expected a required YYYY-MM-DD date.`
+    );
+  }
+  return parsed.data;
+}
+
 export async function addCards(
   repo: LedgerRepository,
   catalog: CatalogIndex,
@@ -270,12 +281,22 @@ export async function updateCard(
     ...(input.productChangedTo !== undefined ? { productChangedTo: input.productChangedTo } : {}),
     ...(input.lifecycleNotes !== undefined ? { lifecycleNotes: input.lifecycleNotes } : {}),
     ...(input.appendEvent !== undefined
-      ? {
-          appendEvent: {
-            ...input.appendEvent,
-            eventDate: validateOptionalDate(input.appendEvent.eventDate, 'appendEvent.eventDate')!,
-          },
-        }
+      ? (() => {
+          const eventDescription = input.appendEvent.description?.trim() ?? '';
+          if (!eventDescription) {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              'appendEvent.description must be a non-empty string.'
+            );
+          }
+          return {
+            appendEvent: {
+              ...input.appendEvent,
+              eventDate: validateRequiredDate(input.appendEvent.eventDate, 'appendEvent.eventDate'),
+              description: eventDescription,
+            },
+          };
+        })()
       : {}),
   };
 

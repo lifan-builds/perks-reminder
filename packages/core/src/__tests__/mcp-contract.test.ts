@@ -42,7 +42,14 @@ async function createConnectedMcpHarness(nowIso = '2026-12-05T12:00:00.000Z') {
     const textBlock = content.find(
       (block): block is { type: 'text'; text: string } => block.type === 'text'
     );
-    const data = textBlock ? JSON.parse(textBlock.text) : null;
+    let data: unknown = null;
+    if (textBlock) {
+      try {
+        data = JSON.parse(textBlock.text);
+      } catch {
+        data = textBlock.text;
+      }
+    }
     return {
       isError: Boolean(result.isError),
       data,
@@ -439,6 +446,20 @@ describe('@perks-reminder/core 13-tool MCP contract', () => {
       expect(
         ignoredView.data.benefitStatuses.some((s: any) => s.description.includes('Equinox'))
       ).toBe(true);
+
+      // update_card rejects empty/invalid appendEvent.eventDate without corrupting ledger
+      const badEventEmpty = await harness.callTool('update_card', {
+        cardId: cardA.id,
+        appendEvent: { eventType: 'NOTE', eventDate: '', description: 'Bad empty date' },
+      });
+      expect(badEventEmpty.isError).toBe(true);
+
+      const badEventCal = await harness.callTool('update_card', {
+        cardId: cardA.id,
+        appendEvent: { eventType: 'NOTE', eventDate: '2026-02-30', description: 'Invalid date' },
+      });
+      expect(badEventCal.isError).toBe(true);
+      expect(badEventCal.data.error.code).toBe('VALIDATION_ERROR');
     } finally {
       await harness.close();
     }

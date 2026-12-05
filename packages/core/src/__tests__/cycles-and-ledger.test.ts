@@ -237,4 +237,54 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     // Invalid payload throws structured VALIDATION_ERROR
     await expect(importLedgerV2(targetRepo, badDoc, 'merge')).rejects.toBeInstanceOf(PerksCoreError);
   });
+
+  it('rejects empty/invalid appendEvent fields in updateCard without corrupting ledger v2.0, and prunes orphaned trackingPreferences on add_cards undo', async () => {
+    const now = new Date('2026-12-05T12:00:00.000Z');
+    const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
+    const added = await addCards(repo, catalog, { shorthand: 'plat', now });
+    const cardId = added.cards[0].id;
+
+    await expect(
+      updateCard(repo, catalog, {
+        cardId,
+        appendEvent: {
+          eventType: 'NOTE',
+          eventDate: '',
+          description: 'Empty date should fail',
+        },
+        now,
+      })
+    ).rejects.toMatchObject({ code: PerksErrorCode.VALIDATION_ERROR });
+
+    await expect(
+      updateCard(repo, catalog, {
+        cardId,
+        appendEvent: {
+          eventType: 'NOTE',
+          eventDate: '2026-12-05',
+          description: '   ',
+        },
+        now,
+      })
+    ).rejects.toMatchObject({ code: PerksErrorCode.VALIDATION_ERROR });
+
+    // Ledger remains 100% valid against LedgerDocumentV2Schema
+    expect(LedgerDocumentV2Schema.safeParse(await exportLedgerV2(repo)).success).toBe(true);
+
+    // Add a tracking preference, then undo addCards -> orphaned trackingPreferences & statuses pruned
+    await setTrackingMode(repo, catalog, {
+      cardId,
+      benefitQuery: 'Equinox',
+      mode: 'IGNORE',
+      now,
+    });
+    expect((await exportLedgerV2(repo)).trackingPreferences).toHaveLength(1);
+
+    await repo.undoAuditEntry(added.auditId, { actor: 'agent', toolName: 'undo_audit_entry' });
+    const afterUndo = await exportLedgerV2(repo);
+    expect(afterUndo.cards).toHaveLength(0);
+    expect(afterUndo.benefitStatuses).toHaveLength(0);
+    expect(afterUndo.trackingPreferences).toHaveLength(0);
+    expect(LedgerDocumentV2Schema.safeParse(afterUndo).success).toBe(true);
+  });
 });

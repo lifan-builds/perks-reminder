@@ -1237,8 +1237,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
 
     if (beforeToRestore.cards !== undefined) {
       this.doc.cards = clone(beforeToRestore.cards);
+      const validCardIds = new Set(this.doc.cards.map((c) => c.id));
       if (beforeToRestore.benefitStatuses === undefined) {
-        const validCardIds = new Set(this.doc.cards.map((c) => c.id));
         const removedStatusIds = new Set(
           this.doc.benefitStatuses
             .filter((s) => s.creditCardId !== null && !validCardIds.has(s.creditCardId))
@@ -1251,11 +1251,16 @@ export class InMemoryLedgerRepository implements LedgerRepository {
           );
         }
       }
+      if (beforeToRestore.trackingPreferences === undefined) {
+        this.doc.trackingPreferences = this.doc.trackingPreferences.filter(
+          (p) => p.creditCardId === null || validCardIds.has(p.creditCardId)
+        );
+      }
     }
     if (beforeToRestore.customBenefits !== undefined) {
       this.doc.customBenefits = clone(beforeToRestore.customBenefits);
+      const validCustomIds = new Set(this.doc.customBenefits.map((b) => b.id));
       if (beforeToRestore.benefitStatuses === undefined) {
-        const validCustomIds = new Set(this.doc.customBenefits.map((b) => b.id));
         const removedStatusIds = new Set(
           this.doc.benefitStatuses
             .filter((s) => s.customBenefitId !== null && !validCustomIds.has(s.customBenefitId))
@@ -1267,6 +1272,11 @@ export class InMemoryLedgerRepository implements LedgerRepository {
             (c) => !removedStatusIds.has(c.benefitStatusId)
           );
         }
+      }
+      if (beforeToRestore.trackingPreferences === undefined) {
+        this.doc.trackingPreferences = this.doc.trackingPreferences.filter(
+          (p) => p.customBenefitId === null || validCustomIds.has(p.customBenefitId)
+        );
       }
     }
     if (beforeToRestore.benefitStatuses !== undefined) {

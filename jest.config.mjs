@@ -27,6 +27,7 @@ const config = {
     '^@/generated/prisma$': '<rootDir>/src/generated/prisma',
   },
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  modulePathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/packages/.*/dist/'],
   testPathIgnorePatterns: ['<rootDir>/tests/e2e/'],
   transformIgnorePatterns: [
     '/node_modules/(?!(@auth/prisma-adapter|next-auth|@prisma/client))/',

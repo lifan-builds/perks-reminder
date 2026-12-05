@@ -417,7 +417,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         appendEvent: z
           .object({
             eventType: CardEventTypeSchema,
-            eventDate: z.string().describe('YYYY-MM-DD.'),
+            eventDate: z.string().min(1).describe('YYYY-MM-DD.'),
             description: z.string().min(1),
             metadata: z.unknown().optional(),
           })
