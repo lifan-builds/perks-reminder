@@ -88,6 +88,18 @@ export interface WalletSummaryBenefitStatus {
   upcomingChanges?: readonly CatalogScheduledChange[];
 }
 
+export interface WalletSummaryExpiringItem {
+  id: string;
+  creditCardId: string | null;
+  cardDisplayName: string | null;
+  description: string;
+  remainingAmount: number;
+  daysUntilCycleEnd: number;
+  safeByDate: string;
+  slowPosting: boolean;
+  sunsetAfter?: string;
+}
+
 export interface EmptyWalletOnboardingPayload {
   message: string;
   recommendedTool: 'add_cards';
@@ -109,7 +121,7 @@ export interface WalletSummaryResult {
   players: HouseholdPlayerSummary;
   cards: WalletSummaryCard[];
   benefitStatuses: WalletSummaryBenefitStatus[];
-  expiringQueue: WalletSummaryBenefitStatus[];
+  expiringQueue: WalletSummaryExpiringItem[];
 }
 
 function roundUsd(value: number): number {
@@ -190,12 +202,21 @@ export async function getWalletSummary(
   const scopedCardIds = new Set(scopedCards.map((c) => c.id));
 
   const nowMs = now.getTime();
+  const yearStartMs = Date.UTC(now.getUTCFullYear(), 0, 1, 0, 0, 0, 0);
+  const yearEndMs = Date.UTC(now.getUTCFullYear(), 11, 31, 23, 59, 59, 999);
   const activeItems: WalletSummaryBenefitStatus[] = [];
+  const ytdClaimedByKey = new Map<string, number>();
 
   for (const status of state.benefitStatuses) {
     const startMs = Date.parse(status.cycleStartDate);
     const endMs = Date.parse(status.cycleEndDate);
-    if (Number.isNaN(startMs) || Number.isNaN(endMs) || nowMs < startMs || nowMs > endMs) {
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+      continue;
+    }
+
+    const isActiveNow = nowMs >= startMs && nowMs <= endMs;
+    const overlapsCurrentYear = startMs <= yearEndMs && endMs >= yearStartMs;
+    if (!isActiveNow && !overlapsCurrentYear) {
       continue;
     }
 
@@ -253,6 +274,26 @@ export async function getWalletSummary(
     });
 
     const usedAmount = roundUsd(Math.max(0, status.usedAmount));
+
+    // Accumulate year-to-date claimed value across all cycles overlapping the
+    // current calendar year (matching Web Dashboard "Claimed this year" / Net ROI),
+    // excluding IGNORE benefits and not-usable rows.
+    if (overlapsCurrentYear && trackingMode !== 'IGNORE' && !status.isNotUsable) {
+      const effectiveClaimed =
+        status.isCompleted && usedAmount === 0 ? maxAmount : usedAmount;
+      if (effectiveClaimed > 0) {
+        const ytdKey = `${status.creditCardId ?? 'standalone'}|${status.benefitCatalogKey ?? status.customBenefitId}|${status.cycleStartDate.slice(0, 10)}|${status.occurrenceIndex}`;
+        const prev = ytdClaimedByKey.get(ytdKey) ?? 0;
+        if (effectiveClaimed > prev) {
+          ytdClaimedByKey.set(ytdKey, effectiveClaimed);
+        }
+      }
+    }
+
+    if (!isActiveNow) {
+      continue;
+    }
+
     const remainingAmount =
       status.isCompleted || status.isNotUsable
         ? 0
@@ -299,12 +340,15 @@ export async function getWalletSummary(
     });
   }
 
-  // Totals exclude IGNORE benefits and closed cards' annual fees.
+  // Totals: claimedUsd sums all non-ignored cycles overlapping the current year;
+  // remainingUsd sums open active cycles; annualFeesUsd excludes closed cards.
   let claimedUsd = 0;
+  for (const claimed of ytdClaimedByKey.values()) {
+    claimedUsd += claimed;
+  }
   let remainingUsd = 0;
   for (const item of activeItems) {
     if (item.trackingMode === 'IGNORE') continue;
-    claimedUsd += item.usedAmount;
     if (!item.isCompleted && !item.isNotUsable) {
       remainingUsd += item.remainingAmount;
     }
@@ -349,7 +393,7 @@ export async function getWalletSummary(
   });
 
   const expiringHorizon = input.expiringWithinDays ?? 30;
-  const expiringQueue = activeItems
+  const expiringQueue: WalletSummaryExpiringItem[] = activeItems
     .filter(
       (item) =>
         item.trackingMode !== 'IGNORE' &&
@@ -363,7 +407,18 @@ export async function getWalletSummary(
         a.daysUntilCycleEnd - b.daysUntilCycleEnd ||
         b.remainingAmount - a.remainingAmount ||
         a.description.localeCompare(b.description)
-    );
+    )
+    .map((item) => ({
+      id: item.id,
+      creditCardId: item.creditCardId,
+      cardDisplayName: item.cardDisplayName,
+      description: item.description,
+      remainingAmount: item.remainingAmount,
+      daysUntilCycleEnd: item.daysUntilCycleEnd,
+      safeByDate: item.safeByDate,
+      slowPosting: item.slowPosting,
+      ...(item.sunsetAfter ? { sunsetAfter: item.sunsetAfter } : {}),
+    }));
 
   const filteredStatuses = activeItems
     .filter((item) => {

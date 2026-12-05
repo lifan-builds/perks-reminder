@@ -249,12 +249,14 @@ export class CatalogIndex {
         const way = this.usageWayBySlug.get(slug);
         if (!way) continue;
 
+        const benefitScore =
+          slug === 'benefit-checklist' ? 50 : benefit.maxAmount > 0 ? 68 : 55;
         const existing = matchesBySlug.get(slug) ?? {
-          score: 60,
+          score: benefitScore,
           usageWay: way,
           matchedBenefits: [],
         };
-        existing.score = Math.max(existing.score, 60);
+        existing.score = Math.max(existing.score, benefitScore);
         existing.matchedBenefits.push({
           cardCatalogKey: card.catalogKey,
           cardName: card.name,

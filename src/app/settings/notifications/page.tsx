@@ -11,7 +11,7 @@ import PageHeader from '@/components/ui/PageHeader';
 export default async function NotificationSettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/settings/notifications');
+    redirect('/auth/signin?callbackUrl=%2Fsettings%2Fnotifications');
   }
 
   const user = await prisma.user.findUnique({

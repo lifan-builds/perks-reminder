@@ -300,7 +300,7 @@ export async function batchCompleteBenefitsByCategoryAction(category: string, be
 export async function createCustomBenefitAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/benefits/custom');
+    redirect('/auth/signin?callbackUrl=%2Fbenefits%2Fcustom');
   }
 
   const userId = session.user.id;

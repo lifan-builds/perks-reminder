@@ -85,43 +85,82 @@ function scoreCardQueryMatch(
   query: string,
   catalog: CatalogIndex
 ): number {
-  const normQuery = normalizeQuery(query);
+  const trimmed = query.trim();
+  const normQuery = normalizeQuery(trimmed);
   if (!normQuery) return 1;
 
-  if (card.id === query.trim() || card.cardCatalogKey.toLowerCase() === query.trim().toLowerCase()) {
-    return 120;
-  }
-
-  // Check canonical shorthand alias (e.g. "plat", "csr", "aspire", "venturex")
-  const bulkCatalog = catalog.cards.map((c) => ({
-    id: c.catalogKey,
-    name: c.name,
-    issuer: c.issuer,
-  }));
-  const parsed = parseBulkCardInput(query, bulkCatalog);
-  if (parsed.length === 1 && parsed[0].matchedCard?.id === card.cardCatalogKey) {
-    return 110;
+  if (card.id === trimmed) {
+    return 130;
   }
 
   const normName = normalizeQuery(card.name);
   const normDisplay = normalizeQuery(card.displayName);
   const normNick = card.nickname ? normalizeQuery(card.nickname) : '';
   const normIssuer = normalizeQuery(card.issuer);
+  const cleanDigits = (card.lastFourDigits ?? '').replace(/\D/g, '');
 
-  if (normName === normQuery || normDisplay === normQuery || (normNick && normNick === normQuery)) {
-    return 100;
+  // Exact nickname or disambiguated displayName (e.g. "Schwab", "Biz-B", "Biz-C", "Hotel-A",
+  // or "American Express Business Platinum Card #1") must strictly outrank generic
+  // catalog aliases and substring hits.
+  if (normNick && normNick === normQuery) {
+    return 125;
   }
-  if (normDisplay.includes(normQuery) || normName.includes(normQuery) || (normNick && normNick.includes(normQuery))) {
-    return 85;
+  if (normDisplay === normQuery && normDisplay !== normName) {
+    return 125;
+  }
+
+  // Direct 4- or 5-digit card code query (e.g. "12345", "54321", "1008")
+  if (/^\d{4,5}$/.test(normQuery) && cleanDigits && digitsMatch(cleanDigits, normQuery)) {
+    return 120;
+  }
+
+  if (card.cardCatalogKey.toLowerCase() === trimmed.toLowerCase()) {
+    return 115;
+  }
+
+  // Check canonical shorthand alias (e.g. "plat", "biz plat", "vx", "csr", "aspire", "delta gold")
+  // only when the query does not carry an explicit physical copy disambiguator (#N or 4-5 digits).
+  const hasCopyDisambiguator = /#\d+\b/.test(trimmed) || /\b\d{4,5}\b/.test(trimmed);
+  if (!hasCopyDisambiguator) {
+    const bulkCatalog = catalog.cards.map((c) => ({
+      id: c.catalogKey,
+      name: c.name,
+      issuer: c.issuer,
+    }));
+    const parsed = parseBulkCardInput(query, bulkCatalog);
+    if (parsed.length === 1 && parsed[0].matchedCard?.id === card.cardCatalogKey) {
+      return 110;
+    }
+  }
+
+  if (normName === normQuery || normDisplay === normQuery) {
+    return 100;
   }
 
   const tokens = normQuery.split(' ').filter(Boolean);
-  const haystack = `${normName} ${normDisplay} ${normNick} ${normIssuer} ${card.cardCatalogKey.toLowerCase()}`;
+  const haystack = `${normName} ${normDisplay} ${normNick} ${normIssuer} ${cleanDigits} ${card.cardCatalogKey.toLowerCase()}`;
+  let matchedDigitToken = false;
   const matchedTokens = tokens.filter((tok) => {
+    if (/^\d{4,5}$/.test(tok)) {
+      if (cleanDigits && digitsMatch(cleanDigits, tok)) {
+        matchedDigitToken = true;
+        return true;
+      }
+      return false;
+    }
     if (tok === 'amex' && haystack.includes('american express')) return true;
     if (tok === 'plat' && haystack.includes('platinum')) return true;
+    if (tok === 'biz' && haystack.includes('business')) return true;
     return haystack.includes(tok);
   });
+
+  if (matchedTokens.length === tokens.length && tokens.length > 0 && matchedDigitToken) {
+    return 95;
+  }
+
+  if (normDisplay.includes(normQuery) || normName.includes(normQuery) || (normNick && normNick.includes(normQuery))) {
+    return 85;
+  }
 
   if (matchedTokens.length === tokens.length && tokens.length > 0) {
     return 70;

@@ -143,13 +143,16 @@ function normalizeStructuredLines(
     new Set(creditLines.map((l) => l.cardProductHint).filter((p): p is string => Boolean(p)))
   );
 
+  const allLinesHaveDigits = creditLines.length > 0 && creditLines.every((l) => Boolean(l.cardDigitsHint));
+  const allLinesHaveProduct = creditLines.length > 0 && creditLines.every((l) => Boolean(l.cardProductHint));
+
   return {
     metadata: {
       sourceFormat: 'text',
       fileName: null,
-      detectedCardDigits: distinctDigits.length === 1 ? distinctDigits[0] : null,
+      detectedCardDigits: allLinesHaveDigits && distinctDigits.length === 1 ? distinctDigits[0] : null,
       detectedIssuer: null,
-      detectedCardProduct: distinctProducts.length === 1 ? distinctProducts[0] : null,
+      detectedCardProduct: allLinesHaveProduct && distinctProducts.length === 1 ? distinctProducts[0] : null,
       statementPeriodStart: dates[0] ?? null,
       statementPeriodEnd: dates[dates.length - 1] ?? null,
       totalRowsScanned: lines.length,

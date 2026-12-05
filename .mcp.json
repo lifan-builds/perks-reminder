@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "node",
+      "args": ["packages/local-mcp/dist/cli.js", "mcp"]
+    }
+  }
+}

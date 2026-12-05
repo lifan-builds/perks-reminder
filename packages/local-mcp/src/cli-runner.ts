@@ -57,6 +57,7 @@ const VALUE_FLAGS = new Set([
   '--status',
   '--opened',
   '--last4',
+  '--last5',
   '--nickname',
   '--amount',
   '--idempotency-key',
@@ -224,7 +225,9 @@ async function readProcessStdinBuffer(): Promise<Buffer> {
 
 function formatUsd(amount: number): string {
   const rounded = Math.round(amount * 100) / 100;
-  return Number.isInteger(rounded) ? `$${rounded}` : `$${rounded.toFixed(2)}`;
+  const sign = rounded < 0 ? '-' : '';
+  const abs = Math.abs(rounded);
+  return `${sign}$${Number.isInteger(abs) ? abs : abs.toFixed(2)}`;
 }
 
 function formatHelpText(): string {
@@ -239,10 +242,12 @@ function formatHelpText(): string {
     '  mcp [--ledger <path>]                                  Start stdio MCP server (13 tools)',
     '  status [--expiring-days N|--expiring N] [--player P]   Show open perks, ROI, and expiring queue',
     '         [--card <id>] [--status open|completed|ignored|all] [--json]',
-    '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, csr")',
-    '      [--last4 1234] [--nickname N] [--json]',
+    '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, vx, csr")',
+    '      [--last4 1234|12345] [--nickname N] [--json]',
     '  use <card> <benefit> [--amount N | --complete |        Record benefit cycle usage',
-    '      --unused | --not-usable] [--player P] [--last4 1234] [--idempotency-key K] [--json]',
+    '      --unused | --not-usable] [--card <id>] [--player P] [--last4 1234|12345] [--idempotency-key K] [--json]',
+    '  use <benefitStatusId> [--amount N | --complete |       Update a specific benefit status by ID',
+    '      --unused | --not-usable] [--idempotency-key K] [--json]',
     '  reconcile <file.csv|file.pdf|-> [--preview|--apply]    Match & record statement credits',
     '            [--player P] [--card <id>] [--idempotency-key K] [--json]',
     '  undo [<auditId> | --list [N]] [--json]                 Inspect recent mutations or revert an auditId',
@@ -516,7 +521,12 @@ export async function runCli(
           `Perks Reminder Wallet (rev ${summary.revision}) — Claimed: ${formatUsd(summary.totals.claimedUsd)} | Remaining: ${formatUsd(summary.totals.remainingUsd)} | Annual Fees: ${formatUsd(summary.totals.annualFeesUsd)} | Net ROI: ${formatUsd(summary.totals.netRoiUsd)}`,
           `Cards (${summary.cards.length}): ${summary.cards
             .map((c) => {
-              const tags = [c.playerLabel ? `[${c.playerLabel}]` : '', c.lastFourDigits ? `••${c.lastFourDigits}` : '']
+              const showDigits =
+                c.lastFourDigits && !c.displayName.includes(c.lastFourDigits);
+              const tags = [
+                c.playerLabel && !c.displayName.includes(c.playerLabel) ? `[${c.playerLabel}]` : '',
+                showDigits ? `••${c.lastFourDigits}` : '',
+              ]
                 .filter(Boolean)
                 .join(' ');
               return tags ? `${c.displayName} ${tags}` : c.displayName;
@@ -554,7 +564,7 @@ export async function runCli(
 
       const playerLabel = parsed.values.get('--player');
       const openedDate = parsed.values.get('--opened');
-      const lastFourDigits = parsed.values.get('--last4');
+      const lastFourDigits = parsed.values.get('--last4') ?? parsed.values.get('--last5');
       const nickname = parsed.values.get('--nickname');
       const audit = { actor: 'human' as const, toolName: 'add_cards' };
 
@@ -637,19 +647,25 @@ export async function runCli(
 
     if (command === 'use') {
       const rest = parsed.positionals.slice(1);
+      const explicitCardId = parsed.values.get('--card');
+      const explicitDigits = parsed.values.get('--last4') ?? parsed.values.get('--last5');
       let benefitStatusId: string | undefined;
       let cardQuery: string | undefined;
       let benefitQuery: string | undefined;
 
-      if (rest.length === 1 && rest[0].startsWith('bst_')) {
+      if (explicitCardId && rest.length >= 1) {
+        benefitQuery = rest.join(' ');
+      } else if (rest.length === 1 && !explicitDigits) {
         benefitStatusId = rest[0];
+      } else if (rest.length === 1 && explicitDigits) {
+        benefitQuery = rest[0];
       } else if (rest.length >= 2) {
         cardQuery = rest[0];
         benefitQuery = rest.slice(1).join(' ');
       } else {
         throw new PerksCoreError(
           PerksErrorCode.VALIDATION_ERROR,
-          'Usage: perks-reminder use <card> <benefit> [--amount N | --complete | --unused | --not-usable] [--player P] [--last4 1234]'
+          'Usage: perks-reminder use <card> <benefit> [--amount N | --complete | --unused | --not-usable] [--card <id>] [--player P] [--last4 1234|12345]'
         );
       }
 
@@ -663,10 +679,11 @@ export async function runCli(
 
       const result = await setBenefitUsage(repo, catalog, {
         benefitStatusId,
+        cardId: explicitCardId,
         cardQuery,
         benefitQuery,
         playerLabel: parsed.values.get('--player'),
-        lastFourDigits: parsed.values.get('--last4'),
+        lastFourDigits: explicitDigits,
         usedAmount,
         markComplete,
         markUnused,
@@ -984,10 +1001,14 @@ export async function runCli(
           lines.push('Candidates:');
           for (const cand of payload.candidates) {
             if ('displayName' in cand) {
+              const showDigits =
+                cand.lastFourDigits && !cand.displayName.includes(cand.lastFourDigits);
+              const showNick =
+                cand.nickname && cand.displayName !== cand.nickname;
               const tags = [
-                cand.playerLabel ? `[${cand.playerLabel}]` : '',
-                cand.lastFourDigits ? `••${cand.lastFourDigits}` : '',
-                cand.nickname ? `"${cand.nickname}"` : '',
+                cand.playerLabel && !cand.displayName.includes(cand.playerLabel) ? `[${cand.playerLabel}]` : '',
+                showDigits ? `••${cand.lastFourDigits}` : '',
+                showNick ? `"${cand.nickname}"` : '',
               ]
                 .filter(Boolean)
                 .join(' ');

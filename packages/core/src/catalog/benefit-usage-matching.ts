@@ -65,7 +65,7 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
   if (includesAny(text, ['lululemon'])) return 'lululemon-credit';
   if (includesAny(text, ['splurge'])) return 'citi-splurge-credit';
 
-  if (includesAny(text, ['dell', 'adobe', 'indeed', 'wireless', 'fedex', 'office supply', 'openai', 'one ap', 'flexible business'])) {
+  if (includesAny(text, ['dell', 'adobe', 'indeed', 'wireless', 'fedex', 'office supply', 'openai', 'chatgpt', 'one ap', 'flexible business'])) {
     return 'business-service-credits';
   }
 

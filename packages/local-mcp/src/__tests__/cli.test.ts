@@ -463,4 +463,64 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('handles 5-digit Amex codes, negative ROI formatting, non-duplicate status digits, --card targeting, and Web CUID benefitStatusIds', async () => {
+    const ledgerPath = path.join(tmpDir, 'dogfood-cli.json');
+
+    // Add 2 Amex Platinums with 5-digit Amex codes + 2 Biz Plats (one untitled, one nicknamed)
+    expect((await execCli(['add', 'plat', '--last5', '20002', '--ledger', ledgerPath])).code).toBe(0);
+    expect((await execCli(['add', 'plat', '--last4', '10001', '--ledger', ledgerPath])).code).toBe(0);
+    const biz1Add = await execCli(['add', 'biz plat', '--ledger', ledgerPath, '--json']);
+    expect(biz1Add.code).toBe(0);
+    const biz1Id = JSON.parse(biz1Add.stdout).cards[0].id as string;
+    expect((await execCli(['add', 'biz plat', '--nickname', 'Biz-B', '--ledger', ledgerPath])).code).toBe(0);
+
+    // Human status formats negative ROI cleanly (-$..., never $-...) and avoids duplicating 5-digit codes
+    const humanStatus = await execCli(['status', '--ledger', ledgerPath]);
+    expect(humanStatus.code).toBe(0);
+    expect(humanStatus.stdout).toMatch(/Net ROI: -\$3580\b/);
+    expect(humanStatus.stdout).not.toContain('$-');
+    expect(humanStatus.stdout).toContain('American Express Platinum Card (•••••20002)');
+    expect(humanStatus.stdout).not.toContain('(•••••20002) ••20002');
+
+    // Target untitled Biz Plat #1 via --card <cardId>
+    const byCard = await execCli([
+      'use',
+      '--card',
+      biz1Id,
+      'Airline Fee',
+      '--amount',
+      '50',
+      '--ledger',
+      ledgerPath,
+      '--json',
+    ]);
+    expect(byCard.code).toBe(0);
+    expect(JSON.parse(byCard.stdout).benefitStatus.creditCardId).toBe(biz1Id);
+
+    // Rewrite one status ID to a Prisma-style CUID (as exported from Web /api/ledger/export)
+    // and verify `perks-reminder use <cuid> --complete` succeeds without requiring a bst_ prefix
+    const rawDoc = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
+    const saksRow = rawDoc.benefitStatuses.find(
+      (s: any) => s.benefitCatalogKey === 'benefit:american-express-platinum-card:saks:calendar-half-h2'
+    );
+    expect(saksRow).toBeTruthy();
+    saksRow.id = 'cltest0000000000000000001';
+    fs.writeFileSync(ledgerPath, JSON.stringify(rawDoc, null, 2), 'utf8');
+
+    const byCuid = await execCli([
+      'use',
+      'cltest0000000000000000001',
+      '--complete',
+      '--ledger',
+      ledgerPath,
+      '--json',
+    ]);
+    expect(byCuid.code).toBe(0);
+    expect(JSON.parse(byCuid.stdout).benefitStatus).toMatchObject({
+      id: 'cltest0000000000000000001',
+      usedAmount: 50,
+      isCompleted: true,
+    });
+  });
 });

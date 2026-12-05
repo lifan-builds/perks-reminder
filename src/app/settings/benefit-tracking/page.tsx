@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default async function BenefitTrackingSettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/settings/benefit-tracking');
+    redirect('/auth/signin?callbackUrl=%2Fsettings%2Fbenefit-tracking');
   }
 
   const preferences = await prisma.benefitTrackingPreference.findMany({

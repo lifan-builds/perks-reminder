@@ -178,4 +178,23 @@ describe('POST /api/user-cards/import', () => {
     expect(await response.json()).toMatchObject({ message: 'Import finished. Imported: 1, Skipped: 0, Errors: 0' });
     expect(createCardForUser).toHaveBeenCalledWith('user-1', 'template-1', null, '1234', null);
   });
+
+  it('accepts .json uploads sent with application/octet-stream MIME type (matching /api/user-cards/export)', async () => {
+    const formData = new FormData();
+    formData.set(
+      'file',
+      new File(
+        [JSON.stringify({ version: '1.1.0', userCards: [{ ...card, lastFourDigits: '1234' }] })],
+        'perks_reminder_data_2026-12-05.json',
+        { type: 'application/octet-stream' }
+      )
+    );
+    const response = await POST({ formData: async () => formData } as Request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      message: 'Import finished. Imported: 1, Skipped: 0, Errors: 0',
+      errors: [],
+    });
+  });
 });

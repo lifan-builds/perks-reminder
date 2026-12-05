@@ -33,7 +33,9 @@ function SignInContent() {
 
       if (result?.error) {
         if (result.error === 'EMAIL_NOT_VERIFIED') {
-          setFormError('Please verify your email before signing in. Check your inbox for a verification link.');
+          setFormError(
+            'Please verify your email before signing in. Check your inbox for a verification link, or re-submit the Sign up form with the same email and password to resend it.'
+          );
         } else {
           setFormError('Invalid email or password.');
         }

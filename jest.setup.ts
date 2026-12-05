@@ -187,6 +187,10 @@ global.Request = class Request {
   async json() {
     return JSON.parse(this.body || '{}');
   }
+
+  async text() {
+    return typeof this.body === 'string' ? this.body : JSON.stringify(this.body ?? '');
+  }
 } as any;
 
 global.Response = class Response {

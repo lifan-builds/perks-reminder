@@ -12,7 +12,8 @@ interface CardForDisplay {
 }
 
 export function isAmexCard(issuer: string): boolean {
-  return issuer === 'American Express';
+  const normalized = issuer.trim().toLowerCase();
+  return normalized === 'american express' || normalized === 'amex';
 }
 
 export function validateCardDigits(digits: string, issuer: string): { valid: boolean, error?: string } {

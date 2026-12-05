@@ -66,7 +66,7 @@ function okResult(payload: unknown): CallToolResult {
     content: [
       {
         type: 'text',
-        text: JSON.stringify(payload, null, 2),
+        text: JSON.stringify(payload),
       },
     ],
   };
@@ -94,7 +94,7 @@ function errorResult(error: unknown): CallToolResult {
     content: [
       {
         type: 'text',
-        text: JSON.stringify({ error: payload }, null, 2),
+        text: JSON.stringify({ error: payload }),
       },
     ],
   };

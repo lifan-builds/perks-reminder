@@ -25,7 +25,7 @@ export async function addCardAction(formData: FormData) {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/cards/new');
+    redirect('/auth/signin?callbackUrl=%2Fcards%2Fnew');
   }
   const userId = session.user.id;
 
@@ -108,7 +108,7 @@ export async function bulkAddCardsAction(formData: FormData) {
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
-    redirect('/api/auth/signin?callbackUrl=/cards/new');
+    redirect('/auth/signin?callbackUrl=%2Fcards%2Fnew');
   }
 
   const payload = formData.get('bulkCards');

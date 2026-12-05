@@ -193,8 +193,8 @@
           "sourceCreditKey": "american-express-business-platinum-card:chatgpt-business",
           "id": "benefit:american-express-business-platinum-card:chatgpt-business:calendar-year",
           "usageWay": {
-            "slug": "statement-credits",
-            "title": "How to Use Statement Credits"
+            "slug": "business-service-credits",
+            "title": "How to Use Business Service Credits"
           }
         },
         {

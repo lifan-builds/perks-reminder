@@ -154,7 +154,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'No file uploaded' }, { status: 400 });
     }
 
-    if (file.type !== 'application/json') {
+    const isJsonUpload =
+      file.type === 'application/json' ||
+      ((file.type === '' || file.type === 'application/octet-stream') &&
+        (file.name?.toLowerCase().endsWith('.json') ?? false));
+    if (!isJsonUpload) {
       return NextResponse.json({ message: 'Invalid file type. Please upload a JSON file.' }, { status: 400 });
     }
 
