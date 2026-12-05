@@ -1,0 +1,130 @@
+---
+name: perks-reminder
+description: Track credit card perks, statement credits, annual fees, and P1/P2 household card cycles with Perks Reminder (Local MCP/CLI or Web Remote MCP). Use when the user asks which card perks or credits are unused or expiring, adds or updates credit cards, logs or undoes perk usage, reconciles statement PDFs, Amex/Chase screenshots, email receipts, or bank feeds against card credits, asks how to trigger a benefit, exports expiring perk reminders to .ics, or migrates ledger.json between Local and Web.
+license: Apache-2.0
+metadata:
+  author: lifan-builds
+  repository: https://github.com/lifan-builds/perks-reminder
+---
+
+# Perks Reminder
+
+Track credit card perks, recurring statement credits, P1/P2 household cards, and annual-fee ROI through one shared tool contract. Consult [references/tool-cheatsheet.md](references/tool-cheatsheet.md) for exact parameter schemas, MCP annotations, error payloads, and CLI flags.
+
+## Supported Modes
+
+Both modes share the exact same 13 MCP tools and `ledger.json` v2.0 format:
+
+- **Perks Reminder Local**: Headless stdio MCP (`perks-reminder mcp`) and CLI (`perks-reminder ...`) backed by a local JSON ledger (default `~/.perks-reminder/ledger.json`; override via `--ledger <path>` or `PERKS_REMINDER_LEDGER`). Uses a bundled card catalog refreshed via ETag from `https://www.perks-reminder.com/catalog.json`.
+- **Perks Reminder Web**: Remote MCP over Streamable HTTP (`https://www.perks-reminder.com/mcp`) secured with OAuth 2.1 (or a Personal Access Token from `/settings/agents`), synced with the web dashboard, Audit Log + 1-click Undo, and optional email/`.ics` reminders.
+
+Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw):
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "perks-reminder",
+      "args": ["mcp"],
+      "env": { "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json" }
+    }
+  }
+}
+```
+
+If MCP tools are unavailable in a local shell session, invoke the `perks-reminder` CLI (`status`, `add`, `use`, `reconcile`, `undo`, `export`, `import`, `ics`, `mcp`, `catalog refresh`) with `--json`.
+
+## MCP Tool Surface (13 Tools)
+
+| Tool | Role | Key Behavior |
+|---|---|---|
+| `list_catalog` | Browse cards & benefits | Search by `query`, `issuer`, or `cardCatalogKey`; includes `lastVerifiedAt`, `sunsetAfter`, `upcomingChanges` |
+| `get_benefit_guide` | Usage & trigger rules | Enrollment steps, qualifying merchants, posting lag, and failure modes |
+| `get_wallet_summary` | Wallet & expiring brief | Open/completed/ignored cycles, ROI, expiring queue; empty wallet returns guided onboarding prompt |
+| `add_cards` | Onboard cards | Accepts `shorthand` (`"plat x2, csr, aspire"`) or structured `cards[]`; materializes active cycles |
+| `update_card` | Card metadata & lifecycle | Set `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, fee/SUB dates, status, or `appendEvent` |
+| `delete_card` | Remove a card | Deletes card and snapshots full pre-delete state in audit log for undo |
+| `set_benefit_usage` | Update one perk | Single-call deterministic write; supports `benefitStatusId` or natural card/benefit selectors |
+| `batch_set_benefit_usage` | Update multiple perks | Atomic multi-perk write under one `auditId` for single-step undo |
+| `set_tracking_mode` | Permanent perk preference | `TRACK` (default), `AUTO_CLAIM` (auto-claim each cycle), or `IGNORE` (exclude from to-do & ROI) |
+| `manage_custom_benefit` | Custom perks | `action: "create"` or `"delete"` for non-catalog credits, retention perks, or certificates |
+| `reconcile_statement_lines` | Match statement credits | Accepts structured `lines[]` or raw `text`; auto-applies unambiguous matches idempotently |
+| `export_expiring_ics` | Calendar reminders | Generates RFC 5545 `.ics` with safe-by posting-buffer deadlines and 9 AM `VALARM` alerts |
+| `undo_audit_entry` | Inspect or revert writes | Lists recent audit entries (`listRecentLimit`) or restores `before` snapshot (`auditId`) |
+
+## Direct Single-Call Write Discipline
+
+1. **Act in one tool call when intent is clear.** Do not insert confirmation loops before routine perk usage updates, tracking-mode switches, or clean statement credit matches.
+2. **Prefer absolute, idempotent writes.** Pass absolute `usedAmount` or `markComplete: true` (over relative `addAmount`) and a deterministic `idempotencyKey` (e.g., `chat-2026-12-05-plat-uber-15` or `reconcile-2026-12-amex-1008`) so retries replay safely without double-counting.
+3. **Never guess on ambiguity.** When a tool returns `AMBIGUOUS_CARD` or `AMBIGUOUS_BENEFIT`, stop and ask one concise question listing the exact returned candidates (`displayName`, `nickname`, `lastFourDigits`, `playerLabel`). Always pass `playerLabel` and `lastFourDigits` when the user provides them, and include them in briefs for multi-card or P1/P2 wallets.
+4. **Always note `auditId` on writes.** Include the returned `auditId` briefly (e.g., `(audit: aud_...)`) so the user can say "undo that" and restore state immediately via `undo_audit_entry`.
+5. **Recover cleanly from structured errors.**
+   - `AMBIGUOUS_CARD` / `AMBIGUOUS_BENEFIT`: stop and present the returned candidate list; re-call using the disambiguated `cardId` / `benefitStatusId`.
+   - `CONFLICT_REVISION`: re-read `get_wallet_summary`, verify the current balance, and retry once against the fresh revision.
+   - `NOT_FOUND` / `VALIDATION_ERROR`: verify IDs or date formats (`YYYY-MM-DD`) via `get_wallet_summary` or `list_catalog` before retrying.
+6. **Preserve history on card closure.** When a user closes or product-changes a card, call `update_card` (`lifecycleStatus: "CLOSED"` or `"PRODUCT_CHANGED"`, `closedDate`, `appendEvent`) instead of `delete_card`, unless they explicitly want the card erased. Only run `delete_card`, `manage_custom_benefit(action="delete")`, or `undo_audit_entry` when asked.
+
+## Response & Multi-Player Clarity
+
+- Distinguish duplicate cards and household players consistently using `[P1]`/`[P2]`, nickname, and last 4 digits whenever present.
+- Lead briefs with actionable remaining USD and safe-by charge dates rather than dumping raw JSON.
+- End every mutating response with a compact audit reference (e.g., `Logged $15 Uber Cash on Amex Platinum [P1] ••1008 (audit: aud_01J...). Say "undo" to revert.`).
+
+## High-Leverage Workflows
+
+### 1. One-Turn Wallet Onboarding
+
+When `get_wallet_summary` shows an empty wallet or the user lists their cards:
+
+- Call `add_cards({ shorthand })` for rapid setup—handles comma/newline lists, `xN`/`*N` multiples, and aliases (`plat`, `bizplat`, `gold`, `bizgold`, `csr`, `csp`, `aspire`, `surpass`, `brilliant`, `boundless`, `ritz`, `venturex`), e.g., `"plat x2, csr, aspire"`.
+- Use `add_cards({ cards: [...] })` when `openedDate`, `lastFourDigits`, `nickname`, or `playerLabel` (`P1`/`P2`) are already known.
+- Summarize newly materialized open credits and remind the user that adding `openedDate` via `update_card` makes card-anniversary cycles (such as 4-year Global Entry or anniversary hotel credits) exact.
+
+### 2. Natural-Language Perk Updates & Guides
+
+- **Single perk**: Call `set_benefit_usage` with `benefitStatusId` or natural selectors (`cardQuery`, `benefitQuery`, `playerLabel`, `lastFourDigits`) plus `usedAmount`, `markComplete`, `markUnused`, or `markNotUsable`.
+- **Multiple perks in one turn**: Call `batch_set_benefit_usage` so every change lands atomically under one `auditId`.
+- **Always-used / unwanted perks**: Switch via `set_tracking_mode` (`AUTO_CLAIM` for automatic credits like monthly Uber Cash; `IGNORE` to hide irrelevant perks from open lists and ROI; `TRACK` to restore). Leaving `AUTO_CLAIM` reverts only `AUTO` rows and leaves `USER` edits intact.
+- **How-to questions**: Call `get_benefit_guide` before advising on enrollment, qualifying merchants, or posting lag; check `list_catalog` for `lastVerifiedAt`, `sunsetAfter`, and `upcomingChanges`.
+
+### 3. Zero-Friction Multi-Source Reconciliation
+
+When the user attaches a statement PDF, drops an Amex/Chase screenshot, points to Gmail/email credit receipts, or connects a Plaid/bank feed:
+
+1. Read the source natively with your own vision, file, email, or finance tools—never ask the user to manually retype rows or install browser scripts.
+2. Normalize credit rows into `lines[]` (`{ postedDate, description, amount, cardDigitsHint?, cardMemberHint?, cardProductHint? }`) with `amount` as a positive USD number (e.g., `50` for a `-$50.00` credit), or pass raw pasted CSV/statement text via `text`.
+3. Call `reconcile_statement_lines` (default `mode: "apply"`, optional `playerFilter`, `creditCardId`, `idempotencyKey`). Unambiguous high-confidence matches auto-apply idempotently via SHA-256 `lineFingerprint` dedupe:
+
+```json
+{
+  "lines": [
+    { "postedDate": "2026-12-03", "description": "AMEX RESY CREDIT", "amount": 100, "cardDigitsHint": "1008" },
+    { "postedDate": "2026-12-04", "description": "SAKS FIFTH AVENUE CREDIT", "amount": 50, "cardDigitsHint": "1008" }
+  ],
+  "idempotencyKey": "reconcile-2026-12-amex-1008"
+}
+```
+
+4. Report `applied[]` (with `auditId` and total recorded USD), flag `missingCredits` still unclaimed before cycle close, and ask one targeted follow-up **only** for `ambiguousCredits` listing their returned candidates.
+
+### 4. Expiring-Credit Brief, `.ics` Export & OpenClaw Heartbeat
+
+- Call `get_wallet_summary({ expiringWithinDays })` (e.g., `7`, `14`, or `30`) to report open credits nearing cycle close, claimed vs remaining USD, and annual-fee ROI.
+- Highlight slow-posting credits explicitly: default safe-by buffer is **4 days** before cycle close, while shipped retail, airline fee, and prepaid hotel/portal credits (Saks, Dell, Lululemon, Oura, FHR/THC, Hilton resort, Splurge, The Edit) require a **7-day** buffer so the charge *posts* before the window ends. Also note any `sunsetAfter` ("last chance") or `upcomingChanges` warnings.
+- Generate calendar alerts on demand with `export_expiring_ics({ horizonDays, playerLabel })` (RFC 5545 `.ics` with safe-by deadlines and 9 AM `VALARM` reminders).
+- For unattended OpenClaw checks, add this snippet to `HEARTBEAT.md`:
+
+```markdown
+## Perks Reminder — Expiring Credits
+Call `get_wallet_summary(expiringWithinDays=7)` (or `perks-reminder status --expiring 7 --json`).
+- If no open tracked credits expire within 7 days, reply `HEARTBEAT_OK` and stay silent.
+- Otherwise post a concise bullet list (card, player, remaining USD, safe-by charge date, slow-posting warning) and offer to run `export_expiring_ics`.
+```
+
+### 5. Local <-> Web Lossless `ledger.json` v2.0 Migration
+
+Both modes read and write `ledger.json` v2.0 anchored on immutable `cardCatalogKey` (`card:...`) and `benefitCatalogKey` (`benefit:...`) instead of database IDs, preserving cards, P1/P2 labels, cycle statuses, tracking modes, custom benefits, and statement claim fingerprints losslessly:
+
+- **Local -> Web**: Run `perks-reminder export > ledger.json`, then import at Web `/settings/data` (or `POST /api/ledger/import` with `mode: "merge"` or `"replace"`).
+- **Web -> Local**: Export from `/settings/data` (or `GET /api/ledger/export`), then run `perks-reminder import ledger.json --mode merge` (or `--mode replace`).
+- Refresh the local ETag-cached catalog anytime with `perks-reminder catalog refresh`.

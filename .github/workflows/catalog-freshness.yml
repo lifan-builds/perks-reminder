@@ -1,0 +1,298 @@
+name: Catalog freshness
+
+on:
+  schedule:
+    # Weekly catalog freshness and live issuer-page drift audit (Mondays 14:00 UTC)
+    - cron: '0 14 * * 1'
+  workflow_dispatch:
+    inputs:
+      fetch:
+        description: 'Fetch and diff live public issuer pages (--fetch)'
+        required: false
+        type: boolean
+        default: true
+      horizon_days:
+        description: 'Lookahead window in days for upcoming sunsets and scheduled changes (--horizon-days)'
+        required: false
+        type: string
+        default: '45'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: catalog-freshness
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit catalog freshness & issuer drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run catalog freshness audit
+        id: audit
+        env:
+          FETCH_ISSUER_PAGES: ${{ github.event_name == 'schedule' || inputs.fetch }}
+          HORIZON_DAYS: ${{ inputs.horizon_days || '45' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${HORIZON_DAYS}" =~ ^[0-9]+$ ]]; then
+            echo "horizon_days must be a non-negative integer, got: ${HORIZON_DAYS}" >&2
+            exit 1
+          fi
+
+          ARGS=(--horizon-days "${HORIZON_DAYS}" --out build/catalog-freshness)
+          if [ "${FETCH_ISSUER_PAGES}" = "true" ]; then
+            ARGS=(--fetch "${ARGS[@]}")
+          fi
+
+          # audit-catalog-freshness.ts exits 1 when error-severity findings exist,
+          # and exits 0 when only warnings or fetched issuer-page drift are found.
+          AUDIT_EXIT=0
+          npm run catalog:freshness -- "${ARGS[@]}" || AUDIT_EXIT=$?
+
+          if [ ! -f build/catalog-freshness/report.json ] || [ ! -f build/catalog-freshness/report.md ]; then
+            echo "Catalog freshness audit failed before writing report files (exit ${AUDIT_EXIT})." >&2
+            exit 1
+          fi
+
+          echo "audit_exit=${AUDIT_EXIT}" >> "$GITHUB_OUTPUT"
+          cat build/catalog-freshness/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload catalog freshness report artifacts
+        if: always() && hashFiles('build/catalog-freshness/report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-freshness-report
+          path: build/catalog-freshness
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Open or update catalog-freshness issue
+        if: steps.audit.outputs.audit_exit != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const API = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
+          const SERVER = (process.env.GITHUB_SERVER_URL || 'https://github.com').replace(/\/$/, '');
+          const REPO = process.env.GITHUB_REPOSITORY;
+          const TOKEN = process.env.GITHUB_TOKEN;
+          const RUN_URL = `${SERVER}/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+          const LABEL = 'catalog-freshness';
+          const MARKER = '<!-- perks-reminder-catalog-freshness -->';
+          const MAX_BODY_CHARS = 60000;
+
+          async function gh(method, apiPath, body, allowStatuses = []) {
+            const res = await fetch(`${API}${apiPath}`, {
+              method,
+              headers: {
+                Authorization: `Bearer ${TOKEN}`,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'perks-reminder-catalog-freshness',
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+              },
+              body: body ? JSON.stringify(body) : undefined,
+            });
+            const text = await res.text();
+            let data = null;
+            if (text) {
+              try { data = JSON.parse(text); } catch { data = text; }
+            }
+            if (!res.ok && !allowStatuses.includes(res.status)) {
+              throw new Error(`GitHub API ${method} ${apiPath} failed (${res.status}): ${text.slice(0, 300)}`);
+            }
+            return { status: res.status, data };
+          }
+
+          function escapeCell(value) {
+            return String(value ?? '').replace(/\|/g, '/').replace(/\r?\n/g, ' ');
+          }
+
+          async function ensureLabel() {
+            await gh('POST', `/repos/${REPO}/labels`, {
+              name: LABEL,
+              color: 'fbca04',
+              description: 'Automated weekly catalog freshness and issuer-page drift audit',
+            }, [422]);
+          }
+
+          async function findExistingIssue() {
+            const { data } = await gh(
+              'GET',
+              `/repos/${REPO}/issues?state=open&labels=${encodeURIComponent(LABEL)}&per_page=100&sort=created&direction=asc`
+            );
+            const issues = (Array.isArray(data) ? data : []).filter((item) => !item.pull_request);
+            return issues.find((item) => typeof item.body === 'string' && item.body.includes(MARKER)) || issues[0] || null;
+          }
+
+          (async () => {
+            const report = JSON.parse(fs.readFileSync('build/catalog-freshness/report.json', 'utf8'));
+            const reportMd = fs.readFileSync('build/catalog-freshness/report.md', 'utf8');
+            const proposalsDir = path.join('build', 'catalog-freshness', 'proposals');
+            const proposals = fs.existsSync(proposalsDir)
+              ? fs.readdirSync(proposalsDir).filter((f) => f.endsWith('.json')).sort()
+              : [];
+
+            const findings = Array.isArray(report.findings) ? report.findings : [];
+            const errors = findings.filter((f) => f.severity === 'error');
+            const warnings = findings.filter((f) => f.severity === 'warning');
+            const observations = Array.isArray(report.observations) ? report.observations : [];
+            const driftedPages = observations.filter(
+              (o) => o.status === 200 && (!o.annualFeeMentioned || (o.missingBenefitAmounts?.length ?? 0) > 0)
+            );
+            const fetchErrors = observations.filter((o) => o.status !== 200);
+
+            const needsAttention =
+              errors.length > 0 ||
+              warnings.length > 0 ||
+              driftedPages.length > 0 ||
+              fetchErrors.length > 0;
+
+            const existing = await findExistingIssue();
+
+            if (!needsAttention) {
+              if (existing) {
+                await gh('POST', `/repos/${REPO}/issues/${existing.number}/comments`, {
+                  body: `Catalog freshness audit on **${report.generatedFor}** is clean (0 errors, 0 warnings, 0 issuer-page diffs). Closing this alert. ([Workflow run](${RUN_URL}))`,
+                });
+                await gh('PATCH', `/repos/${REPO}/issues/${existing.number}`, {
+                  state: 'closed',
+                  state_reason: 'completed',
+                });
+                console.log(`Closed clean catalog-freshness issue #${existing.number}.`);
+              } else {
+                console.log('Catalog freshness audit is clean; no issue needed.');
+              }
+              return;
+            }
+
+            await ensureLabel();
+
+            const titleParts = [];
+            if (errors.length > 0) titleParts.push(`${errors.length} error${errors.length === 1 ? '' : 's'}`);
+            if (warnings.length > 0) titleParts.push(`${warnings.length} warning${warnings.length === 1 ? '' : 's'}`);
+            const issuerIssues = driftedPages.length + fetchErrors.length;
+            if (issuerIssues > 0) titleParts.push(`${issuerIssues} issuer diff${issuerIssues === 1 ? '' : 's'}`);
+            const title = `Catalog freshness alert (${report.generatedFor}): ${titleParts.join(', ')}`;
+
+            const lines = [
+              MARKER,
+              `Automated weekly audit from [workflow run #${process.env.GITHUB_RUN_ID}](${RUN_URL}) on **${report.generatedFor}** (${report.cards} cards, ${report.benefits} benefits, horizon ${report.horizonDays} days).`,
+              '',
+              `- **Errors:** ${errors.length}`,
+              `- **Warnings (stale verification / upcoming sunsets / open drift):** ${warnings.length}`,
+              `- **Issuer-page diffs (HTTP 200 with unseen fee or credit amounts):** ${driftedPages.length}`,
+              `- **Issuer-page fetch errors (non-200 / timeout):** ${fetchErrors.length}`,
+            ];
+
+            const actionable = [...errors, ...warnings];
+            if (actionable.length > 0) {
+              lines.push(
+                '',
+                '## Actionable freshness findings',
+                '',
+                '| Severity | Code | Card | Subject | Date | Finding | Action |',
+                '| --- | --- | --- | --- | --- | --- | --- |',
+                ...actionable.map((f) =>
+                  `| ${escapeCell(f.severity)} | \`${escapeCell(f.code)}\` | ${escapeCell(f.cardName)} | ${escapeCell(f.subject)} | ${escapeCell(f.date || '')} | ${escapeCell(f.message)} | ${escapeCell(f.action)} |`
+                )
+              );
+            }
+
+            const flaggedObservations = [...driftedPages, ...fetchErrors];
+            if (flaggedObservations.length > 0) {
+              lines.push(
+                '',
+                '## Flagged issuer-page observations',
+                '',
+                '| Card | Status | Fee seen | Unseen credit amounts | Source |',
+                '| --- | --- | --- | --- | --- |',
+                ...flaggedObservations.map((o) => {
+                  const missing = (o.missingBenefitAmounts || [])
+                    .map((m) => `$${m.maxAmount} ${m.description}`)
+                    .join('; ') || '—';
+                  return `| \`${escapeCell(o.cardCatalogKey)}\` | ${escapeCell(o.status)} | ${o.annualFeeMentioned ? 'yes' : 'no'} | ${escapeCell(missing)} | ${escapeCell(o.url)} |`;
+                })
+              );
+            }
+
+            if (proposals.length > 0) {
+              lines.push(
+                '',
+                `## Generated patch proposals (${proposals.length})`,
+                '',
+                `Download the \`catalog-freshness-report\` artifact from [this workflow run](${RUN_URL}) to inspect:`,
+                ...proposals.map((file) => `- \`proposals/${file}\``)
+              );
+            }
+
+            lines.push(
+              '',
+              '---',
+              'Update canonical definitions in `src/lib/static-catalog.ts` (keep every `catalogKey` immutable), verify locally with `npm run catalog:freshness`, and merge to `main` so `global-catalog-sync.yml` applies the guarded catalog sync.'
+            );
+
+            let body = lines.join('\n');
+            const remaining = MAX_BODY_CHARS - body.length - 200;
+            if (remaining > 500) {
+              const trimmedMd = reportMd.length > remaining
+                ? `${reportMd.slice(0, remaining)}\n\n_(Truncated — download full \`report.md\` from the workflow artifact.)_`
+                : reportMd.trimEnd();
+              body += `\n\n<details>\n<summary>Full audit report (${report.counts?.info ?? 0} info entries included)</summary>\n\n${trimmedMd}\n\n</details>\n`;
+            } else if (body.length > MAX_BODY_CHARS) {
+              body = `${body.slice(0, MAX_BODY_CHARS - 120)}\n\n_(Truncated — see full report in [workflow run](${RUN_URL}).)_\n`;
+            }
+
+            if (existing) {
+              const existingLabels = (existing.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean);
+              const mergedLabels = Array.from(new Set([...existingLabels, LABEL]));
+              await gh('PATCH', `/repos/${REPO}/issues/${existing.number}`, {
+                title,
+                body,
+                labels: mergedLabels,
+              });
+              console.log(`Updated existing catalog-freshness issue #${existing.number}.`);
+            } else {
+              const { data: created } = await gh('POST', `/repos/${REPO}/issues`, {
+                title,
+                body,
+                labels: [LABEL],
+              });
+              console.log(`Opened catalog-freshness issue #${created.number}.`);
+            }
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Fail on error-severity catalog findings
+        if: steps.audit.outputs.audit_exit != '0'
+        env:
+          AUDIT_EXIT: ${{ steps.audit.outputs.audit_exit }}
+        run: |
+          echo "Catalog freshness audit reported error-severity findings (see the catalog-freshness issue and step summary)." >&2
+          exit "${AUDIT_EXIT}"
