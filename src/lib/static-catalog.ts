@@ -75,7 +75,6 @@ export const predefinedCardsData = [
           maxAmount: 100,
           frequency: 'YEARLY',
           percentage: 0,
-          // cycleAlignment: 'CARD_ANNIVERSARY' (default)
         },
         {
           catalogKey: 'benefit:csp:10-monthly-doordash-credit',
@@ -168,7 +167,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // January
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -180,7 +179,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 7, // July
+          fixedCycleStartMonth: 7,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -219,7 +218,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // January
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -231,7 +230,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 7, // July
+          fixedCycleStartMonth: 7,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -739,7 +738,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CARD_ANNIVERSARY',
-          fixedCycleDurationMonths: 54, // 4.5 years = 54 months
+          fixedCycleDurationMonths: 54,
         },
       ],
     },
@@ -879,7 +878,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CARD_ANNIVERSARY',
-          fixedCycleDurationMonths: 48, // 4 years = 48 months
+          fixedCycleDurationMonths: 48,
         },
       ],
     },
@@ -961,8 +960,8 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // January
-          fixedCycleDurationMonths: 12, // Calendar year
+          fixedCycleStartMonth: 1,
+          fixedCycleDurationMonths: 12,
         },
         {
           catalogKey: 'benefit:citi-strata-elite:up-to-200-annual-splurge-credit-select-brands',
@@ -985,7 +984,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // Jan-Jun window
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -997,7 +996,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 7, // Jul-Dec window
+          fixedCycleStartMonth: 7,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -1009,7 +1008,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // Calendar year
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 12,
         },
         {
@@ -1021,7 +1020,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CARD_ANNIVERSARY',
-          fixedCycleDurationMonths: 48, // 4 years
+          fixedCycleDurationMonths: 48,
         },
       ],
     },
@@ -1443,7 +1442,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // Jan-Jun window
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -1455,7 +1454,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 7, // Jul-Dec window
+          fixedCycleStartMonth: 7,
           fixedCycleDurationMonths: 6,
         },
       ],
@@ -1478,7 +1477,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 1, // Jan-Jun window
+          fixedCycleStartMonth: 1,
           fixedCycleDurationMonths: 6,
         },
         {
@@ -1490,7 +1489,7 @@ export const predefinedCardsData = [
           frequency: 'YEARLY',
           percentage: 0,
           cycleAlignment: 'CALENDAR_FIXED',
-          fixedCycleStartMonth: 7, // Jul-Dec window
+          fixedCycleStartMonth: 7,
           fixedCycleDurationMonths: 6,
         },
         {

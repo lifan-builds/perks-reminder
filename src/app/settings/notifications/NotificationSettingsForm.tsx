@@ -38,7 +38,6 @@ export default function NotificationSettingsForm({
           type: 'success',
           message: 'Settings saved successfully!',
         });
-        // Clear success message after 3 seconds
         setTimeout(() => {
           setSaveStatus({ type: null, message: '' });
         }, 3000);
@@ -48,7 +47,6 @@ export default function NotificationSettingsForm({
           type: 'error',
           message: 'Failed to save settings. Please try again.',
         });
-        // Clear error message after 5 seconds
         setTimeout(() => {
           setSaveStatus({ type: null, message: '' });
         }, 5000);
@@ -58,7 +56,6 @@ export default function NotificationSettingsForm({
 
   return (
     <div>
-      {/* Status Message */}
       {saveStatus.type && (
         <div className={`mb-4 p-3 rounded-md ${
           saveStatus.type === 'success' 
@@ -84,7 +81,6 @@ export default function NotificationSettingsForm({
         onSubmit={handleSubmit}
         className="space-y-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
       >
-        {/* New Benefit Notification Setting */}
         <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <div className="flex items-start">
           <div className="flex items-center h-5">
@@ -105,7 +101,6 @@ export default function NotificationSettingsForm({
         </div>
         </div>
 
-        {/* Benefit Expiration Notification Setting */}
         <div id="notifyBenefitExpiration" className="scroll-mt-24 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <div className="flex items-start">
           <div className="flex items-center h-5">
@@ -126,7 +121,6 @@ export default function NotificationSettingsForm({
         </div>
         </div>
 
-        {/* Benefit Expiration Days Setting */}
         <div>
           <label htmlFor="notifyExpirationDays" className="block text-sm font-medium text-gray-700 dark:text-gray-100">
             Days Before Benefit Expiration to Notify
@@ -147,7 +141,6 @@ export default function NotificationSettingsForm({
           </p>
         </div>
 
-        {/* Loyalty Points Expiration Notification Setting */}
         <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <div className="flex items-start">
           <div className="flex items-center h-5">
@@ -168,7 +161,6 @@ export default function NotificationSettingsForm({
         </div>
         </div>
 
-        {/* Points Expiration Days Setting */}
         <div>
           <label htmlFor="pointsExpirationDays" className="block text-sm font-medium text-gray-700 dark:text-gray-100">
             Days Before Points Expiration to Notify
@@ -187,7 +179,6 @@ export default function NotificationSettingsForm({
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Enter the number of days before your points/miles expire to receive the reminder.</p>
         </div>
 
-        {/* Submit Button */}
         <div>
           <button
             type="submit"

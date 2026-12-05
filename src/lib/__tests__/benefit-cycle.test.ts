@@ -5,10 +5,8 @@ import { BenefitFrequency, BenefitCycleAlignment } from '@/generated/prisma';
 import { calculateOneTimeBenefitLifetime } from '../benefit-cycle';
 
 describe('calculateBenefitCycle', () => {
-  // Helper to create UTC dates for consistency in tests
   const utcDate = (year: number, month: number, day: number) => new Date(Date.UTC(year, month - 1, day));
 
-  // Mock console.log and console.error to avoid cluttering test output
   let consoleLogSpy: jest.SpyInstance;
   let consoleErrorSpy: jest.SpyInstance;
 
@@ -24,10 +22,9 @@ describe('calculateBenefitCycle', () => {
 
   describe('MONTHLY frequency', () => {
     it('should return the correct monthly cycle', () => {
-      const refDate = utcDate(2023, 7, 15); // July 15, 2023
+      const refDate = utcDate(2023, 7, 15);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.MONTHLY, refDate, null);
       expect(cycleStartDate).toEqual(utcDate(2023, 7, 1));
-      // End date is last millisecond of July 31, 2023
       const expectedEndDate = utcDate(2023, 8, 1);
       expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
@@ -36,20 +33,20 @@ describe('calculateBenefitCycle', () => {
 
   describe('QUARTERLY frequency', () => {
     it('should return the correct quarterly cycle for Q1', () => {
-      const refDate = utcDate(2023, 2, 10); // Feb 10, 2023
+      const refDate = utcDate(2023, 2, 10);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.QUARTERLY, refDate, null);
-      expect(cycleStartDate).toEqual(utcDate(2023, 1, 1)); // Jan 1
-      const expectedEndDate = utcDate(2023, 4, 1); // Apr 1
-      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Mar 31 end
+      expect(cycleStartDate).toEqual(utcDate(2023, 1, 1));
+      const expectedEndDate = utcDate(2023, 4, 1);
+      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
     });
 
     it('should return the correct quarterly cycle for Q3', () => {
-      const refDate = utcDate(2023, 8, 20); // Aug 20, 2023
+      const refDate = utcDate(2023, 8, 20);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.QUARTERLY, refDate, null);
-      expect(cycleStartDate).toEqual(utcDate(2023, 7, 1)); // July 1
-      const expectedEndDate = utcDate(2023, 10, 1); // Oct 1
-      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Sep 30 end
+      expect(cycleStartDate).toEqual(utcDate(2023, 7, 1));
+      const expectedEndDate = utcDate(2023, 10, 1);
+      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
     });
   });
@@ -57,43 +54,43 @@ describe('calculateBenefitCycle', () => {
   describe('YEARLY frequency', () => {
     describe('without cardOpenedDate (calendar year)', () => {
       it('should return the current calendar year', () => {
-        const refDate = utcDate(2023, 7, 15); // July 15, 2023
+        const refDate = utcDate(2023, 7, 15);
         const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.YEARLY, refDate, null);
-        expect(cycleStartDate).toEqual(utcDate(2023, 1, 1)); // Jan 1, 2023
-        const expectedEndDate = utcDate(2024, 1, 1); // Jan 1, 2024
-        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Dec 31, 2023 end
+        expect(cycleStartDate).toEqual(utcDate(2023, 1, 1));
+        const expectedEndDate = utcDate(2024, 1, 1);
+        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
         expect(cycleEndDate).toEqual(expectedEndDate);
       });
     });
 
     describe('with cardOpenedDate (anniversary year)', () => {
       it('should return the current anniversary year if refDate is ON or AFTER anniversary month', () => {
-        const cardOpened = utcDate(2022, 4, 10); // April 10, 2022
-        const refDate = utcDate(2023, 5, 15);    // May 15, 2023
+        const cardOpened = utcDate(2022, 4, 10);
+        const refDate = utcDate(2023, 5, 15);
         const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.YEARLY, refDate, cardOpened);
-        expect(cycleStartDate).toEqual(utcDate(2023, 4, 1)); // April 1, 2023
-        const expectedEndDate = utcDate(2024, 4, 1); // April 1, 2024
-        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // March 31, 2024 end (careful with month indexing)
+        expect(cycleStartDate).toEqual(utcDate(2023, 4, 1));
+        const expectedEndDate = utcDate(2024, 4, 1);
+        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
         expect(cycleEndDate).toEqual(expectedEndDate);
       });
 
       it('should return the previous anniversary year if refDate is BEFORE anniversary month', () => {
-        const cardOpened = utcDate(2022, 11, 20); // Nov 20, 2022
-        const refDate = utcDate(2023, 7, 15);     // July 15, 2023
+        const cardOpened = utcDate(2022, 11, 20);
+        const refDate = utcDate(2023, 7, 15);
         const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.YEARLY, refDate, cardOpened);
-        expect(cycleStartDate).toEqual(utcDate(2022, 11, 1)); // Nov 1, 2022
-        const expectedEndDate = utcDate(2023, 11, 1); // Nov 1, 2023
-        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Oct 31, 2023 end
+        expect(cycleStartDate).toEqual(utcDate(2022, 11, 1));
+        const expectedEndDate = utcDate(2023, 11, 1);
+        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
         expect(cycleEndDate).toEqual(expectedEndDate);
       });
 
        it('should handle anniversary in December correctly when refDate is in Jan of next year', () => {
-        const cardOpened = utcDate(2022, 12, 15); // Dec 15, 2022
-        const refDate = utcDate(2024, 1, 10);    // Jan 10, 2024 (after anniversary of Dec 15, 2023)
+        const cardOpened = utcDate(2022, 12, 15);
+        const refDate = utcDate(2024, 1, 10);
         const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.YEARLY, refDate, cardOpened);
-        expect(cycleStartDate).toEqual(utcDate(2023, 12, 1)); // Dec 1, 2023
-        const expectedEndDate = utcDate(2024, 12, 1); // Dec 1, 2024
-        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Nov 30, 2024 end
+        expect(cycleStartDate).toEqual(utcDate(2023, 12, 1));
+        const expectedEndDate = utcDate(2024, 12, 1);
+        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
         expect(cycleEndDate).toEqual(expectedEndDate);
       });
 
@@ -119,68 +116,66 @@ describe('calculateBenefitCycle', () => {
 
   describe('CALENDAR_FIXED alignment', () => {
     it('should use fixed start month and duration if referenceDate is within the current fixed cycle', () => {
-      const refDate = utcDate(2023, 8, 15); // Aug 15, 2023
+      const refDate = utcDate(2023, 8, 15);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(
-        BenefitFrequency.YEARLY, // Frequency is less relevant here if fixed is used
+        BenefitFrequency.YEARLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        7, // July
-        3  // 3 months duration (July, Aug, Sep)
+        7,
+        3
       );
-      expect(cycleStartDate).toEqual(utcDate(2023, 7, 1)); // July 1, 2023
-      const expectedEndDate = utcDate(2023, 10, 1); // Oct 1, 2023
-      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Sep 30, 2023 end
+      expect(cycleStartDate).toEqual(utcDate(2023, 7, 1));
+      const expectedEndDate = utcDate(2023, 10, 1);
+      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
     });
 
     it('should handle semi-annual cycles correctly (single benefit pattern)', () => {
-      const refDate = utcDate(2023, 11, 1); // Nov 1, 2023
+      const refDate = utcDate(2023, 11, 1);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(
-        BenefitFrequency.MONTHLY, // Frequency is less relevant here
+        BenefitFrequency.MONTHLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        1, // January
-        6  // 6 months duration (Jan-June benefit)
+        1,
+        6
       );
       // Each benefit represents only its own cycle pattern
       // For a Jan-June benefit, Nov 1, 2023 is past the Jan-June 2023 cycle,
       // so it should return the next Jan-June cycle (2024)
-      expect(cycleStartDate).toEqual(utcDate(2024, 1, 1)); // Jan 1, 2024
-      const expectedEndDate = utcDate(2024, 7, 1); // July 1, 2024
-      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // June 30, 2024 end
+      expect(cycleStartDate).toEqual(utcDate(2024, 1, 1));
+      const expectedEndDate = utcDate(2024, 7, 1);
+      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
     });
 
     it('should return current year for annual cycles when reference date is within the cycle', () => {
-      const refDate = utcDate(2023, 11, 1); // Nov 1, 2023
+      const refDate = utcDate(2023, 11, 1);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(
         BenefitFrequency.YEARLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        1, // January
-        12 // 12 months duration (annual cycle)
+        1,
+        12
       );
-      // Nov 1, 2023 falls within the Jan 1 - Dec 31, 2023 cycle
-      expect(cycleStartDate).toEqual(utcDate(2023, 1, 1)); // Jan 1, 2023
-      const expectedEndDate = new Date(Date.UTC(2024, 0, 1)); // Jan 1, 2024 
-      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Dec 31, 2023 end-of-day
+      expect(cycleStartDate).toEqual(utcDate(2023, 1, 1));
+      const expectedEndDate = new Date(Date.UTC(2024, 0, 1));
+      expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
       expect(cycleEndDate).toEqual(expectedEndDate);
     });
 
     it('keeps a non-January annual window open until it ends instead of jumping ahead', () => {
-      const refDate = utcDate(2024, 2, 1); // Feb 1, 2024
+      const refDate = utcDate(2024, 2, 1);
       const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(
         BenefitFrequency.YEARLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        3, // March start
-        12 // 12 months duration (March-February annual cycle)
+        3,
+        12
       );
-      // Feb 1, 2024 is still inside the March 2023 - February 2024 window.
       expect(cycleStartDate).toEqual(utcDate(2023, 3, 1));
       expect(cycleEndDate).toEqual(new Date('2024-02-29T23:59:59.999Z'));
     });
@@ -200,8 +195,8 @@ describe('calculateBenefitCycle', () => {
           referenceDate,
           null,
           BenefitCycleAlignment.CALENDAR_FIXED,
-          1, // January, recurring calendar quarters
-          3  // 3 months duration
+          1,
+          3
         );
 
         expect(cycleStartDate).toEqual(startDate);
@@ -212,47 +207,43 @@ describe('calculateBenefitCycle', () => {
     });
 
     it('should handle fixed cycle spanning year end', () => {
-        const refDate = utcDate(2023, 12, 15); // Dec 15, 2023
+        const refDate = utcDate(2023, 12, 15);
         const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(
             BenefitFrequency.QUARTERLY,
             refDate,
             null,
             BenefitCycleAlignment.CALENDAR_FIXED,
-            11, // November
-            3   // 3 months (Nov, Dec, Jan)
+            11,
+            3
         );
-        // Ref date is Dec 15, 2023. Current cycle is Nov 1, 2023 - Jan 31, 2024
-        expect(cycleStartDate).toEqual(utcDate(2023, 11, 1)); // Nov 1, 2023
-        const expectedEndDate = new Date(Date.UTC(2023, 11 - 1 + 3, 1)); // Nov 1 + 3 months = Feb 1
-        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1); // Jan 31, 2024 end
-        expect(cycleEndDate).toEqual(expectedEndDate); // Expected: 2024-01-31T23:59:59.999Z
+        expect(cycleStartDate).toEqual(utcDate(2023, 11, 1));
+        const expectedEndDate = new Date(Date.UTC(2023, 11 - 1 + 3, 1));
+        expectedEndDate.setUTCMilliseconds(expectedEndDate.getUTCMilliseconds() - 1);
+        expect(cycleEndDate).toEqual(expectedEndDate);
     });
 
 
     it('should default to non-fixed logic if fixed parameters are incomplete or invalid', () => {
-      const refDate = utcDate(2023, 7, 15); // July 15, 2023
-      // Test with missing fixedCycleStartMonth
+      const refDate = utcDate(2023, 7, 15);
       let result = calculateBenefitCycle(
         BenefitFrequency.MONTHLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        null, // Missing start month
+        null,
         3
       );
-      expect(result.cycleStartDate).toEqual(utcDate(2023, 7, 1)); // Should fall back to July monthly
+      expect(result.cycleStartDate).toEqual(utcDate(2023, 7, 1));
 
-      // Test with invalid fixedCycleDurationMonths
       result = calculateBenefitCycle(
         BenefitFrequency.QUARTERLY,
         refDate,
         null,
         BenefitCycleAlignment.CALENDAR_FIXED,
         1,
-        0 // Invalid duration
+        0
       );
-      // Q3 for July 15
-      expect(result.cycleStartDate).toEqual(utcDate(2023, 7, 1)); // Should fall back to Q3 start
+      expect(result.cycleStartDate).toEqual(utcDate(2023, 7, 1));
     });
   });
 
@@ -304,7 +295,7 @@ describe('calculateBenefitCycle', () => {
             { freq: BenefitFrequency.MONTHLY, ref: utcDate(2023, 1, 15), open: null },
             { freq: BenefitFrequency.QUARTERLY, ref: utcDate(2023, 4, 10), open: null },
             { freq: BenefitFrequency.YEARLY, ref: utcDate(2023, 8, 1), open: null },
-            { freq: BenefitFrequency.YEARLY, ref: utcDate(2023, 2, 5), open: utcDate(2022, 3, 1) }, // Anniversary March
+            { freq: BenefitFrequency.YEARLY, ref: utcDate(2023, 2, 5), open: utcDate(2022, 3, 1) },
         ];
         for (const s of scenarios) {
             const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(s.freq, s.ref, s.open);
@@ -314,8 +305,8 @@ describe('calculateBenefitCycle', () => {
 
     it('should produce valid end date after start date for CALENDAR_FIXED cases', () => {
         const scenarios = [
-            { ref: utcDate(2023, 2, 15), align: BenefitCycleAlignment.CALENDAR_FIXED, startMo: 1, durMo: 3 }, // Jan-Mar
-            { ref: utcDate(2023, 12, 1), align: BenefitCycleAlignment.CALENDAR_FIXED, startMo: 11, durMo: 3 }, // Nov-Jan (spans year)
+            { ref: utcDate(2023, 2, 15), align: BenefitCycleAlignment.CALENDAR_FIXED, startMo: 1, durMo: 3 },
+            { ref: utcDate(2023, 12, 1), align: BenefitCycleAlignment.CALENDAR_FIXED, startMo: 11, durMo: 3 },
         ];
         for (const s of scenarios) {
             const { cycleStartDate, cycleEndDate } = calculateBenefitCycle(BenefitFrequency.YEARLY, s.ref, null, s.align, s.startMo, s.durMo);
@@ -328,11 +319,9 @@ describe('calculateBenefitCycle', () => {
 describe('calculateOneTimeBenefitLifetime', () => {
   const utcDate = (year: number, month: number, day: number) => new Date(Date.UTC(year, month - 1, day));
 
-  // Mock console.error to avoid cluttering test output
   let consoleErrorSpy: jest.SpyInstance;
 
   beforeEach(() => {
-    // consoleLogSpy is not needed for this describe block
     consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -341,22 +330,21 @@ describe('calculateOneTimeBenefitLifetime', () => {
   });
 
   it('should return a start date equal to the benefitStartDate', () => {
-    const startDate = utcDate(2023, 5, 10); // May 10, 2023
+    const startDate = utcDate(2023, 5, 10);
     const { cycleStartDate } = calculateOneTimeBenefitLifetime(startDate);
     expect(cycleStartDate).toEqual(startDate);
   });
 
   it('should return an end date 10 years after the benefitStartDate, preserving month and day', () => {
-    const startDate = utcDate(2023, 5, 10); // May 10, 2023
+    const startDate = utcDate(2023, 5, 10);
     const { cycleEndDate } = calculateOneTimeBenefitLifetime(startDate);
     
-    const expectedEndDate = utcDate(2033, 5, 10); // May 10, 2033
-    // The function sets time to end of day for cycleEndDate
+    const expectedEndDate = utcDate(2033, 5, 10);
     expectedEndDate.setUTCHours(23, 59, 59, 999);
 
     expect(cycleEndDate.getUTCFullYear()).toBe(2033);
-    expect(cycleEndDate.getUTCMonth()).toBe(startDate.getUTCMonth()); // Month should be the same (0-indexed)
-    expect(cycleEndDate.getUTCDate()).toBe(startDate.getUTCDate()); // Day should be the same
+    expect(cycleEndDate.getUTCMonth()).toBe(startDate.getUTCMonth());
+    expect(cycleEndDate.getUTCDate()).toBe(startDate.getUTCDate());
     expect(cycleEndDate.getUTCHours()).toBe(23);
     expect(cycleEndDate.getUTCMinutes()).toBe(59);
     expect(cycleEndDate.getUTCSeconds()).toBe(59);
@@ -364,7 +352,7 @@ describe('calculateOneTimeBenefitLifetime', () => {
   });
 
   it('should clamp leap year Feb 29 expiry to Feb 28 in non-leap target year', () => {
-    const startDate = utcDate(2024, 2, 29); // Feb 29, 2024 (leap year)
+    const startDate = utcDate(2024, 2, 29);
     const { cycleStartDate, cycleEndDate } = calculateOneTimeBenefitLifetime(startDate);
     expect(cycleStartDate).toEqual(startDate);
     expect(cycleEndDate.toISOString()).toBe('2034-02-28T23:59:59.999Z');
@@ -377,13 +365,13 @@ describe('calculateOneTimeBenefitLifetime', () => {
   });
 
    it('should handle Dec 31 correctly', () => {
-    const startDate = utcDate(2023, 12, 31); // Dec 31, 2023
+    const startDate = utcDate(2023, 12, 31);
     const { cycleStartDate, cycleEndDate } = calculateOneTimeBenefitLifetime(startDate);
     expect(cycleStartDate).toEqual(startDate);
 
     expect(cycleEndDate.getUTCFullYear()).toBe(2033);
-    expect(cycleEndDate.getUTCMonth()).toBe(11); // December
-    expect(cycleEndDate.getUTCDate()).toBe(31); // 31st
+    expect(cycleEndDate.getUTCMonth()).toBe(11);
+    expect(cycleEndDate.getUTCDate()).toBe(31);
   });
 
 });

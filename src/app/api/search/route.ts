@@ -5,7 +5,6 @@ import { searchCards } from '@/lib/cardSearchUtils';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import { getPublicStaticCards, getStaticSearchSuggestions } from '@/lib/static-catalog';
 
-// Enable caching for search results
 export const dynamic = 'force-dynamic';
 
 function cachedJson(data: unknown) {
@@ -18,7 +17,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q') || '';
-    const type = searchParams.get('type') || 'hybrid'; // 'hybrid' or 'optimized'
+    const type = searchParams.get('type') || 'hybrid';
     const limit = parseInt(searchParams.get('limit') || '20');
     const sortBy = searchParams.get('sortBy') || 'relevance';
     const minScore = parseInt(searchParams.get('minScore') || '10');
@@ -62,7 +61,6 @@ export async function GET(request: NextRequest) {
       minScore,
     });
 
-    // Add metadata for debugging/analytics
     const response = {
       results,
       metadata: {
@@ -73,7 +71,6 @@ export async function GET(request: NextRequest) {
       },
     };
 
-    // Set cache headers for successful searches
     if (results.length > 0) {
       const responseObj = NextResponse.json(response);
       responseObj.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
@@ -90,7 +87,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST endpoint for more complex search queries
 export async function POST(request: NextRequest) {
   try {
     const [{ getServerSession }, { authOptions }, { searchCardsOptimized }] = await Promise.all([

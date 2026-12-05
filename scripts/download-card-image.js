@@ -16,22 +16,18 @@ import {
   validateImageFile,
 } from "./card-image-utils.js";
 
-// Determine the directory name in an ES module context
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config(); // Load .env file variables
+dotenv.config();
 
 const API_KEY = process.env.SERPAPI_API_KEY;
 const OUTPUT_DIR = path.resolve(__dirname, "../public/images/cards");
 const MANIFEST_PATH = path.join(OUTPUT_DIR, "manifest.json");
 const USE_YOUR_CREDITS_BASE = "https://useyourcredits.com/cards/";
 
-// --- Card name to UseYourCredits.com slug mapping ---
-// This maps our card names to the slug used on useyourcredits.com
 const USEYOURCREDITS_SLUGS = {
-  // American Express
   "American Express Business Gold Card": "american-express-business-gold-card",
   "American Express Business Platinum Card": "american-express-business-platinum-card",
   "American Express Gold Card": "american-express-gold-card",
@@ -45,16 +41,13 @@ const USEYOURCREDITS_SLUGS = {
   "Marriott Bonvoy Brilliant American Express Card": "american-express-marriott-bonvoy-brilliant-card",
   "Marriott Bonvoy Business American Express Card": "american-express-marriott-bonvoy-business-card",
 
-  // Bank of America / Atmos
   "Alaska Airlines Visa Signature credit card": "bank-of-america-spirit-airlines-free-spirit-card", // No direct match, fallback
   "Atmos Rewards Ascent Visa Signature Card": "bank-of-america-atmos-rewards-ascent-card",
   "Atmos Rewards Summit Visa Infinite Card": "bank-of-america-atmos-rewards-summit-visa-infinite-card",
   "Atmos Rewards Visa Business Card": "bank-of-america-atmos-rewards-visa-signature-business-card",
 
-  // Capital One
   "Capital One Venture X": "capital-one-venture-x-card",
 
-  // Chase
   "Chase Freedom Flex": "chase-freedom-flex-card",
   "Chase Ink Business Preferred": "chase-ink-business-preferred-card",
   "Chase Sapphire Preferred": "chase-sapphire-preferred-card",
@@ -70,16 +63,11 @@ const USEYOURCREDITS_SLUGS = {
   "IHG One Rewards Premier Business Credit Card": "chase-ihg-business-card",
   "The Ritz-Carlton Credit Card": "chase-ritz-carlton-visa-card",
 
-  // Citi
   "Citi Strata Elite": "citi-strata-elite-card",
 
-  // Discover
   "Discover it Cash Back": "discover-it-cash-back-credit-card",
 };
 
-// --- Helper Functions ---
-
-// Ensure directory exists
 async function ensureDirectoryExists(dirPath) {
   try {
     await fs.promises.access(dirPath);
@@ -92,18 +80,15 @@ async function ensureDirectoryExists(dirPath) {
   }
 }
 
-// Validate if URL looks like an image and contains relevant card info
 function isValidImageUrl(url, cardName) {
   try {
     const urlObj = new URL(url);
     const pathname = urlObj.pathname.toLowerCase();
     const fullUrl = urlObj.href.toLowerCase();
 
-    // Check if it ends with common image extensions
     const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
     const hasImageExtension = imageExtensions.some(ext => pathname.endsWith(ext));
 
-    // Exclude common non-image patterns
     const invalidPatterns = ['/404', '/error', 'placeholder', 'fallback', 'logo', 'icon'];
     const hasInvalidPattern = invalidPatterns.some(pattern =>
       fullUrl.includes(pattern.toLowerCase())
@@ -120,15 +105,12 @@ function isValidImageUrl(url, cardName) {
       fullUrl.includes(pattern.toLowerCase())
     );
 
-    // Extract key words from card name for validation
     const cardWords = cardName.toLowerCase().split(' ').filter(word =>
       word.length > 2 && !['card', 'credit', 'visa', 'mastercard', 'american', 'express'].includes(word)
     );
 
-    // Check if URL contains relevant card-specific terms
     const hasRelevantTerms = cardWords.some(word => fullUrl.includes(word));
 
-    // Prefer certain domains known to have official card images
     const preferredDomains = [
       'americanexpress.com', 'chase.com', 'capitalone.com', 'citi.com',
       'discover.com', 'bankofamerica.com', 'hilton.com', 'marriott.com',
@@ -137,11 +119,9 @@ function isValidImageUrl(url, cardName) {
     ];
     const isPreferredDomain = preferredDomains.some(domain => urlObj.hostname.includes(domain));
 
-    // Prefer URLs that look like official product/card images
     const productImagePatterns = ['product', 'card-art', 'card_art', 'cardart', 'card-image', 'card_image'];
     const isProductImage = productImagePatterns.some(pattern => fullUrl.includes(pattern));
 
-    // Avoid generic or misleading URLs
     const avoidPatterns = ['freedom-unlimited', 'freedom_unlimited'];
     if (cardName.toLowerCase().includes('freedom flex')) {
       const hasAvoidPattern = avoidPatterns.some(pattern => fullUrl.includes(pattern));
@@ -160,7 +140,6 @@ function isValidImageUrl(url, cardName) {
   }
 }
 
-// Validate downloaded content
 async function isValidImageContent(filepath) {
   try {
     const result = await validateImageFile(filepath);
@@ -310,26 +289,23 @@ async function validateExistingImages(target, writeManifest = false) {
   }
 }
 
-// Download image from URL with better error handling
 async function downloadImage(url, filepath) {
   try {
     const response = await axios({
       url,
       method: "GET",
       responseType: "stream",
-      timeout: 30000, // 30 second timeout
+      timeout: 30000,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
       }
     });
 
-    // Check content type
     const contentType = response.headers['content-type'] || '';
     if (!contentType.startsWith('image/')) {
       throw new Error(`Invalid content type: ${contentType}`);
     }
 
-    // Ensure the directory exists before writing
     await ensureDirectoryExists(path.dirname(filepath));
 
     const writer = fs.createWriteStream(filepath);
@@ -337,11 +313,9 @@ async function downloadImage(url, filepath) {
 
     return new Promise((resolve, reject) => {
       writer.on("finish", async () => {
-        // Validate the downloaded content
         if (await isValidImageContent(filepath)) {
           resolve();
         } else {
-          // Delete invalid file
           try {
             await fs.promises.unlink(filepath);
           } catch (e) {
@@ -358,10 +332,7 @@ async function downloadImage(url, filepath) {
   }
 }
 
-// --- Main Script Logic ---
-
 async function main() {
-  // Parse command line arguments
   const argv = yargs(hideBin(process.argv))
     .option("name", {
       alias: "n",
@@ -450,7 +421,6 @@ async function main() {
   console.log(`Card: ${cardName}`);
   console.log(`Normalized filename base: ${normalizedBaseName}`);
 
-  // If using useyourcredits.com as source
   if (source === "useyourcredits" || source === "auto") {
     const slug = USEYOURCREDITS_SLUGS[cardName];
     if (!slug && source === "useyourcredits") {
@@ -490,7 +460,6 @@ async function main() {
     }
   }
 
-  // If a direct URL is provided, download it directly
   if (directUrl) {
     console.log(`Downloading image directly from: ${directUrl}`);
     try {
@@ -521,19 +490,16 @@ async function main() {
     process.exit(1);
   }
 
-  // Use a more specific search query to find official card art images
-  // Adding "card art" or "official" helps find single card product images
   const searchQuery = `"${cardName}" card art official`;
   console.log(`Searching for image for: ${searchQuery}...`);
 
   try {
-    // 1. Search for image using SerpApi
     const response = await getJson({
       engine: "google_images",
       q: searchQuery,
       api_key: API_KEY,
       tbs: "isz:m,itp:photo", // Medium size photos (not clipart/lineart)
-      num: 30, // Get more results to choose from
+      num: 30,
     });
 
     if (!response.images_results || response.images_results.length === 0) {
@@ -543,7 +509,6 @@ async function main() {
 
     console.log(`Found ${response.images_results.length} potential images`);
 
-    // Sort results by preference (official card images first)
     const sortedResults = response.images_results
       .map(result => ({
         ...result,
@@ -551,19 +516,15 @@ async function main() {
       }))
       .filter(result => result.validation.isValid)
       .sort((a, b) => {
-        // Calculate a score for each result
         const scoreA = calculateImageScore(a.validation);
         const scoreB = calculateImageScore(b.validation);
-        return scoreB - scoreA; // Higher score first
+        return scoreB - scoreA;
       });
 
     function calculateImageScore(validation) {
       let score = 0;
-      // Highest priority: official issuer domains
       if (validation.isPreferred) score += 100;
-      // High priority: looks like a product/card-art image
       if (validation.isProductImage) score += 50;
-      // Medium priority: contains relevant card terms in URL
       if (validation.hasRelevantTerms) score += 25;
       return score;
     }
@@ -575,7 +536,6 @@ async function main() {
 
     console.log(`${sortedResults.length} valid image URLs found`);
 
-    // If list mode is enabled, show URLs and exit
     if (listMode) {
       console.log("\n📋 Available image URLs (sorted by quality score):\n");
       const showCount = Math.min(15, sortedResults.length);
@@ -609,7 +569,6 @@ async function main() {
 
     console.log(`Trying up to ${maxAttempts} images...`);
 
-    // 2. Try downloading images until we succeed
     let successfulDownload = false;
     const attempts = Math.min(maxAttempts, sortedResults.length);
 
@@ -627,7 +586,6 @@ async function main() {
       }
 
       try {
-        // Generate filename with proper extension
         const filename = filenameForCardImage(cardName, validation.extension);
         const filepath = path.join(OUTPUT_DIR, filename);
 

@@ -20,9 +20,8 @@ export function isHashedToken(token: string): boolean {
 export async function createVerificationToken(email: string): Promise<string> {
   const token = generateToken();
   const tokenHash = hashToken(token);
-  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-  // Delete any existing tokens for this email
   await prisma.emailVerificationToken.deleteMany({
     where: { email },
   });
@@ -37,7 +36,7 @@ export async function createVerificationToken(email: string): Promise<string> {
 export async function createPasswordResetToken(email: string): Promise<string> {
   const token = generateToken();
   const tokenHash = hashToken(token);
-  const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const expires = new Date(Date.now() + 60 * 60 * 1000);
 
   await prisma.passwordResetToken.deleteMany({
     where: { email },

@@ -30,7 +30,6 @@ export function Tooltip({ content, children }: TooltipProps) {
         <div className="absolute z-50 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg shadow-lg w-64 pointer-events-none">
           <div className="relative">
             {content}
-            {/* Arrow */}
             <div className="absolute top-full left-1/2 transform -translate-x-1/2 -mt-1">
               <div className="border-4 border-transparent border-t-gray-900"></div>
             </div>

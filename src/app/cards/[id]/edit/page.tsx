@@ -150,7 +150,6 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
     return new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime();
   });
 
-  // Check if this is an AMEX card for dynamic form constraints
   const isAmex = isAmexCard(card.issuer);
   const maxLength = isAmex ? 5 : 4;
   const pattern = isAmex ? "[0-9]{4,5}" : "[0-9]{4}";

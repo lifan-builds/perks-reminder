@@ -36,7 +36,7 @@ export function calculateBenefitCycle(
   }
 
   const refYear = referenceDate.getUTCFullYear();
-  const refMonth = referenceDate.getUTCMonth(); // 0-indexed
+  const refMonth = referenceDate.getUTCMonth();
 
   // Initialize variables to satisfy TypeScript flow analysis
   let cycleStartDate: Date = new Date();
@@ -50,7 +50,6 @@ export function calculateBenefitCycle(
     fixedCycleDurationMonths > 0 &&
     fixedCycleDurationMonths <= 12
   ) {
-    // --- CALENDAR_FIXED Logic (UTC) ---
     // Multi-year windows have no calendar anchor, so they use the card-anniversary branch below.
     if (frequency === BenefitFrequency.QUARTERLY && fixedCycleDurationMonths === 3) {
       // Quarterly fixed cycles recur throughout the year from the configured start month.
@@ -89,37 +88,29 @@ export function calculateBenefitCycle(
       cycleEndDate = chosen.end;
     }
   } else {
-    // --- CARD_ANNIVERSARY or Default Logic (existing logic) ---
     let cycleStartYear = 0;
-    let cycleStartMonth = 0; // 0-indexed
+    let cycleStartMonth = 0;
     let cycleEndYear = 0;
-    let cycleEndMonth = 0; // 0-indexed
+    let cycleEndMonth = 0;
     let assignedCycleDates = false;
 
     switch (frequency) {
       case BenefitFrequency.WEEKLY: {
-        // WEEKLY: 7-day cycles
-        // Calculate the most recent cycle start based on the reference date
-        // Each week starts on the same day of week as the benefit start date (or Sunday if no card date)
         const refTime = referenceDate.getTime();
-        const dayOfWeek = referenceDate.getUTCDay(); // 0 = Sunday, 6 = Saturday
-        
-        // Find the most recent Sunday (start of week) or use benefit-specific start day
+        const dayOfWeek = referenceDate.getUTCDay();
         const daysFromWeekStart = dayOfWeek;
         const weekStartTime = refTime - (daysFromWeekStart * 24 * 60 * 60 * 1000);
         const weekStart = new Date(weekStartTime);
-        
-        // Normalize to midnight UTC
+
         cycleStartDate = new Date(Date.UTC(
           weekStart.getUTCFullYear(),
           weekStart.getUTCMonth(),
           weekStart.getUTCDate(),
           0, 0, 0, 0
         ));
-        
-        // End date is 7 days later minus 1ms
+
         cycleEndDate = new Date(cycleStartDate.getTime() + (7 * 24 * 60 * 60 * 1000) - 1);
-        
+
         return { cycleStartDate, cycleEndDate };
       }
 
@@ -167,9 +158,9 @@ export function calculateBenefitCycle(
           cycleEndMonth = cycleStartMonth; 
         } else {
           cycleStartYear = refYear;
-          cycleStartMonth = 0; // January
+          cycleStartMonth = 0;
           cycleEndYear = refYear;
-          cycleEndMonth = 11; // December
+          cycleEndMonth = 11;
         }
         break;
 
@@ -178,7 +169,6 @@ export function calculateBenefitCycle(
         throw new Error(`Unsupported frequency for recurring benefit cycle calculation: ${frequency}`);
     }
 
-    // Assign the calculated cycle dates
     if (assignedCycleDates) {
       // Multi-year card-anniversary cycles are already assigned above.
     } else if (frequency === BenefitFrequency.YEARLY && cardOpenedDate) {
@@ -192,7 +182,6 @@ export function calculateBenefitCycle(
     }
   }
 
-  // Validation (common for both branches)
   if (isNaN(cycleStartDate.getTime()) || isNaN(cycleEndDate.getTime())) {
     console.error("Calculated invalid date for benefit cycle", { frequency, referenceDate, cardOpenedDate, cycleAlignment, fixedCycleStartMonth, fixedCycleDurationMonths, cycleStartDate, cycleEndDate });
     throw new Error("Could not calculate valid benefit cycle dates.");
@@ -202,7 +191,6 @@ export function calculateBenefitCycle(
     throw new Error("Calculated cycle end date is not after cycle start date.");
   }
 
-  // Log cycle calculation in development mode
   if (process.env.NODE_ENV === 'development') {
     console.log('calculateBenefitCycle:', {
       frequency,
@@ -217,9 +205,6 @@ export function calculateBenefitCycle(
 /**
  * Calculates the start and end dates for the *initial* cycle of a ONE_TIME benefit.
  * This is separate because ONE_TIME benefits don't have recurring cycles.
- *
- * @param benefitStartDate The date the benefit becomes active.
- * @returns An object with cycleStartDate and cycleEndDate (UTC).
  */
 export function calculateOneTimeBenefitLifetime(
     benefitStartDate: Date
@@ -229,7 +214,7 @@ export function calculateOneTimeBenefitLifetime(
         throw new Error("Could not calculate valid one-time benefit lifetime dates.");
     }
 
-    const cycleStartDate = new Date(benefitStartDate.getTime()); // Use the provided start date
+    const cycleStartDate = new Date(benefitStartDate.getTime());
     // Set an arbitrary long lifetime (10 years), clamping leap-day starts (e.g. Feb 29 -> Feb 28)
     const endYear = benefitStartDate.getUTCFullYear() + 10;
     const endMonth = benefitStartDate.getUTCMonth();

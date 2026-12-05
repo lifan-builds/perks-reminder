@@ -21,7 +21,6 @@ type RelatedBenefit = PublicStaticBenefit & {
   predefinedCard: Pick<PublicStaticCard, 'name' | 'issuer'>;
 };
 
-// Helper function to get next reset date based on frequency
 function getNextResetDate(frequency: StaticBenefitFrequency): string {
   const now = new Date();
   const currentMonth = now.getMonth();
@@ -127,9 +126,7 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
     card.benefits.some((benefit) => benefit.usageWay?.slug === usageWay.slug)
   );
 
-  // Helper function to render text with inline bold formatting
   const renderTextWithBold = (text: string, keyPrefix: string): React.ReactNode => {
-    // Split by **text** pattern and render bold parts
     const parts = text.split(/(\*\*[^*]+\*\*)/g);
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**')) {
@@ -143,7 +140,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
     });
   };
 
-  // Simple markdown-like content rendering
   const renderContent = (content: string) => {
     const lines = content.split('\n');
     const elements: React.JSX.Element[] = [];
@@ -188,7 +184,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         }
         listItems.push(trimmed.replace('- ', ''));
       } else if (trimmed.match(/^\d+\.\s/)) {
-        // Numbered list item
         if (!inList) {
           flushList();
           inList = true;
@@ -212,7 +207,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Breadcrumb */}
       <nav className="mb-8 flex items-center text-sm text-gray-600 dark:text-gray-400">
         <Link href="/benefits" className="hover:text-blue-600 dark:hover:text-blue-400">
           Benefits
@@ -229,7 +223,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         <span className="text-gray-900 dark:text-white">{usageWay.title}</span>
       </nav>
 
-      {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
@@ -239,7 +232,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
               </span>
             )}
           </div>
-          {/* Share Button */}
           <ShareButton title={usageWay.title} description={usageWay.description || undefined} />
         </div>
         <h1 className="font-display mb-4 text-4xl leading-tight text-foreground sm:text-5xl">
@@ -275,7 +267,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Pro Tips Box */}
       {usageWay.tips && usageWay.tips.length > 0 && (
         <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50 p-6 dark:border-amber-800 dark:bg-amber-950/20">
           <div className="flex items-start">
@@ -303,14 +294,12 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Main Content */}
       <article className="prose prose-lg max-w-none mb-12">
         <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
           {renderContent(usageWay.content)}
         </div>
       </article>
 
-      {/* Related Cards with Images */}
       {relatedCards.length > 0 && (
         <div className="mt-12 rounded-lg border border-gray-200 bg-gray-50 p-6 dark:border-gray-700 dark:bg-gray-900 sm:p-8">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
@@ -324,7 +313,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
                 className="group rounded-lg border border-gray-200 bg-white p-4 transition-all hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-600"
               >
                 <div className="flex items-start gap-4">
-                  {/* Card Image */}
                   <CardImageWell
                     imageUrl={card.imageUrl}
                     alt={card.name}
@@ -350,7 +338,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Related Benefits with Reset Dates */}
       {relatedBenefits.length > 0 && (
         <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
@@ -407,7 +394,6 @@ export default async function UsageWayDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Navigation */}
       <div className="mt-12 flex flex-col sm:flex-row gap-4 justify-between items-center pt-8 border-t border-gray-200 dark:border-gray-700">
         <Link
           href="/benefits/how-to-use"

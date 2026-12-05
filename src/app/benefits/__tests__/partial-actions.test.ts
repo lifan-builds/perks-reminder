@@ -31,7 +31,6 @@ const mockGetServerSession = jest.mocked(getServerSession);
 const mockRevalidatePath = jest.mocked(revalidatePath);
 const mockFindEffectiveBenefitStatus = findEffectiveBenefitStatus as jest.Mock;
 
-// Helper to create FormData
 function createFormData(data: Record<string, string>): FormData {
   const formData = new FormData();
   for (const [key, value] of Object.entries(data)) {
@@ -40,13 +39,11 @@ function createFormData(data: Record<string, string>): FormData {
   return formData;
 }
 
-// Mock session for authenticated user
 const mockSession: Session = {
   user: { id: 'test-user-id' },
   expires: '2024-12-31',
 };
 
-// Mock benefit status with benefit
 const mockBenefitStatus = {
   id: 'status-1',
   benefitId: 'benefit-1',
@@ -179,12 +176,12 @@ describe('addPartialCompletionAction', () => {
 
     const formData = createFormData({
       benefitStatusId: 'status-1',
-      amount: '50', // Would exceed max of 100
+      amount: '50',
     });
 
     const result = await addPartialCompletionAction(formData);
 
-    expect(result.newUsedAmount).toBe(100); // Capped at maxAmount
+    expect(result.newUsedAmount).toBe(100);
     expect(result.isComplete).toBe(true);
   });
 

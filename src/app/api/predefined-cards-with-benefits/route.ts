@@ -11,7 +11,6 @@ function cachedStaticCatalogResponse() {
   return response;
 }
 
-// GET handler to fetch all predefined cards with their benefits
 export async function GET(request: NextRequest) {
   const source = request.nextUrl.searchParams.get('source');
 
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest) {
     const cards = await prisma.predefinedCard.findMany({
       include: {
         benefits: {
-          orderBy: { maxAmount: 'desc' }, // Show highest value benefits first
+          orderBy: { maxAmount: 'desc' },
         },
       },
       orderBy: [

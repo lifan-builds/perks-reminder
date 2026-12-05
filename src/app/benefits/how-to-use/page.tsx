@@ -25,7 +25,6 @@ export const metadata: Metadata = {
 export default async function HowToUseIndexPage() {
   const usageWays = [...benefitUsageWays].sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
 
-  // Group by category
   const groupedByCategory = usageWays.reduce((acc, way) => {
     const category = way.category || 'General';
     if (!acc[category]) {
@@ -42,7 +41,6 @@ export default async function HowToUseIndexPage() {
         description="Step-by-step guides for credits, certificates, travel perks, and dining rewards, written for quick use before a benefit expires."
       />
 
-      {/* Guides Grid by Category */}
       <div className="space-y-12">
         {Object.entries(groupedByCategory).map(([category, ways]) => (
           <section key={category}>
@@ -127,7 +125,6 @@ export default async function HowToUseIndexPage() {
         </div>
       </div>
 
-      {/* CTA Section */}
       <div className="mt-16 rounded-lg border border-blue-200 bg-blue-50 p-8 dark:border-blue-800 dark:bg-blue-950/20">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">

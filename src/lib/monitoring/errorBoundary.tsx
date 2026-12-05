@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-/**
- * Enhanced Error Boundary with logging and user-friendly error display
- */
 
 'use client';
 
@@ -32,9 +29,6 @@ interface ErrorBoundaryProps {
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
 
-/**
- * Enhanced Error Boundary with structured logging
- */
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -91,7 +85,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   private async reportError(errorLog: Record<string, unknown>) {
     if (isAmexHandoffPage()) return;
     try {
-      // Send to your monitoring endpoint
       await fetch('/api/monitoring/errors', {
         method: 'POST',
         headers: {
@@ -132,9 +125,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 }
 
-/**
- * Default error fallback component
- */
 interface ErrorFallbackProps {
   error: Error | null;
   errorId: string | null;
@@ -200,9 +190,6 @@ function ErrorFallback({ error, errorId, onRetry }: ErrorFallbackProps) {
   );
 }
 
-/**
- * Generate unique error ID for tracking
- */
 function generateErrorId(): string {
   const timestamp = Date.now().toString(36);
   const randomStr = Math.random().toString(36).substring(2, 15);

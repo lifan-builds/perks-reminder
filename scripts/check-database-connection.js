@@ -76,7 +76,6 @@ const prodDirectUrl = directUrlFor(prodUrl, process.env.DIRECT_URL);
 const devUrl = process.env.DATABASE_URL_DEV;
 const devDirectUrl = directUrlFor(devUrl);
 
-// --- Production ---
 console.log(`${colors.bold}📦 Production Database${colors.reset}`);
 if (prodUrl) {
   console.log(`  URL: ${mask(prodUrl)}`);
@@ -87,7 +86,6 @@ if (prodUrl) {
 
 console.log('');
 
-// --- Development ---
 console.log(`${colors.bold}🧪 Development Database${colors.reset}`);
 if (devUrl) {
   console.log(`  URL: ${mask(devUrl)}`);
@@ -102,7 +100,6 @@ if (devUrl) {
 
 console.log('');
 
-// --- Active connection ---
 const activeUrl = process.env.DATABASE_URL;
 if (activeUrl && devUrl && activeUrl === devUrl) {
   console.log(`${colors.green}🔒 Active target: DEVELOPMENT (safe for testing)${colors.reset}`);

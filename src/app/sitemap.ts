@@ -10,7 +10,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   
   const catalogUpdatedAt = new Date(STATIC_CATALOG_UPDATED_AT)
   
-  // Static pages
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
@@ -105,7 +104,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }))
 
-  // Dynamic benefit usage guide pages
   const dynamicPages: MetadataRoute.Sitemap = benefitUsageWays.map((way) => ({
     url: `${baseUrl}/benefits/how-to-use/${way.slug}`,
     lastModified: catalogUpdatedAt,

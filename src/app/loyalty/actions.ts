@@ -112,7 +112,6 @@ export async function addLoyaltyAccountAction(formData: FormData) {
   const lastActivityDate = parseDateOnly(lastActivityDateString, 'Last activity date');
   
   try {
-    // Get the loyalty program to calculate expiration
     const loyaltyProgram = await prisma.loyaltyProgram.findUnique({
       where: { id: loyaltyProgramId },
       select: { expirationMonths: true, hasExpiration: true, type: true }
@@ -178,7 +177,6 @@ export async function updateLoyaltyAccountAction(formData: FormData) {
   const lastActivityDate = parseDateOnly(lastActivityDateString, 'Last activity date');
 
   try {
-    // Get the account with its loyalty program to recalculate expiration
     const account = await prisma.loyaltyAccount.findUnique({
       where: { id: accountId },
       include: {
@@ -240,7 +238,6 @@ export async function deleteLoyaltyAccountAction(accountId: string) {
   }
 
   try {
-    // Verify the account belongs to the user before deleting
     const account = await prisma.loyaltyAccount.findUnique({
       where: { id: accountId },
       select: { userId: true }

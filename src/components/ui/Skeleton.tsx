@@ -17,23 +17,15 @@ function Skeleton({ className }: SkeletonProps) {
   );
 }
 
-// Card skeleton for loading credit cards
 function CardSkeleton() {
   return (
     <div className="rounded-xl border border-border shadow-sm shadow-black/[0.03] p-4 shadow-md bg-card dark:border-border">
-      {/* Card image placeholder */}
       <Skeleton className="h-40 w-full mb-4 rounded-lg" />
-      
-      {/* Title */}
       <Skeleton className="h-6 w-3/4 mb-2" />
-      
-      {/* Issuer info */}
       <div className="space-y-2 mb-3">
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-4 w-1/3" />
       </div>
-      
-      {/* Benefits section */}
       <div className="mt-4 pt-3 border-t border-border">
         <Skeleton className="h-4 w-24 mb-2" />
         <div className="space-y-2">
@@ -42,8 +34,6 @@ function CardSkeleton() {
           <Skeleton className="h-3 w-4/6" />
         </div>
       </div>
-      
-      {/* Action buttons */}
       <div className="mt-6 flex gap-2 pt-3 border-t border-border">
         <Skeleton className="h-10 flex-1 rounded-md" />
         <Skeleton className="h-10 flex-1 rounded-md" />
@@ -52,7 +42,6 @@ function CardSkeleton() {
   );
 }
 
-// Cards page skeleton
 export function CardsPageSkeleton() {
   return (
     <div>

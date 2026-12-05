@@ -32,16 +32,13 @@ export function validateQuarterlyBenefit(
     cycleEndDate: Date;
   }
 ): BenefitValidationResult {
-  
-  // Extract quarter information from benefit description (e.g., "Q3: Jul-Sep")
   const quarterMatch = benefit.description.match(/Q(\d): (\w+)-(\w+)/);
   if (!quarterMatch) {
-    return { isValid: true }; // Not a quarterly benefit, skip validation
+    return { isValid: true };
   }
   
   const [, quarter] = quarterMatch;
   
-  // Map quarters to expected start months: Q1→Jan(1), Q2→Apr(4), Q3→Jul(7), Q4→Oct(10)
   const quarterMap: Record<string, { start: number; months: string }> = {
     '1': { start: 1, months: 'Jan-Mar' },
     '2': { start: 4, months: 'Apr-Jun' }, 
@@ -57,7 +54,6 @@ export function validateQuarterlyBenefit(
     };
   }
   
-  // Consistency check: Quarterly benefits should have 3-month duration
   if (benefit.fixedCycleDurationMonths !== null && benefit.fixedCycleDurationMonths !== 3) {
     return {
       isValid: false,
@@ -65,8 +61,7 @@ export function validateQuarterlyBenefit(
     };
   }
   
-  // Verify calculated cycle starts in the expected month
-  const actualStartMonth = calculatedCycle.cycleStartDate.getUTCMonth() + 1; // Convert to 1-indexed
+  const actualStartMonth = calculatedCycle.cycleStartDate.getUTCMonth() + 1;
   
   if (actualStartMonth !== expected.start) {
     return {
@@ -95,7 +90,5 @@ export function validateBenefitCycle(
     cycleEndDate: Date;
   }
 ): BenefitValidationResult {
-  
-  // Only validate quarterly benefits (Q1, Q2, Q3, Q4)
   return validateQuarterlyBenefit(benefit, calculatedCycle);
 }

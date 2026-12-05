@@ -2,13 +2,10 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use server';
 
-// import { prisma } from '@/lib/prisma'; // Removed unused import
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-// import { calculateBenefitCycle, calculateOneTimeBenefitLifetime } from '@/lib/benefit-cycle'; // Removed unused imports
-// import { BenefitFrequency, BenefitCycleAlignment } from '@/generated/prisma'; // Also remove this as it's not used after refactor
 import { createCardForUser } from '@/lib/actions/cardUtils';
 import { isAmexCard, validateCardDigits } from '@/lib/cardDisplayUtils';
 import { normalizePlayerLabel } from '@/lib/household-players';
@@ -64,7 +61,6 @@ export async function addCardAction(formData: FormData) {
     throw new Error('Please provide both month and year or leave both blank.');
   }
 
-  // Get predefined card issuer for validation
   const predefinedCard = await prisma.predefinedCard.findUnique({
     where: { id: predefinedCardId },
     select: { issuer: true },
@@ -74,7 +70,6 @@ export async function addCardAction(formData: FormData) {
     throw new Error('Card template not found.');
   }
 
-  // Validate last digits if provided (dynamic for AMEX vs other cards)
   if (lastFourDigits && lastFourDigits.trim()) {
     const validation = validateCardDigits(lastFourDigits, predefinedCard.issuer);
     if (!validation.valid) {

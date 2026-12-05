@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-/**
- * Health check endpoint for monitoring system status
- * Provides comprehensive health information about the application
- */
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -30,7 +26,6 @@ export async function GET() {
   const startTime = Date.now();
   
   try {
-    // Perform health checks
     const [databaseCheck, memoryCheck, environmentCheck] = await Promise.allSettled([
       checkDatabase(),
       checkMemory(),
@@ -43,7 +38,6 @@ export async function GET() {
       environment: getCheckResult(environmentCheck),
     };
 
-    // Determine overall status
     const allChecks = Object.values(checks);
     const hasFailures = allChecks.some(check => check.status === 'fail');
     const hasWarnings = allChecks.some(check => check.status === 'warn');
@@ -64,10 +58,8 @@ export async function GET() {
 
     const responseTime = Date.now() - startTime;
 
-    // Log health check results
     console.log(`Health check completed in ${responseTime}ms - Status: ${overallStatus}`);
 
-    // Return appropriate status code
     const statusCode = overallStatus === 'healthy' ? 200 : 
                       overallStatus === 'degraded' ? 200 : 503;
 
@@ -91,9 +83,6 @@ export async function GET() {
   }
 }
 
-/**
- * Check database connectivity and performance
- */
 async function checkDatabase(): Promise<HealthCheck> {
   const startTime = Date.now();
   
@@ -120,9 +109,6 @@ async function checkDatabase(): Promise<HealthCheck> {
   }
 }
 
-/**
- * Check memory usage
- */
 async function checkMemory(): Promise<HealthCheck> {
   try {
     const memUsage = process.memoryUsage();
@@ -130,7 +116,6 @@ async function checkMemory(): Promise<HealthCheck> {
     const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
     const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
     
-    // Warning if using more than 512MB, fail if more than 1GB
     const status = totalMB > 1024 ? 'fail' : totalMB > 512 ? 'warn' : 'pass';
     
     return {
@@ -150,9 +135,6 @@ async function checkMemory(): Promise<HealthCheck> {
   }
 }
 
-/**
- * Check environment configuration
- */
 async function checkEnvironment(): Promise<HealthCheck> {
   const requiredEnvVars = [
     'DATABASE_URL',
@@ -172,7 +154,6 @@ async function checkEnvironment(): Promise<HealthCheck> {
     };
   }
   
-  // Check optional but important vars
   const optionalVars = ['RESEND_API_KEY', 'CRON_SECRET'];
   const missingOptional = optionalVars.filter(varName => !process.env[varName]);
   
@@ -186,9 +167,6 @@ async function checkEnvironment(): Promise<HealthCheck> {
   };
 }
 
-/**
- * Extract result from Promise.allSettled
- */
 function getCheckResult(result: PromiseSettledResult<HealthCheck>): HealthCheck {
   if (result.status === 'fulfilled') {
     return result.value;

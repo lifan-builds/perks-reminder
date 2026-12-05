@@ -26,7 +26,6 @@ export default function ContactPage() {
           You can reach out to us via email: <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-600 hover:text-blue-800 underline dark:text-blue-400 dark:hover:text-blue-300">{SUPPORT_EMAIL}</a>.
         </p>
         
-        {/* Support Section */}
         <div className="border-t pt-6 mt-6 border-gray-200 dark:border-gray-700">
           <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Support the Developer</h2>
           <p className="text-gray-700 mb-4 dark:text-gray-300">

@@ -94,7 +94,7 @@ describe('Benefit Validation - Minimal Strategy', () => {
       };
       
       const result = validateQuarterlyBenefit(benefit, cycle);
-      expect(result.isValid).toBe(true); // No false positives!
+      expect(result.isValid).toBe(true);
     });
     
   });
@@ -140,7 +140,7 @@ describe('Benefit Validation - Minimal Strategy', () => {
       };
       
       const cycle = {
-        cycleStartDate: new Date('2025-01-01T00:00:00Z'), // Wrong! Should be July
+        cycleStartDate: new Date('2025-01-01T00:00:00Z'),
         cycleEndDate: new Date('2025-03-31T23:59:59Z')
       };
       
@@ -161,11 +161,11 @@ describe('Benefit Validation - Minimal Strategy', () => {
       
       const calculatedCycle = calculateBenefitCycle(
         BenefitFrequency.YEARLY,
-        new Date('2025-09-26T21:00:00Z'), // Current date
-        null, // No card opened date
+        new Date('2025-09-26T21:00:00Z'),
+        null,
         BenefitCycleAlignment.CALENDAR_FIXED,
-        7, // July
-        3  // 3 months
+        7,
+        3
       );
       
       const validation = validateBenefitCycle(benefit, calculatedCycle);

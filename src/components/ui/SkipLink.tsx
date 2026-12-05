@@ -2,10 +2,6 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use client';
 
-/**
- * Skip Link component for accessibility
- * Allows keyboard users to skip directly to main content
- */
 export default function SkipLink() {
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();

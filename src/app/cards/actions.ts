@@ -10,9 +10,8 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma';
 import { normalizePlayerLabel } from '@/lib/household-players';
 
-// Define schema for input validation
 const deleteCardSchema = z.object({
-  cardId: z.string().cuid(), // Ensure it's a valid CUID
+  cardId: z.string().cuid(),
 });
 
 const updatePlayerLabelSchema = z.object({
@@ -82,11 +81,10 @@ export async function deleteCardAction(formData: FormData) {
   const { cardId } = parseResult.data;
 
   try {
-    // Verify the card belongs to the current user before deleting
     const card = await prisma.creditCard.findUnique({
       where: {
         id: cardId,
-        userId: session.user.id, // Ensure user owns the card
+        userId: session.user.id,
       },
     });
 
@@ -144,7 +142,6 @@ export async function deleteCardAction(formData: FormData) {
 
   } catch (error) {
     console.error("Error deleting card:", error);
-    // Check for specific Prisma errors if needed (e.g., foreign key constraints if cascading isn't set up)
     return { success: false, error: 'Failed to delete card.' };
   }
 } 

@@ -163,7 +163,6 @@ export async function POST(request: Request) {
 
     try {
       importData = JSON.parse(text);
-      // Basic validation
       if (!importData || !['1.0.0', '1.1.0'].includes(importData.version) || !Array.isArray(importData.userCards)) {
         throw new Error('Invalid JSON structure or version');
       }
@@ -264,13 +263,11 @@ export async function POST(request: Request) {
       } catch (cardError: unknown) {
         console.error('Error processing card entry:', cardError);
         errorCount++;
-        // Type check for error message access
         const message = cardError instanceof Error ? cardError.message : `Unknown error processing card: ${cardEntry.predefinedCardName}`;
         errors.push(message);
       }
     }
 
-    // Revalidate paths if any cards were successfully imported
     if (importedCount > 0) {
         console.log('Import successful, revalidating paths...')
         revalidatePath('/');
@@ -286,7 +283,6 @@ export async function POST(request: Request) {
 
   } catch (error: unknown) {
     console.error('Import endpoint error:', error);
-    // Type check for error message access
     const message = error instanceof Error ? error.message : 'Error importing data';
     return NextResponse.json({ message }, { status: 500 });
   }

@@ -77,7 +77,6 @@ export default function DataManagementClient() {
         </p>
       </div>
 
-      {/* Export Section */}
       <div className="mb-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-gray-100">Export Your Data</h2>
         <p className="text-gray-600 dark:text-gray-300 mb-4">
@@ -88,7 +87,6 @@ export default function DataManagementClient() {
         </Button>
       </div>
 
-      {/* Import Section */}
       <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-gray-100">Import Data</h2>
         <p className="text-gray-600 dark:text-gray-300 mb-4">

@@ -6,7 +6,6 @@ import { prisma } from '@/lib/prisma';
 import { sendEmail } from '@/lib/email';
 import { fetchEffectiveBenefitStatuses } from '@/lib/effective-benefit';
 
-// --- Mocks ---
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findMany: jest.fn(), update: jest.fn() },
@@ -33,7 +32,6 @@ jest.mock('next/server', () => ({
   },
 }));
 
-// Helper to create UTC dates
 const utcDate = (year: number, month: number, day: number, hours = 0, minutes = 0, seconds = 0, ms = 0) => 
   new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds, ms));
 
@@ -41,12 +39,12 @@ describe('/api/cron/send-notifications', () => {
   let consoleLogSpy: jest.SpyInstance;
   let consoleErrorSpy: jest.SpyInstance;
   let consoleWarnSpy: jest.SpyInstance;
-  let originalProcessEnv: NodeJS.ProcessEnv; // For backing up and restoring process.env
+  let originalProcessEnv: NodeJS.ProcessEnv;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    originalProcessEnv = { ...process.env }; // Backup process.env
-    process.env.NEXTAUTH_URL = 'http://localhost:3000'; // For email link
+    originalProcessEnv = { ...process.env };
+    process.env.NEXTAUTH_URL = 'http://localhost:3000';
 
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -56,19 +54,18 @@ describe('/api/cron/send-notifications', () => {
     (fetchEffectiveBenefitStatuses as jest.Mock).mockResolvedValue([]);
     (prisma.loyaltyAccount.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.loyaltyCertificate.findMany as jest.Mock).mockResolvedValue([]);
-    (sendEmail as jest.Mock).mockResolvedValue(true); // Default successful email send
+    (sendEmail as jest.Mock).mockResolvedValue(true);
     (NextResponse.json as jest.Mock).mockClear();
   });
 
   afterEach(() => {
-    process.env = originalProcessEnv; // Restore process.env
+    process.env = originalProcessEnv;
     consoleLogSpy.mockRestore();
     consoleErrorSpy.mockRestore();
     consoleWarnSpy.mockRestore();
     jest.useRealTimers();
   });
 
-  // --- Authorization Tests ---
   const authTestCases = [ {methodName: 'GET', handler: GET}, {methodName: 'POST', handler: POST} ];
   authTestCases.forEach(({methodName, handler}) => {
     describe(`${methodName} Authorization`, () => {
@@ -93,10 +90,9 @@ describe('/api/cron/send-notifications', () => {
     });
   });
 
-  // --- Tests for runSendNotificationsLogic (via authorized GET) ---
   describe('runSendNotificationsLogic (via authorized GET)', () => {
     beforeEach(() => {
-        process.env.CRON_SECRET = 'test-secret'; // Ensure authorized
+        process.env.CRON_SECRET = 'test-secret';
     });
     const createMockReq = (urlParams = '') => new Request(`http://localhost/api/cron/send-notifications${urlParams}`, { 
         headers: { 'authorization': 'Bearer test-secret' } 
@@ -467,19 +463,16 @@ describe('/api/cron/send-notifications', () => {
     });
 
     it('should use mockDate from query params in non-production', async () => {
-        // const originalNodeEnv = process.env.NODE_ENV; // This is not needed as jest.replaceProperty handles cleanup
-        // Use jest.replaceProperty for all env changes to ensure proper restoration
         jest.replaceProperty(process, 'env', { 
-            ...process.env, // Start with a clean slate of original env
+            ...process.env,
             NODE_ENV: 'development', 
-            CRON_SECRET: 'test-secret', // Ensure it's authorized
+            CRON_SECRET: 'test-secret',
             NEXTAUTH_URL: process.env.NEXTAUTH_URL || 'http://localhost:3000' 
         });
         
-        // Clear consoleLogSpy *after* env setup and before the action that logs
         consoleLogSpy.mockClear(); 
 
-        const mockDateParam = utcDate(2024, 1, 10, 14, 0, 0); // Feb 10, 2024, 2 PM UTC
+        const mockDateParam = utcDate(2024, 1, 10, 14, 0, 0);
         const queryMockDateStart = utcDate(2024, 1, 10); // Route logic will set to 00:00:00
 
         (prisma.user.findMany as jest.Mock).mockResolvedValueOnce([mockUser({id: 'user-mockdate'})]);
@@ -525,7 +518,6 @@ describe('/api/cron/send-notifications', () => {
     it('should return 500 if prisma.user.findMany fails', async () => {
         (prisma.user.findMany as jest.Mock).mockRejectedValueOnce(new Error('User query failed'));
         
-        // Clear consoleErrorSpy before the action that's expected to log an error
         consoleErrorSpy.mockClear();
 
         await GET(createMockReq());
@@ -536,8 +528,6 @@ describe('/api/cron/send-notifications', () => {
             { status: 500 }
         );
     });
-
-    // More detailed tests for logic will follow
   });
 
 }); 

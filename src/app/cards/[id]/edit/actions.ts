@@ -11,7 +11,6 @@ import { validateCardDigits } from '@/lib/cardDisplayUtils';
 import { parseDateInput } from '@/lib/card-lifecycle';
 import { normalizePlayerLabel } from '@/lib/household-players';
 
-// Define schema for input validation
 const updateCardSchema = z.object({
   cardId: z.string().cuid(),
   nickname: z.string().optional(),
@@ -93,11 +92,10 @@ export async function updateCardAction(formData: FormData) {
   const processedLifecycleStatus = lifecycleStatus || 'ACTIVE';
 
   try {
-    // Verify the card belongs to the current user
     const existingCard = await prisma.creditCard.findUnique({
       where: {
         id: cardId,
-        userId: session.user.id, // Ensure user owns the card
+        userId: session.user.id,
       },
     });
 
@@ -105,13 +103,11 @@ export async function updateCardAction(formData: FormData) {
       return { success: false, error: 'Card not found or you do not have permission to edit it.' };
     }
 
-    // Process nickname
     let processedNickname: string | null = null;
     if (nickname && nickname.trim()) {
       processedNickname = nickname.trim();
     }
 
-    // Validate last digits if provided (dynamic for AMEX vs other cards)
     let processedLastFourDigits: string | null = null;
     if (lastFourDigits && lastFourDigits.trim()) {
       const validation = validateCardDigits(lastFourDigits, existingCard.issuer);
@@ -121,7 +117,6 @@ export async function updateCardAction(formData: FormData) {
       processedLastFourDigits = lastFourDigits.trim();
     }
 
-    // Process opened date
     let processedOpenedDate: Date | null = existingCard.openedDate;
     if (openedMonth && openedYear) {
       const month = parseInt(openedMonth, 10);
@@ -134,7 +129,6 @@ export async function updateCardAction(formData: FormData) {
     } else if (openedMonth || openedYear) {
       return { success: false, error: 'Please provide both month and year or leave both blank.' };
     } else if (!openedMonth && !openedYear) {
-      // If both are empty, clear the opened date
       processedOpenedDate = null;
     }
 
@@ -224,7 +218,6 @@ export async function updateCardAction(formData: FormData) {
       ...eventCreates.map((data) => prisma.creditCardEvent.create({ data })),
     ]);
 
-    // Revalidate relevant paths
     revalidatePath('/cards');
     revalidatePath('/cards/calendar');
     revalidatePath('/');

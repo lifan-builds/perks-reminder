@@ -135,7 +135,6 @@ export default async function SettingsPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader title="Settings" description="Manage your account preferences and data." />
 
-      {/* Account and Access */}
       <div className="mb-8 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <div className="mb-5 flex items-center gap-2">
           <SparklesIcon className="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -195,7 +194,6 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* Settings Grid */}
       <div className="space-y-4 mb-8">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           Preferences
@@ -207,7 +205,6 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* Quick Actions */}
       <div className="space-y-4">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           Quick Actions
@@ -226,7 +223,6 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      {/* Privacy Notice */}
       <div className="mt-12 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="h-5 w-5 text-gray-400 flex-shrink-0 mt-0.5" />

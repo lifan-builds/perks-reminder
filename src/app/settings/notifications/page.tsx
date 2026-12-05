@@ -4,8 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { updateNotificationSettingsAction } from './actions'; // Import the server action
-import NotificationSettingsForm from './NotificationSettingsForm'; // New client component
+import { updateNotificationSettingsAction } from './actions';
+import NotificationSettingsForm from './NotificationSettingsForm';
 import PageHeader from '@/components/ui/PageHeader';
 
 export default async function NotificationSettingsPage() {
@@ -14,7 +14,6 @@ export default async function NotificationSettingsPage() {
     redirect('/api/auth/signin?callbackUrl=/settings/notifications');
   }
 
-  // Fetch current user settings
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
@@ -27,7 +26,6 @@ export default async function NotificationSettingsPage() {
   });
 
   if (!user) {
-    // Should not happen if session is valid, but good practice
     throw new Error('User not found.');
   }
 
@@ -43,7 +41,6 @@ export default async function NotificationSettingsPage() {
         updateAction={updateNotificationSettingsAction}
       />
 
-      {/* Additional Settings Section */}
       <div className="mt-8 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-white">Additional Settings</h2>
         <div className="space-y-4">

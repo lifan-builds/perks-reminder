@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-/**
- * Navbar tests
- */
 
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';

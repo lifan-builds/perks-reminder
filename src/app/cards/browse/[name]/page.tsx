@@ -52,7 +52,6 @@ export async function generateStaticParams() {
   }));
 }
 
-// Issuer URLs mapping
 const issuerUrls: Record<string, string> = {
   'American Express': 'https://www.americanexpress.com/us/credit-cards/',
   'Chase': 'https://creditcards.chase.com/',
@@ -76,7 +75,6 @@ export default async function CardDetailPage({ params }: PageProps) {
 
   const relatedCards = getPublicStaticRelatedCards(card, 4);
 
-  // Calculate total annual value
   const totalAnnualValue = card.benefits.reduce((total, benefit) => {
     return total + calculateAnnualBenefitValue(benefit.maxAmount, benefit.frequency, benefit.fixedCycleDurationMonths);
   }, 0);
@@ -111,7 +109,6 @@ export default async function CardDetailPage({ params }: PageProps) {
     description: `Track ${card.name} benefits including ${card.benefits.length} recurring credits and perks.`,
   };
 
-  // Group benefits by category
   const benefitsByCategory = card.benefits.reduce((acc, benefit) => {
     if (!acc[benefit.category]) {
       acc[benefit.category] = [];
@@ -130,7 +127,6 @@ export default async function CardDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(cardJsonLd) }}
       />
-      {/* Breadcrumb */}
       <nav className="mb-8 flex items-center text-sm text-gray-600 dark:text-gray-400">
         <Link href="/cards/browse" className="hover:text-blue-600 dark:hover:text-blue-400">
           Browse Cards
@@ -141,7 +137,6 @@ export default async function CardDetailPage({ params }: PageProps) {
         <span className="text-gray-900 dark:text-white">{card.name}</span>
       </nav>
 
-      {/* Card Header */}
       <div className="mb-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <div className="md:flex">
           <div className="md:w-1/3">
@@ -155,7 +150,6 @@ export default async function CardDetailPage({ params }: PageProps) {
             />
           </div>
 
-          {/* Card Info */}
           <div className="md:w-2/3 p-6 md:p-8">
             <div className="flex items-start justify-between mb-4">
               <div>
@@ -169,7 +163,6 @@ export default async function CardDetailPage({ params }: PageProps) {
               </span>
             </div>
 
-            {/* Value Stats */}
             <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-center dark:border-gray-700 dark:bg-gray-900/40">
                 <div className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -191,7 +184,6 @@ export default async function CardDetailPage({ params }: PageProps) {
               </div>
             </div>
 
-            {/* External Links */}
             <div className="flex flex-wrap gap-3">
               {issuerUrls[card.issuer] && (
                 <a
@@ -233,7 +225,6 @@ export default async function CardDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Benefits Section */}
       <div className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
           Card Benefits
@@ -305,7 +296,6 @@ export default async function CardDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Related Cards */}
       {relatedCards.length > 0 && (
         <div className="mb-12">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
@@ -343,7 +333,6 @@ export default async function CardDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* CTA */}
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-8 text-center dark:border-blue-800 dark:bg-blue-950/20">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
           Track Your {card.name} Benefits

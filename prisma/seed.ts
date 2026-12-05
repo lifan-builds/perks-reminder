@@ -38,7 +38,6 @@ async function main() {
   });
   console.log(JSON.stringify(catalogReport));
 
-  // === Seed Benefit Usage Ways ===
   console.log('Seeding benefit usage ways...');
 
 
@@ -90,7 +89,6 @@ async function main() {
   }
   console.log(`✅ Linked ${linkedUsageWays} predefined benefits to usage ways.`);
 
-  // --- Seed Loyalty Programs (with and without expiration) ---
   console.log('Seeding loyalty programs...');
 
   const loyaltyPrograms = [

@@ -37,7 +37,6 @@ export default async function LoyaltyPage() {
     redirect(await getSignInRedirect());
   }
 
-  // Fetch user's loyalty accounts and all programs in parallel
   const [userLoyaltyAccounts, allPrograms] = await Promise.all([
     prisma.loyaltyAccount.findMany({
       where: { userId: session.user.id },

@@ -53,7 +53,6 @@ async function loadOwnedStatusForTransition(
   };
 }
 
-// Validation schema for custom benefit creation
 const benefitCategorySchema = z.enum([
   'Travel',
   'Dining',
@@ -80,12 +79,11 @@ const deleteCustomBenefitSchema = z.object({
 export async function toggleBenefitStatusAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
-    // Should ideally not happen if page requires login, but good practice
     throw new Error('User not authenticated.');
   }
 
   const benefitStatusId = formData.get('benefitStatusId') as string;
-  const currentIsCompleted = formData.get('isCompleted') === 'true'; // Get current status from form
+  const currentIsCompleted = formData.get('isCompleted') === 'true';
 
   if (!benefitStatusId) {
     throw new Error('Benefit Status ID is missing.');
@@ -94,7 +92,6 @@ export async function toggleBenefitStatusAction(formData: FormData) {
   const newIsCompleted = !currentIsCompleted;
 
   try {
-    // Fetch the status with its benefit to get maxAmount
     const existingStatus = await loadOwnedStatusForTransition(
       session.user.id,
       benefitStatusId
@@ -109,7 +106,7 @@ export async function toggleBenefitStatusAction(formData: FormData) {
     const updatedStatus = await prisma.benefitStatus.updateMany({
       where: {
         id: benefitStatusId,
-        userId: session.user.id, // Ensure user owns this status record
+        userId: session.user.id,
       },
       data: {
         isCompleted: transition.isCompleted,
@@ -120,29 +117,20 @@ export async function toggleBenefitStatusAction(formData: FormData) {
     });
 
     if (updatedStatus.count === 0) {
-      // This means either the ID was wrong or the user didn't own it
       throw new Error('Benefit status not found or permission denied.');
     }
 
     console.log(`Benefit status ${benefitStatusId} toggled to ${newIsCompleted} with usedAmount ${transition.usedAmount}`);
 
-    // Revalidate the benefits page and dashboard to show the change
     revalidatePath('/benefits');
     revalidatePath('/');
 
   } catch (error) {
     console.error('Error toggling benefit status:', error);
-    // Consider returning a more user-friendly error
     throw new Error('Failed to update benefit status.');
   }
-
-  // No redirect needed, revalidation handles the UI update
 }
 
-/**
- * Add a partial amount to a benefit's usedAmount.
- * If the total reaches maxAmount, the benefit is automatically marked complete.
- */
 export async function addPartialCompletionAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -162,7 +150,6 @@ export async function addPartialCompletionAction(formData: FormData) {
   }
 
   try {
-    // Fetch the existing status with benefit details
     const existingStatus = await loadOwnedStatusForTransition(
       session.user.id,
       benefitStatusId
@@ -205,9 +192,6 @@ export async function addPartialCompletionAction(formData: FormData) {
   }
 }
 
-/**
- * Mark a benefit as fully complete (sets usedAmount to maxAmount).
- */
 export async function markFullCompletionAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -221,7 +205,6 @@ export async function markFullCompletionAction(formData: FormData) {
   }
 
   try {
-    // Fetch the status with benefit to get maxAmount
     const existingStatus = await loadOwnedStatusForTransition(
       session.user.id,
       benefitStatusId
@@ -304,7 +287,6 @@ export async function batchCompleteBenefitsByCategoryAction(category: string, be
 
     console.log(`Batch completed ${eligibleStatuses.length} benefits in category: ${category}`);
 
-    // Revalidate the benefits page to show the changes
     revalidatePath('/benefits');
 
     return { success: true, updatedCount: eligibleStatuses.length };
@@ -315,11 +297,6 @@ export async function batchCompleteBenefitsByCategoryAction(category: string, be
   }
 }
 
-// ==================== CUSTOM BENEFIT ACTIONS ====================
-
-/**
- * Create a new standalone custom benefit (not tied to a credit card)
- */
 export async function createCustomBenefitAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -328,7 +305,6 @@ export async function createCustomBenefitAction(formData: FormData) {
 
   const userId = session.user.id;
 
-  // Parse form data
   const description = formData.get('description') as string;
   const category = formData.get('category') as string;
   const maxAmountStr = formData.get('maxAmount') as string;
@@ -336,7 +312,6 @@ export async function createCustomBenefitAction(formData: FormData) {
   const startDateStr = formData.get('startDate') as string;
   const creditCardIdValue = formData.get('creditCardId');
 
-  // Validate input
   const parseResult = customBenefitSchema.safeParse({
     description,
     category,
@@ -422,9 +397,6 @@ export async function createCustomBenefitAction(formData: FormData) {
   redirect('/benefits');
 }
 
-/**
- * Delete a custom benefit and all its status records
- */
 export async function deleteCustomBenefitAction(formData: FormData) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {

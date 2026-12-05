@@ -54,7 +54,6 @@ export default function AddCustomBenefitPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      {/* Header */}
       <div className="mb-8">
         <Link 
           href="/benefits" 
@@ -79,17 +78,14 @@ export default function AddCustomBenefitPage() {
         </div>
       </div>
 
-      {/* Error Message */}
       {error && (
         <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         </div>
       )}
 
-      {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 space-y-6">
-          {/* Description */}
           <div>
             <label 
               htmlFor="description" 
@@ -111,7 +107,6 @@ export default function AddCustomBenefitPage() {
             </p>
           </div>
 
-          {/* Category */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Category *
@@ -142,7 +137,6 @@ export default function AddCustomBenefitPage() {
             <input type="hidden" name="category" value={selectedCategory} required />
           </div>
 
-          {/* Value */}
           <div>
             <label 
               htmlFor="maxAmount" 
@@ -170,7 +164,6 @@ export default function AddCustomBenefitPage() {
             </p>
           </div>
 
-          {/* Frequency */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Frequency *
@@ -221,7 +214,6 @@ export default function AddCustomBenefitPage() {
             </div>
           </div>
 
-          {/* Start Date */}
           <div>
             <label 
               htmlFor="startDate" 
@@ -242,7 +234,6 @@ export default function AddCustomBenefitPage() {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-3">
           <Link
             href="/benefits"
@@ -275,7 +266,6 @@ export default function AddCustomBenefitPage() {
         </div>
       </form>
 
-      {/* Help Text */}
       <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
         <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-2">
           What are custom benefits?

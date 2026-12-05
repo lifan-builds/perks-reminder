@@ -21,7 +21,7 @@ export async function GET(
     const card = await prisma.creditCard.findFirst({
       where: {
         id: id,
-        userId: session.user.id // Ensure user owns the card
+        userId: session.user.id
       },
       select: {
         id: true,

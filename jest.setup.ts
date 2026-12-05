@@ -27,12 +27,10 @@ jest.mock('@auth/prisma-adapter', () => ({
   })),
 }));
 
-// Mock next-auth session functions
 jest.mock('next-auth/next', () => ({
   getServerSession: jest.fn(),
 }));
 
-// Mock Prisma client globally
 jest.mock('@/lib/prisma', () => {
   const prisma: any = {
     benefitStatus: {
@@ -128,13 +126,11 @@ jest.mock('@/lib/prisma', () => {
   return { prisma };
 });
 
-// Mock Vercel Analytics
 jest.mock('@vercel/analytics', () => ({
   Analytics: () => null,
   track: jest.fn(),
 }));
 
-// Mock Next.js navigation hooks
 jest.mock('next/navigation', () => ({
   useRouter: () => ({
     push: jest.fn(),
@@ -149,14 +145,12 @@ jest.mock('next/navigation', () => ({
   redirect: jest.fn(),
 }));
 
-// Mock Next.js cache functions
 jest.mock('next/cache', () => ({
   revalidatePath: jest.fn(),
   revalidateTag: jest.fn(),
   unstable_cache: jest.fn(),
 }));
 
-// Global test environment setup
 global.fetch = jest.fn();
 
 function copyHeaders(target: Map<string, string>, headers: any) {
@@ -192,7 +186,6 @@ function createMockHeaders(init?: any): Map<string, string> & { append(key: stri
   return headers;
 }
 
-// Mock Next.js Request and Response objects for API tests
 global.Request = class Request {
   private _url: string;
   method: string;
@@ -238,10 +231,8 @@ global.Response = class Response {
   }
 } as any;
 
-// Silence console.log/error during tests unless explicitly testing them
 const originalConsole = { ...console };
 beforeEach(() => {
-  // Silence console output unless NODE_ENV=test-verbose
   if (process.env.NODE_ENV !== 'development') {
     jest.spyOn(console, 'log').mockImplementation(() => {});
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -250,6 +241,5 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Restore console
   Object.assign(console, originalConsole);
 });

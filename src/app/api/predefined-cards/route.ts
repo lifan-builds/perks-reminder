@@ -5,7 +5,6 @@ import { NextResponse } from 'next/server';
 
 export const revalidate = 86400;
 
-// GET handler to fetch all predefined cards
 export async function GET() {
   try {
     const cards = getPublicStaticCards().map((card) => {
