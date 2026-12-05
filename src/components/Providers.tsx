@@ -36,6 +36,17 @@ function SessionHintSync({
   const [hydratedSession, setHydratedSession] = useState<Session | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.pathname === '/' && url.searchParams.has('signed_in')) {
+      url.searchParams.delete('signed_in');
+      const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, '', cleanUrl || '/');
+      void fetch('/', { cache: 'reload', credentials: 'same-origin' }).catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
     if (initialSession !== undefined || hydratedSession || !hasClientSessionHint()) return;
     let cancelled = false;
     getSession({ broadcast: false })

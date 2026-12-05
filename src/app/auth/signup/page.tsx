@@ -65,6 +65,8 @@ function SignUpContent() {
     }
   };
 
+  const oauthCallbackUrl = callbackUrl === '/' ? '/?signed_in=1' : callbackUrl;
+
   return (
     <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
       <div className="document-frame rounded-2xl p-6 sm:p-8">
@@ -104,7 +106,7 @@ function SignUpContent() {
         <div className="mt-6 grid grid-cols-1 gap-2.5">
           <button
             type="button"
-            onClick={() => signIn('google', { callbackUrl })}
+            onClick={() => signIn('google', { callbackUrl: oauthCallbackUrl })}
             className="inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -118,7 +120,7 @@ function SignUpContent() {
 
           <button
             type="button"
-            onClick={() => signIn('github', { callbackUrl })}
+            onClick={() => signIn('github', { callbackUrl: oauthCallbackUrl })}
             className="inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
           >
             <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">

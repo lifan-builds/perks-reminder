@@ -53,7 +53,9 @@ function SignInContent() {
 
   const handleOAuthSignIn = (provider: 'google' | 'github') => {
     setOauthLoading(provider);
-    signIn(provider, { callbackUrl });
+    // Bypass any browser-cached anonymous `/` landing response immediately after OAuth.
+    const oauthCallbackUrl = callbackUrl === '/' ? '/?signed_in=1' : callbackUrl;
+    signIn(provider, { callbackUrl: oauthCallbackUrl });
   };
 
   const displayError = formError || (error ? getErrorMessage(error) : '');
