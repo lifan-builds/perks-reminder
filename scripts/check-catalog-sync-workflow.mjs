@@ -10,6 +10,7 @@ const requiredFragments = [
   "push:",
   "branches:",
   "- main",
+  "cancel-in-progress: false",
   "src/lib/static-catalog.ts",
   "src/lib/catalog/**",
   "scripts/sync-global-catalog.ts",
