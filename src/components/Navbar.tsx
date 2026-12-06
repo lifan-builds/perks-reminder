@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react';
 import { useState } from 'react';
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import { useLandingViewMode } from '@/lib/landing-view-mode';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -17,9 +18,9 @@ interface NavItem {
 }
 
 const SIGNED_OUT_NAV: NavItem[] = [
-  { name: 'Tools', href: '/#tools' },
+  { name: '14 Tools', href: '/#tools' },
   { name: 'Local & Web', href: '/#modes' },
-  { name: 'onboarding.md', href: '/onboarding.md', staticFile: true },
+  { name: '/onboarding.md', href: '/onboarding.md', staticFile: true },
 ];
 
 const SIGNED_IN_NAV: NavItem[] = [
@@ -73,9 +74,18 @@ const Navbar = () => {
   const { data: session } = useSession();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [landingViewMode, setLandingViewMode] = useLandingViewMode();
 
   const navigation = session ? SIGNED_IN_NAV : SIGNED_OUT_NAV;
+  const showLandingModeToggle = !session && (pathname === '/' || pathname === '/landing');
   const signOutCallbackUrl = '/';
+
+  const handleReturnToHumanLanding = () => {
+    setIsMobileMenuOpen(false);
+    if (showLandingModeToggle && landingViewMode !== 'human') {
+      setLandingViewMode('human');
+    }
+  };
 
   const handleSignOut = async () => {
     if (isSigningOut) return;
@@ -112,14 +122,15 @@ const Navbar = () => {
     <header role="banner" className="sticky top-0 z-40 border-b border-border bg-background">
       <nav role="navigation" aria-label="Main navigation">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-6">
+          <div className="flex h-14 items-center justify-between gap-2 sm:gap-4">
+            <div className="flex min-w-0 items-center gap-4 lg:gap-6">
               <Link
                 href="/"
-                className="flex min-w-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-85"
+                onClick={handleReturnToHumanLanding}
+                className="flex min-w-0 items-center gap-2 text-foreground transition-opacity hover:opacity-85 sm:gap-2.5"
               >
                 <TensegrityMark />
-                <span className="font-display truncate text-[1.02rem] font-semibold tracking-tight">
+                <span className="font-display truncate text-[0.9375rem] font-semibold tracking-tight sm:text-[1.02rem]">
                   Perks Reminder
                 </span>
               </Link>
@@ -156,7 +167,7 @@ const Navbar = () => {
                       href={item.href}
                       aria-current={isActive ? 'page' : undefined}
                       className={linkClass}
-                      onClick={() => setIsMobileMenuOpen(false)}
+                      onClick={handleReturnToHumanLanding}
                     >
                       {isActive && (
                         <span className="tensegrity-node tensegrity-node-active" aria-hidden="true" />
@@ -168,7 +179,58 @@ const Navbar = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              {showLandingModeToggle && (
+                <div
+                  role="group"
+                  aria-label="Page representation mode"
+                  className="inline-flex h-9 items-center rounded-[2px] border border-border bg-card p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={landingViewMode === 'human'}
+                    onClick={() => setLandingViewMode('human')}
+                    className={cn(
+                      'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[1px] px-2 text-[0.72rem] font-semibold transition-colors sm:px-2.5 sm:text-xs',
+                      landingViewMode === 'human'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'tensegrity-node hidden sm:inline-block',
+                        landingViewMode === 'human' && 'tensegrity-node-active',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span>Human</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={landingViewMode === 'agent'}
+                    onClick={() => setLandingViewMode('agent')}
+                    className={cn(
+                      'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[1px] px-2 font-mono text-[0.72rem] font-semibold transition-colors sm:px-2.5 sm:text-xs',
+                      landingViewMode === 'agent'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'tensegrity-node hidden sm:inline-block',
+                        landingViewMode === 'agent' && 'tensegrity-node-active',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <span className="sr-only sm:not-sr-only">Agent&nbsp;</span>.md
+                    </span>
+                  </button>
+                </div>
+              )}
+
               <div className="hidden lg:block">
                 <ThemeToggle />
               </div>
@@ -252,7 +314,7 @@ const Navbar = () => {
                     href={item.href}
                     className={mobileClass}
                     aria-current={isActive ? 'page' : undefined}
-                    onClick={() => setIsMobileMenuOpen(false)}
+                    onClick={handleReturnToHumanLanding}
                     role="menuitem"
                   >
                     {isActive && (

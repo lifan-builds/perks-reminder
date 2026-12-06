@@ -193,12 +193,12 @@ export default function AgentSessionTrace() {
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h2 className="font-display text-2xl leading-tight tracking-tight text-foreground sm:text-3xl">
-            Inspect real agent sessions
+            Inspect an agent session trace
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Your personal agent handles the conversation—remembering cards, flagging closing
-            windows, logging usage, and adding new cards—while every write executes through
-            deterministic MCP and Skill contracts with a single undoable{' '}
+            Illustrative synthetic wallet walkthrough showing how your agent handles the
+            conversation while every write executes through deterministic MCP and Skill contracts
+            with a single undoable{' '}
             <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
               auditId
             </code>
@@ -206,8 +206,13 @@ export default function AgentSessionTrace() {
           </p>
         </div>
 
-        <div className="font-mono text-xs text-muted-foreground">
-          {active.toolBadges.join(' · ')}
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-semibold tracking-wider text-foreground uppercase">
+            <span className="tensegrity-node" aria-hidden="true" />
+            SAMPLE WALLET · SYNTHETIC
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{active.toolBadges.join(' · ')}</span>
         </div>
       </div>
 
@@ -248,7 +253,7 @@ export default function AgentSessionTrace() {
                   <span
                     key={toolName}
                     className={`font-mono text-[0.7rem] ${
-                      selected ? 'font-semibold text-stamp' : 'text-muted-foreground'
+                      selected ? 'font-semibold text-stamp-text' : 'text-muted-foreground'
                     }`}
                   >
                     {toolName}
@@ -291,7 +296,7 @@ export default function AgentSessionTrace() {
         <div className="flex flex-col bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2">
             <span className="field-label">MCP Tool Call</span>
-            <code className="font-mono text-[0.72rem] font-semibold text-stamp">
+            <code className="font-mono text-[0.72rem] font-semibold text-stamp-text">
               {active.toolCallName}
             </code>
           </div>

@@ -717,7 +717,7 @@ export default function BenefitsDisplayClient({
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <PageHeader
         title="Benefits Dashboard"
         description="Prioritize what expires soon, record claimed value, and keep annual fees honest."
@@ -758,7 +758,7 @@ export default function BenefitsDisplayClient({
                 Turn on benefit expiration reminders
               </h2>
               <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                You have <span className="font-mono font-semibold text-stamp tabular-nums">{expiringReminderBenefitCount}</span> benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next <span className="font-mono tabular-nums">{reminderWindowDays}</span> day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
+                You have <span className="font-mono font-semibold text-stamp-text tabular-nums">{expiringReminderBenefitCount}</span> benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next <span className="font-mono tabular-nums">{reminderWindowDays}</span> day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link

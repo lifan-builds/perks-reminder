@@ -170,7 +170,7 @@ export default function DashboardBenefitRow({
               </p>
               <p
                 className={`font-mono text-[11px] font-semibold tabular-nums ${
-                  isExpiringSoon || daysLeft <= 7 ? 'text-stamp' : 'text-muted-foreground'
+                  isExpiringSoon || daysLeft <= 7 ? 'text-stamp-text' : 'text-muted-foreground'
                 }`}
               >
                 {daysLeft} day{daysLeft === 1 ? '' : 's'} left

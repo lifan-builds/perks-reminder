@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Navbar from '../Navbar';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
+import { setLandingViewMode } from '@/lib/landing-view-mode';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn(),
@@ -27,9 +28,11 @@ describe('Navbar', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUsePathname.mockReturnValue('/');
+    setLandingViewMode('human', { syncUrl: false });
+    window.history.replaceState(null, '', '/');
   });
 
-  it('shows agent-first navigation and hides dead signed-in links when signed out', () => {
+  it('shows agent-first navigation, Human | Agent .md toggle on /, and hides dead signed-in links when signed out', () => {
     mockUseSession.mockReturnValue({
       data: null,
       status: 'unauthenticated',
@@ -39,16 +42,38 @@ describe('Navbar', () => {
     render(<Navbar />);
 
     expect(screen.getByRole('link', { name: 'Perks Reminder' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', '/#tools');
+    expect(screen.getByRole('link', { name: '14 Tools' })).toHaveAttribute('href', '/#tools');
     expect(screen.getByRole('link', { name: 'Local & Web' })).toHaveAttribute('href', '/#modes');
-    expect(screen.getByRole('link', { name: 'onboarding.md' })).toHaveAttribute('href', '/onboarding.md');
+    expect(screen.getByRole('link', { name: '/onboarding.md' })).toHaveAttribute('href', '/onboarding.md');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/signin');
+
+    const humanBtn = screen.getByRole('button', { name: 'Human' });
+    const agentBtn = screen.getByRole('button', { name: /agent\s*\.md/i });
+    expect(humanBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(agentBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(agentBtn);
+    expect(agentBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(humanBtn).toHaveAttribute('aria-pressed', 'false');
 
     expect(screen.queryByRole('link', { name: 'Benefits' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Cards' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Agents' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+  });
+
+  it('hides Human | Agent .md toggle on non-landing signed-out routes', () => {
+    mockUsePathname.mockReturnValue('/privacy');
+    mockUseSession.mockReturnValue({
+      data: null,
+      status: 'unauthenticated',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    expect(screen.queryByRole('group', { name: 'Page representation mode' })).not.toBeInTheDocument();
   });
 
   it('shows Operate links for signed-in users without legacy plan badges', () => {
@@ -75,9 +100,10 @@ describe('Navbar', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
 
+    expect(screen.queryByRole('group', { name: 'Page representation mode' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Tools' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'onboarding.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '14 Tools' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '/onboarding.md' })).not.toBeInTheDocument();
     expect(screen.queryByText('Beta Pro')).not.toBeInTheDocument();
     expect(screen.queryByText('Pro')).not.toBeInTheDocument();
   });
@@ -143,9 +169,9 @@ describe('Navbar', () => {
     const mobileMenu = screen.getByRole('menu', { name: 'Mobile navigation menu' });
     expect(mobileMenu).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Tools',
+      '14 Tools',
       'Local & Web',
-      'onboarding.md',
+      '/onboarding.md',
     ]);
   });
 

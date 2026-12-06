@@ -59,7 +59,7 @@ const PHASES: readonly EquilibriumPhase[] = [
 const SAMPLE_NODES: readonly SampleCardNode[] = [
   {
     id: 'plat-10001',
-    code: 'NODE_05',
+    code: 'N05',
     shortLabel: 'PLAT 10001',
     fullName: 'Amex Plat ·····10001',
     playerLabel: 'P1',
@@ -74,7 +74,7 @@ const SAMPLE_NODES: readonly SampleCardNode[] = [
   },
   {
     id: 'plat-20002',
-    code: 'NODE_04',
+    code: 'N04',
     shortLabel: 'PLAT 20002',
     fullName: 'Amex Plat ·····20002',
     playerLabel: 'P2',
@@ -89,7 +89,7 @@ const SAMPLE_NODES: readonly SampleCardNode[] = [
   },
   {
     id: 'sapphire-reserve',
-    code: 'NODE_03',
+    code: 'N03',
     shortLabel: 'SAPPHIRE RES',
     fullName: 'Sapphire Reserve',
     playerLabel: 'P1',
@@ -103,7 +103,7 @@ const SAMPLE_NODES: readonly SampleCardNode[] = [
   },
   {
     id: 'hilton-aspire',
-    code: 'NODE_02',
+    code: 'N02',
     shortLabel: 'ASPIRE',
     fullName: 'Hilton Honors Aspire',
     playerLabel: 'P1',
@@ -117,7 +117,7 @@ const SAMPLE_NODES: readonly SampleCardNode[] = [
   },
   {
     id: 'venture-x',
-    code: 'NODE_01',
+    code: 'N01',
     shortLabel: 'VENTURE X',
     fullName: 'Capital One Venture X',
     playerLabel: 'P2',
@@ -169,40 +169,40 @@ function computeColumnGeometry(
   axisTopY: number;
   axisBottomY: number;
 } {
-  const topAnchorY = lerp(84, 48, extension);
-  const bottomAnchorY = lerp(374, 396, extension);
+  const topAnchorY = lerp(84, 52, extension);
+  const bottomAnchorY = lerp(380, 404, extension);
   const stepY = (bottomAnchorY - topAnchorY) / 4;
 
-  // Alternating tensegrity mast templates inspired by a 3D projected carbon-rod column.
+  // Alternating counter-pitched carbon struts (/ \ / \ /) suspended in pure tension.
   const specs = [
-    // NODE_05 (top): wide upper cantilever diagonal to right apex
-    { ax: 212, bx: 334, tiltCompressed: 22, tiltTaut: 32, shiftX: 3 },
-    // NODE_04: steep central counter-pitched diagonal rod
-    { ax: 202, bx: 274, tiltCompressed: 46, tiltTaut: 64, shiftX: -3 },
-    // NODE_03: broad mid-column cross-stabilizer
-    { ax: 208, bx: 330, tiltCompressed: 24, tiltTaut: 36, shiftX: 4 },
-    // NODE_02: steep lower-mid tensioned diagonal rod
-    { ax: 200, bx: 282, tiltCompressed: 40, tiltTaut: 56, shiftX: -4 },
-    // NODE_01 (base): grounded wide diagonal base strut
-    { ax: 208, bx: 328, tiltCompressed: 20, tiltTaut: 30, shiftX: 2 },
-  ];
+    // N05 (top): wide upper cantilever pitching up-right (/)
+    { ax: 196, bx: 330, tiltCompressed: 28, tiltTaut: 42, shiftX: 3, dir: 1 },
+    // N04: counter-pitched diagonal pitching down-right (\)
+    { ax: 192, bx: 314, tiltCompressed: 32, tiltTaut: 46, shiftX: -3, dir: -1 },
+    // N03: mid-column cross-stabilizer pitching up-right (/)
+    { ax: 204, bx: 332, tiltCompressed: 26, tiltTaut: 40, shiftX: 4, dir: 1 },
+    // N02: lower-mid counter-pitched diagonal pitching down-right (\)
+    { ax: 194, bx: 316, tiltCompressed: 30, tiltTaut: 44, shiftX: -4, dir: -1 },
+    // N01 (base): grounded wide diagonal base strut pitching up-right (/)
+    { ax: 200, bx: 328, tiltCompressed: 24, tiltTaut: 36, shiftX: 2, dir: 1 },
+  ] as const;
 
   const struts: StrutGeometry[] = SAMPLE_NODES.map((node, index) => {
     const spec = specs[index];
     const rescued = node.rescued[phaseId];
     const coverage = Math.min(1.3, rescued / node.annualFee);
-    const localLift = Math.min(1, coverage) * 6;
-    const centerY = topAnchorY + index * stepY - localLift * 0.35;
+    const localLift = Math.min(1, coverage) * 5;
+    const centerY = topAnchorY + index * stepY - localLift * 0.3;
     const halfRise = lerp(spec.tiltCompressed, spec.tiltTaut, extension) * 0.5;
     const xDrift = lerp(0, spec.shiftX, extension);
 
     const a: Point = {
       x: spec.ax + xDrift,
-      y: centerY + halfRise,
+      y: centerY + halfRise * spec.dir,
     };
     const b: Point = {
       x: spec.bx + xDrift,
-      y: centerY - halfRise,
+      y: centerY - halfRise * spec.dir,
     };
 
     return {
@@ -216,8 +216,8 @@ function computeColumnGeometry(
 
   return {
     struts,
-    axisTopY: Math.max(18, topAnchorY - 30),
-    axisBottomY: Math.min(416, bottomAnchorY + 22),
+    axisTopY: Math.max(16, topAnchorY - 30),
+    axisBottomY: Math.min(434, bottomAnchorY + 24),
   };
 }
 
@@ -335,7 +335,7 @@ export default function TensegrityHeroColumn() {
 
   return (
     <div
-      className="tensegrity-panel flex flex-col overflow-hidden"
+      className="tensegrity-panel flex h-full flex-col overflow-hidden"
       data-active={selectedNode ? 'true' : undefined}
     >
       {/* Top instrument control strip */}
@@ -372,9 +372,9 @@ export default function TensegrityHeroColumn() {
       </div>
 
       {/* Main instrument canvas + Equilibrium Readout */}
-      <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-[minmax(0,1fr)_206px] sm:divide-x sm:divide-y-0">
+      <div className="grid flex-1 grid-cols-1 divide-y divide-border sm:grid-cols-[minmax(0,1fr)_212px] sm:divide-x sm:divide-y-0">
         {/* Interactive Tensegrity SVG Column */}
-        <div className="relative bg-card/70 px-2 py-2 sm:px-3">
+        <div className="relative flex items-center justify-center bg-card/70 px-2 py-2.5 sm:px-2.5">
           {/* Corner calibration ticks */}
           <span
             aria-hidden="true"
@@ -394,18 +394,18 @@ export default function TensegrityHeroColumn() {
           />
 
           <svg
-            viewBox="0 0 368 432"
+            viewBox="0 0 348 444"
             role="img"
             aria-label={`Interactive tensegrity force column showing ${activePhase.label}: ${formatUsdSigned(
               walletTotals.rescuedYtd,
             )} rescued against $${walletTotals.annualFees.toLocaleString('en-US')} in annual fees.`}
-            className="mx-auto block h-auto w-full max-w-[390px] select-none"
+            className="mx-auto block h-auto w-full max-w-[410px] select-none"
           >
             {/* Vertical dashed equilibrium axis */}
             <line
-              x1={258}
+              x1={262}
               y1={axisTopY}
-              x2={258}
+              x2={262}
               y2={axisBottomY}
               stroke="var(--stamp)"
               strokeWidth={1.1}
@@ -414,11 +414,11 @@ export default function TensegrityHeroColumn() {
             />
             {/* Top and bottom equilibrium arrowheads */}
             <polygon
-              points={`258,${axisTopY - 7} 254.5,${axisTopY} 261.5,${axisTopY}`}
+              points={`262,${axisTopY - 7} 258.5,${axisTopY} 265.5,${axisTopY}`}
               fill="var(--stamp)"
             />
             <polygon
-              points={`258,${axisBottomY + 7} 254.5,${axisBottomY} 261.5,${axisBottomY}`}
+              points={`262,${axisBottomY + 7} 258.5,${axisBottomY} 265.5,${axisBottomY}`}
               fill="var(--stamp)"
             />
 
@@ -516,13 +516,13 @@ export default function TensegrityHeroColumn() {
                   )}
                   {fullStayTaut && (
                     <line
-                      x1={upper.b.x}
-                      y1={upper.b.y}
-                      x2={lower.b.x}
-                      y2={lower.b.y}
+                      x1={idx % 2 === 0 ? upper.b.x : upper.a.x}
+                      y1={idx % 2 === 0 ? upper.b.y : upper.a.y}
+                      x2={idx % 2 === 0 ? lower.b.x : lower.a.x}
+                      y2={idx % 2 === 0 ? lower.b.y : lower.a.y}
                       stroke="var(--stamp)"
-                      strokeWidth={1.1}
-                      strokeOpacity={0.75}
+                      strokeWidth={1.15}
+                      strokeOpacity={0.78}
                     />
                   )}
                 </g>
@@ -535,7 +535,7 @@ export default function TensegrityHeroColumn() {
                 <line
                   x1={struts[0].a.x}
                   y1={struts[0].a.y}
-                  x2={258}
+                  x2={262}
                   y2={axisTopY + 12}
                   stroke={struts[0].coverage >= 0.4 ? 'var(--stamp)' : 'var(--slack-ash)'}
                   strokeWidth={1.15}
@@ -543,7 +543,7 @@ export default function TensegrityHeroColumn() {
                 <line
                   x1={struts[struts.length - 1].b.x}
                   y1={struts[struts.length - 1].b.y}
-                  x2={258}
+                  x2={262}
                   y2={axisBottomY - 8}
                   stroke={
                     struts[struts.length - 1].coverage >= 0.6
@@ -555,7 +555,7 @@ export default function TensegrityHeroColumn() {
               </g>
             )}
 
-            {/* 5 Diagonal Matte-Carbon Card Struts + Leader-Line Annotations */}
+            {/* 5 Alternating-Pitch Matte-Carbon Card Struts + Leader-Line Annotations */}
             {struts.map((strut) => {
               const { node, a, b, leaderAnchorY, coverage } = strut;
               const isSelected = selectedNodeId === node.id;
@@ -564,8 +564,15 @@ export default function TensegrityHeroColumn() {
               const isBalanced = rescuedVal >= node.annualFee;
 
               // Elbow point for the crisp architectural leader line
-              const elbowX = 166;
-              const labelX = 10;
+              const elbowX = 160;
+              const labelX = 6;
+
+              // Perpendicular unit normal toward upper rod bevel so both / and \ catch light
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const len = Math.hypot(dx, dy) || 1;
+              const nx = (dy / len) * 2.1;
+              const ny = (-dx / len) * 2.1;
 
               return (
                 <g
@@ -596,9 +603,9 @@ export default function TensegrityHeroColumn() {
                   {/* Leader-line annotation text */}
                   <text
                     x={labelX}
-                    y={leaderAnchorY - 4}
-                    fill={isSelected ? 'var(--stamp)' : 'var(--foreground)'}
-                    fontSize="9.5"
+                    y={leaderAnchorY - 5}
+                    fill={isSelected ? 'var(--stamp-text)' : 'var(--foreground)'}
+                    fontSize="11.6"
                     fontWeight={isSelected ? '700' : '600'}
                     fontFamily="var(--font-mono)"
                   >
@@ -606,15 +613,15 @@ export default function TensegrityHeroColumn() {
                   </text>
                   <text
                     x={labelX}
-                    y={leaderAnchorY + 14}
+                    y={leaderAnchorY + 16}
                     fill={
                       isSelected
-                        ? 'var(--stamp)'
+                        ? 'var(--stamp-text)'
                         : isBalanced
                           ? 'var(--visa)'
                           : 'var(--muted-foreground)'
                     }
-                    fontSize="9.2"
+                    fontSize="11"
                     fontWeight="500"
                     fontFamily="var(--font-mono)"
                   >
@@ -651,16 +658,16 @@ export default function TensegrityHeroColumn() {
                     strokeWidth={10.2}
                     strokeLinecap="round"
                   />
-                  {/* Subtle top-edge chamfer sheen */}
+                  {/* Directional top-bevel chamfer sheen perpendicular to rod slope */}
                   <line
-                    x1={a.x}
-                    y1={a.y - 1.6}
-                    x2={b.x}
-                    y2={b.y - 1.6}
+                    x1={a.x + nx}
+                    y1={a.y + ny}
+                    x2={b.x + nx}
+                    y2={b.y + ny}
                     className="stroke-[#4a4a54] dark:stroke-[#8e8e9c]"
                     strokeWidth={1.8}
                     strokeLinecap="round"
-                    strokeOpacity={0.75}
+                    strokeOpacity={0.78}
                   />
                   {/* Active selection precision outline on strut */}
                   {isSelected && (
@@ -716,53 +723,58 @@ export default function TensegrityHeroColumn() {
         {/* Compact Side Equilibrium Readout Pane */}
         <div className="flex flex-col justify-between bg-card">
           <div>
-            <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
-              <div className="min-w-0">
-                <div className="font-mono text-[0.6875rem] font-semibold uppercase tracking-wider text-stamp truncate">
-                  {selectedNode ? `${selectedNode.code} · ${selectedNode.playerLabel}` : activePhase.statusWord}
-                </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-foreground">
-                  {selectedNode ? selectedNode.fullName : 'Equilibrium Readout'}
-                </div>
+            <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="tensegrity-node tensegrity-node-active"
+                  aria-hidden="true"
+                />
+                <span className="font-display truncate text-sm font-bold tracking-wide text-foreground uppercase">
+                  {selectedNode ? selectedNode.shortLabel : activePhase.statusWord}
+                </span>
               </div>
-              {selectedNode && (
+              {selectedNode ? (
                 <button
                   type="button"
                   onClick={() => setSelectedNodeId(null)}
-                  className="shrink-0 cursor-pointer font-mono text-[0.6875rem] text-muted-foreground underline decoration-border hover:text-foreground hover:decoration-stamp"
+                  className="shrink-0 cursor-pointer font-mono text-[0.6875rem] font-medium text-stamp-text underline decoration-stamp/40 hover:decoration-stamp"
                 >
                   All 5
                 </button>
+              ) : (
+                <span className="shrink-0 font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
+                  5 CARDS
+                </span>
               )}
             </div>
 
             {/* 4 Hairline-divided Readout Metrics */}
             <dl className="grid grid-cols-2 divide-y divide-hairline sm:grid-cols-1">
-              <div className="border-r border-hairline px-3.5 py-2.5 sm:border-r-0">
+              <div className="border-r border-hairline px-3.5 py-3 sm:border-r-0">
                 <dt className="field-label">Annual Fees</dt>
                 <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-foreground">
                   -{`$${displayedFees.toLocaleString('en-US')}`}
                 </dd>
               </div>
-              <div className="px-3.5 py-2.5">
+              <div className="px-3.5 py-3">
                 <dt className="field-label">Rescued YTD</dt>
                 <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums text-visa">
                   +{`$${displayedRescued.toLocaleString('en-US')}`}
                 </dd>
               </div>
-              <div className="border-r border-hairline px-3.5 py-2.5 sm:border-r-0">
+              <div className="border-r border-hairline px-3.5 py-3 sm:border-r-0">
                 <dt className="field-label">Net Balance</dt>
                 <dd
                   className={`mt-0.5 font-mono text-base font-semibold tabular-nums ${
-                    displayedNet >= 0 ? 'text-visa' : 'text-stamp'
+                    displayedNet >= 0 ? 'text-visa' : 'text-stamp-text'
                   }`}
                 >
                   {formatUsdSigned(displayedNet)}
                 </dd>
               </div>
-              <div className="px-3.5 py-2.5">
+              <div className="px-3.5 py-3">
                 <dt className="field-label">Active Tool</dt>
-                <dd className="mt-0.5 font-mono text-[0.6875rem] font-medium text-foreground whitespace-nowrap">
+                <dd className="mt-0.5 font-mono text-[0.72rem] leading-4 font-medium text-foreground break-words">
                   {activePhase.activeTool}
                 </dd>
               </div>
@@ -844,7 +856,7 @@ export default function TensegrityHeroColumn() {
               onClick={() => toggleNode(node.id)}
               className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 px-1.5 font-mono text-[0.65rem] whitespace-nowrap transition-colors last:col-span-2 sm:last:col-span-1 ${
                 active
-                  ? 'bg-stamp-wash font-semibold text-stamp'
+                  ? 'bg-stamp-wash font-semibold text-stamp-text'
                   : 'bg-card text-muted-foreground hover:bg-background hover:text-foreground'
               }`}
             >

@@ -148,7 +148,7 @@ function modeBadgeClass(mode: ToolModeBadge): string {
     return 'border-border bg-background text-muted-foreground';
   }
   if (mode === 'Undo') {
-    return 'border-stamp/60 bg-stamp-wash text-stamp';
+    return 'border-stamp/60 bg-stamp-wash text-stamp-text';
   }
   return 'border-foreground/30 bg-primary text-primary-foreground';
 }
@@ -281,7 +281,36 @@ export default function ToolContractSection({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile (< md): stacked single-column contract rows with zero horizontal clipping */}
+          <ul role="list" className="divide-y divide-hairline md:hidden">
+            {filteredTools.map((tool) => (
+              <li key={tool.name} className="px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-foreground break-all">
+                    {tool.name}
+                  </span>
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold ${modeBadgeClass(
+                      tool.mode,
+                    )}`}
+                  >
+                    {tool.mode}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  <span>{tool.purpose}</span>
+                  {tool.idempotent && (
+                    <span className="ml-1.5 inline-block font-mono text-[0.6875rem] text-foreground/75">
+                      [idempotent]
+                    </span>
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop (>= md): 3-column MCP tool specification table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-border bg-background/35">
@@ -358,7 +387,7 @@ export default function ToolContractSection({
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={`Search ${cardCount} cards, ${benefitCount} perks, ${usageGuideCount} guides…`}
-                className="min-h-10 w-full rounded-[2px] border border-border bg-background pr-3 pl-9 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none"
+                className="min-h-10 w-full rounded-[2px] border border-border bg-background pr-3 pl-9 font-mono text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none sm:text-xs"
               />
             </div>
 
@@ -373,7 +402,7 @@ export default function ToolContractSection({
                     onClick={() => setIssuerFilter(issuer)}
                     className={`cursor-pointer rounded-[2px] border px-2 py-1 font-mono text-[0.6875rem] transition-colors ${
                       active
-                        ? 'border-stamp bg-stamp-wash font-semibold text-stamp'
+                        ? 'border-stamp bg-stamp-wash font-semibold text-stamp-text'
                         : 'border-hairline bg-background/60 text-muted-foreground hover:border-foreground/50 hover:text-foreground'
                     }`}
                   >
@@ -400,7 +429,7 @@ export default function ToolContractSection({
                   setSearchQuery('');
                   setIssuerFilter('All');
                 }}
-                className="mt-2 cursor-pointer font-mono text-xs text-stamp underline underline-offset-4"
+                className="mt-2 cursor-pointer font-mono text-xs text-stamp-text underline underline-offset-4"
               >
                 Reset search
               </button>

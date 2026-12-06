@@ -105,35 +105,37 @@ export default function PublicLanding() {
 
       <HumanAgentToggleShell onboardingMarkdown={onboardingMarkdown}>
         {/* First Viewport: Asymmetric Two-Column Tensegrity Stage */}
-        <section className="border-b border-border py-8 sm:py-10 lg:py-12">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-start lg:gap-10">
+        <section className="border-b border-border py-7 sm:py-9 lg:py-10">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:items-stretch lg:gap-10">
             {/* Left Column: Direct display headline + value line + 10-second executable handoff */}
-            <div className="flex flex-col">
-              <h1 className="font-display text-[2.25rem] leading-[1.03] font-bold tracking-[-0.025em] text-foreground uppercase sm:text-[3.125rem] lg:text-[3.375rem]">
-                BALANCE EVERY CARD FEE WITH YOUR AGENT.
-              </h1>
+            <div className="flex flex-col justify-between">
+              <div>
+                <h1 className="font-display text-[2.25rem] leading-[1.03] font-bold tracking-[-0.025em] text-foreground uppercase sm:text-[3.125rem] lg:text-[3.375rem]">
+                  BALANCE EVERY CARD FEE WITH YOUR AGENT.
+                </h1>
 
-              <p className="mt-4 max-w-[62ch] text-base leading-7 text-muted-foreground">
-                The persistent benefit memory and context layer for your personal AI agent. Manual
-                trackers get abandoned and linking bank logins is a non-starter—give your agent
-                deterministic rules, reset clocks, and memory across{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {CARD_COUNT} cards
-                </span>
-                ,{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {BENEFIT_COUNT} statement credits
-                </span>
-                , and{' '}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {USAGE_GUIDE_COUNT} usage guides
-                </span>{' '}
-                via MCP and Skills, stored locally in{' '}
-                <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] text-foreground">
-                  ledger.json
-                </code>{' '}
-                or synced with Web.
-              </p>
+                <p className="mt-4 max-w-[62ch] text-base leading-7 text-muted-foreground">
+                  The persistent benefit memory and context layer for your personal AI agent. Manual
+                  trackers get abandoned and linking bank logins is a non-starter—give your agent
+                  deterministic rules, reset clocks, and memory across{' '}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {CARD_COUNT} cards
+                  </span>
+                  ,{' '}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {BENEFIT_COUNT} statement credits
+                  </span>
+                  , and{' '}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {USAGE_GUIDE_COUNT} usage guides
+                  </span>{' '}
+                  via MCP and Skills, stored locally in{' '}
+                  <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] text-foreground">
+                    ledger.json
+                  </code>{' '}
+                  or synced with Web.
+                </p>
+              </div>
 
               <div className="mt-6">
                 <AgentOnboardingCard showAuthActions />
@@ -141,7 +143,7 @@ export default function PublicLanding() {
             </div>
 
             {/* Right Column: Interactive SVG Tensegrity Force Column */}
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col">
               <TensegrityHeroColumn />
             </div>
           </div>
@@ -294,7 +296,7 @@ export default function PublicLanding() {
                 className="grid grid-cols-1 gap-2 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,1.6fr)] md:items-baseline md:gap-6"
               >
                 <h3 className="text-sm font-semibold text-foreground">{row.title}</h3>
-                <div className="font-mono text-[0.7rem] text-stamp">{row.spec}</div>
+                <div className="font-mono text-[0.7rem] font-medium text-stamp-text">{row.spec}</div>
                 <p className="text-sm leading-6 text-muted-foreground">{row.detail}</p>
               </div>
             ))}

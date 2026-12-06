@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { PERKS_TOOL_NAMES } from '@perks-reminder/core';
 import CliAuthApprovalClient from '@/app/auth/cli/CliAuthApprovalClient';
 import VerifyEmailPage from '@/app/auth/verify-email/page';
+import Navbar from '@/components/Navbar';
 import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
 import PublicLanding from '@/components/home/PublicLanding';
 import WebMcpCatalogBridge from '@/components/home/WebMcpCatalogBridge';
@@ -13,8 +14,23 @@ import {
   AGENT_ONBOARDING_PROMPT,
   CLAUDE_CODE_SETUP_SNIPPET,
 } from '@/lib/agent-onboarding-prompt';
+import { setLandingViewMode } from '@/lib/landing-view-mode';
+
+jest.mock('next-auth/react', () => ({
+  useSession: jest.fn(() => ({
+    data: null,
+    status: 'unauthenticated',
+    update: jest.fn(),
+  })),
+}));
+
+jest.mock('@/components/ui/ThemeToggle', () => ({
+  __esModule: true,
+  default: () => <button type="button">Theme</button>,
+}));
 
 jest.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: jest.fn(() => new URLSearchParams()),
 }));
@@ -22,6 +38,8 @@ jest.mock('next/navigation', () => ({
 describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent experience', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    setLandingViewMode('human', { syncUrl: false });
+    window.history.replaceState(null, '', '/');
   });
 
   it('shows Sign in and Create a new account links preserving /auth/cli callbackUrl when logged out', () => {
@@ -170,7 +188,12 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
       configurable: true,
     });
 
-    render(<PublicLanding />);
+    render(
+      <>
+        <Navbar />
+        <PublicLanding />
+      </>,
+    );
 
     // Direct display H1 + core setup copy
     expect(
@@ -209,7 +232,11 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     fireEvent.click(screen.getByRole('button', { name: /plat 10001/i }));
     expect(screen.getByText('-$895')).toBeInTheDocument();
 
-    // Interactive 3-scenario agent session trace
+    // Interactive 3-scenario agent session trace with synthetic disclosure
+    expect(
+      screen.getByRole('heading', { level: 2, name: /inspect an agent session trace/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sample wallet · synthetic/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /expiring \.ics export & 1-call undo/i }));
     expect(screen.getByText(/compensatingAuditId/i)).toBeInTheDocument();
 
@@ -219,8 +246,8 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     expect(screen.getByText(/zero bank logins or plaid/i)).toBeInTheDocument();
     expect(screen.getByText(/browser-approved \/auth\/cli pats/i)).toBeInTheDocument();
 
-    // Switch Human | Agent .md mode to inspect raw onboarding.md and copy markdown
-    fireEvent.click(screen.getByRole('button', { name: /agent \.md/i }));
+    // Switch Human | Agent .md mode from the single-row Navbar to inspect raw onboarding.md
+    fireEvent.click(screen.getByRole('button', { name: /agent\s*\.md/i }));
     expect(
       screen.getByRole('heading', { level: 1, name: /onboarding\.md/i }),
     ).toBeInTheDocument();

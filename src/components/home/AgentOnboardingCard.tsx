@@ -108,7 +108,7 @@ export default function AgentOnboardingCard({
   return (
     <div
       id="handoff"
-      className="tensegrity-panel overflow-hidden"
+      className="tensegrity-panel flex flex-col overflow-hidden"
       data-active={isCopied ? 'true' : undefined}
     >
       {/* Segmented client tabs */}
@@ -155,15 +155,15 @@ export default function AgentOnboardingCard({
         })}
       </div>
 
-      {/* Active tab body */}
+      {/* Active tab body — flush inside the outer panel, separated only by hairline dividers */}
       <div
         id={tabPanelId}
         role="tabpanel"
         aria-labelledby={activeTabDomId}
-        className={compact ? 'p-4 sm:p-5' : 'p-4 sm:p-5'}
+        className="flex flex-1 flex-col justify-between"
       >
-        <div className="relative rounded-[2px] border border-hairline bg-background/75">
-          <div className="flex items-center justify-between border-b border-hairline px-3 py-1.5 font-mono text-[0.6875rem] text-muted-foreground">
+        <div>
+          <div className="flex items-center justify-between border-b border-hairline bg-background/45 px-4 py-2 font-mono text-[0.6875rem] text-muted-foreground sm:px-5">
             <span>
               {activeTab.kind === 'prompt'
                 ? 'AGENT PROMPT'
@@ -174,62 +174,64 @@ export default function AgentOnboardingCard({
             <span className="tabular-nums">14 TOOLS · MCP + SKILLS</span>
           </div>
           <pre
-            className={`overflow-x-auto whitespace-pre-wrap break-words p-3.5 font-mono text-[0.78rem] leading-[1.6] text-foreground sm:p-4 ${
-              compact ? 'max-h-52' : 'min-h-[8.5rem]'
+            className={`overflow-x-auto whitespace-pre-wrap break-words bg-background/25 px-4 py-4 font-mono text-[0.79rem] leading-[1.62] text-foreground sm:px-5 ${
+              compact ? 'max-h-52' : 'min-h-[8.75rem]'
             }`}
           >
             {activeTab.code}
           </pre>
         </div>
 
-        {/* Action trigger row */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleCopy}
-            data-active={isCopied ? 'true' : undefined}
-            className="tensegrity-btn-primary min-h-10 cursor-pointer px-4"
-          >
-            {isCopied ? (
+        {/* Action trigger row + live status caption */}
+        <div className="border-t border-hairline px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleCopy}
+              data-active={isCopied ? 'true' : undefined}
+              className="tensegrity-btn-primary min-h-10 cursor-pointer px-4"
+            >
+              {isCopied ? (
+                <>
+                  <CheckIcon className="h-4 w-4 text-stamp" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <ClipboardDocumentIcon className="h-4 w-4" aria-hidden="true" />
+                  <span>{activeTab.buttonLabel}</span>
+                </>
+              )}
+            </button>
+
+            {showAuthActions && (
               <>
-                <CheckIcon className="h-4 w-4 text-stamp" aria-hidden="true" />
-                <span>Copied</span>
-              </>
-            ) : (
-              <>
-                <ClipboardDocumentIcon className="h-4 w-4" aria-hidden="true" />
-                <span>{activeTab.buttonLabel}</span>
+                <Link
+                  href="/auth/signin"
+                  className="tensegrity-btn-secondary min-h-10 px-4"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/auth/signup"
+                  className="inline-flex min-h-10 items-center px-1 text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-stamp"
+                >
+                  Create Web account
+                </Link>
               </>
             )}
-          </button>
+          </div>
 
-          {showAuthActions && (
-            <>
-              <Link
-                href="/auth/signin"
-                className="tensegrity-btn-secondary min-h-10 px-4"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/auth/signup"
-                className="inline-flex min-h-10 items-center px-1 text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-stamp"
-              >
-                Create Web account
-              </Link>
-            </>
-          )}
+          {/* Live status caption */}
+          <p
+            aria-live="polite"
+            className={`mt-3 text-xs leading-5 ${
+              isCopied ? 'font-medium text-stamp-text' : 'text-muted-foreground'
+            }`}
+          >
+            {isCopied ? activeTab.copiedHint : activeTab.idleHint}
+          </p>
         </div>
-
-        {/* Live status caption */}
-        <p
-          aria-live="polite"
-          className={`mt-3 text-xs leading-5 ${
-            isCopied ? 'font-medium text-stamp' : 'text-muted-foreground'
-          }`}
-        >
-          {isCopied ? activeTab.copiedHint : activeTab.idleHint}
-        </p>
       </div>
     </div>
   );
