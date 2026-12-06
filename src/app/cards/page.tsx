@@ -173,7 +173,7 @@ function CardItem({
           </span>
         )}
 
-        <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border pt-3 text-xs">
+        <dl className="mt-3.5 grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.45fr)_minmax(0,0.7fr)] gap-2 border-t border-border pt-3 text-xs">
           <div>
             <dt className="text-[11px] font-medium text-muted-foreground">Opened</dt>
             <dd className="mt-1 truncate font-medium tabular-nums text-foreground">
@@ -214,7 +214,7 @@ function CardItem({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-[9px] border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-[9px] border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
               {isPending ? 'Removing' : 'Remove'}
@@ -278,7 +278,7 @@ export default function UserCardsPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <PageHeader title="My Cards" description="Manage every physical card in your wallet and keep duplicates distinct.">
         {!isLoading && !error && (
           <div className="flex flex-wrap gap-2">
@@ -332,7 +332,7 @@ export default function UserCardsPage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-stamp/30 bg-stamp-wash p-5 text-sm text-stamp" role="alert">
+          <div className="rounded-xl border border-stamp/30 bg-stamp-wash p-5 text-sm text-stamp-text" role="alert">
             Error: {error}
           </div>
         )
@@ -414,7 +414,7 @@ export default function UserCardsPage() {
             </div>
             <Link
               href="/benefits"
-              className="text-xs font-medium text-brand hover:underline"
+              className="text-xs font-medium text-brand-text hover:underline"
             >
               Open benefits checklist →
             </Link>

@@ -12,11 +12,15 @@ export interface HeroCopyButtonProps {
 }
 
 async function copyPrompt(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
       await navigator.clipboard.writeText(text);
       return true;
+    } catch {
+      // Fall through to legacy textarea copy below.
     }
+  }
+  try {
     if (typeof document !== 'undefined') {
       const textarea = document.createElement('textarea');
       textarea.value = text;

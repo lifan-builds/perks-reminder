@@ -116,7 +116,7 @@ export default async function SettingsPage() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-4xl py-6">
       <PageHeader title="Settings" description="Manage your account preferences, connected agents, and portable ledger data.">
         <div className="flex flex-wrap gap-2">
           {quickActions.map((action) => (
@@ -201,7 +201,7 @@ export default async function SettingsPage() {
             Your data is stored securely and never shared with third parties. Read our{' '}
             <Link
               href="/privacy"
-              className="font-medium text-brand hover:underline"
+              className="font-medium text-brand-text hover:underline"
             >
               Privacy Policy
             </Link>{' '}

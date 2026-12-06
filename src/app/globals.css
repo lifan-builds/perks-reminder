@@ -23,6 +23,7 @@
   --color-primary: var(--primary);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
+  --color-brand-text: var(--brand-text);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-wash: var(--brand-wash);
   --color-popover-foreground: var(--popover-foreground);
@@ -105,6 +106,7 @@
   --primary-foreground: #ffffff;
   --brand: #0075de;
   --brand-hover: #0063bc;
+  --brand-text: #0075de;
   --brand-foreground: #ffffff;
   --brand-wash: #edf5fd;
   --secondary: #f7f6f3;
@@ -149,6 +151,7 @@
   --primary-foreground: #191919;
   --brand: #0075de;
   --brand-hover: #1a86e8;
+  --brand-text: #5cb0ff;
   --brand-foreground: #ffffff;
   --brand-wash: rgba(59, 158, 255, 0.14);
   --secondary: #262626;
@@ -405,12 +408,12 @@
   .prose p, .prose li { color: color-mix(in srgb, var(--foreground) 86%, var(--muted-foreground)); }
   .prose strong { color: var(--foreground); font-weight: 600; }
   .prose a {
-    color: var(--brand);
+    color: var(--brand-text);
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--brand) 35%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--brand-text) 35%, transparent);
   }
   .prose a:hover {
-    text-decoration-color: var(--brand);
+    text-decoration-color: var(--brand-text);
   }
   .prose ul, .prose ol { padding-left: 1.35em; }
   .prose ul { list-style: disc; }

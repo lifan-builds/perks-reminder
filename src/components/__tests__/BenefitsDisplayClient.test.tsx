@@ -399,4 +399,31 @@ describe('BenefitsDisplayClient', () => {
     expect(screen.getByText('$60.00')).toBeInTheDocument();
     expect(screen.getByText(/\$40\.00 claimed vs \$0\.00 fees/)).toBeInTheDocument();
   });
+
+  it('restoring an ignored benefit directly to AUTO_CLAIM adds claimed value without subtracting Remaining', () => {
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const pastDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const ignored = {
+      ...benefitStatus('ignored-auto', 'Ignored monthly perk', 'MONTHLY'),
+      cycleStartDate: pastDate,
+      cycleEndDate: futureDate,
+      trackingMode: 'IGNORE' as const,
+    };
+
+    render(
+      <BenefitsDisplayClient
+        {...defaultProps}
+        ignoredBenefits={[ignored]}
+        totalUnusedValue={200}
+        totalUsedValue={50}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Ignored \(1\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Auto claim' }));
+
+    expect(screen.getByText('$200.00')).toBeInTheDocument();
+    expect(screen.getByText('$150.00')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Claimed \(1\)/i })).toBeInTheDocument();
+  });
 });

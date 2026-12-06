@@ -234,4 +234,37 @@ describe('Navbar', () => {
       global.fetch = originalFetch;
     }
   });
+
+  it('keeps signed-in navigation without flashing Sign in while session is loading', () => {
+    mockUsePathname.mockReturnValue('/settings');
+    mockUseSession.mockReturnValue({
+      data: null,
+      status: 'loading',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    expect(screen.getByRole('link', { name: 'Benefits' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument();
+  });
+
+  it('returns to Human landing mode when clicking desktop Get started from Agent .md mode', () => {
+    mockUsePathname.mockReturnValue('/');
+    mockUseSession.mockReturnValue({
+      data: null,
+      status: 'unauthenticated',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    fireEvent.click(screen.getByRole('button', { name: /agent\s*\.md/i }));
+    expect(screen.getByRole('button', { name: /agent\s*\.md/i })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Get started' }));
+    expect(screen.getByRole('button', { name: 'Human' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
@@ -13,6 +14,12 @@ import {
 import OAuthAuthorizeClient, { type OAuthAuthorizeView } from './OAuthAuthorizeClient';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Connect AI Assistant',
+  description: 'Authorize a cloud AI assistant to connect with Perks Reminder via Remote MCP.',
+  robots: { index: false, follow: false },
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

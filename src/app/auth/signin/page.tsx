@@ -64,7 +64,7 @@ function SignInContent() {
   const displayError = formError || (error ? getErrorMessage(error) : '');
 
   return (
-    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
       <div className="surface-card p-6 sm:p-9">
         <div className="text-center">
           <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-[1.75rem]">
@@ -74,7 +74,7 @@ function SignInContent() {
             Don&apos;t have an account?{' '}
             <Link
               href={buildAuthPathWithCallback('/auth/signup', callbackUrl)}
-              className="font-medium text-brand hover:underline"
+              className="font-medium text-brand-text hover:underline"
             >
               Sign up free
             </Link>
@@ -84,7 +84,7 @@ function SignInContent() {
         {displayError && (
           <div
             role="alert"
-            className="mt-6 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+            className="mt-6 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp-text"
           >
             {displayError}
           </div>
@@ -130,7 +130,7 @@ function SignInContent() {
           </div>
         </div>
 
-        <form className="space-y-4" onSubmit={handleCredentialsSignIn}>
+        <form method="post" className="space-y-4" onSubmit={handleCredentialsSignIn}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-foreground">
               Email address
@@ -155,7 +155,7 @@ function SignInContent() {
               </label>
               <Link
                 href="/auth/forgot-password"
-                className="text-xs font-medium text-brand hover:underline"
+                className="text-xs font-medium text-brand-text hover:underline"
               >
                 Forgot password?
               </Link>

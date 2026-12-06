@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth/next';
@@ -13,6 +14,14 @@ import { fetchEffectiveCardTerms } from '@/lib/effective-benefit';
 import { fetchTrackedBenefitStatuses } from '@/lib/benefit-tracking-preferences';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Card Calendar',
+  description: 'Upcoming annual fee dates, anniversaries, and expiring benefit cycles.',
+  alternates: {
+    canonical: '/cards/calendar',
+  },
+};
 
 function formatMonth(date: Date) {
   return new Intl.DateTimeFormat('en-US', {
@@ -53,10 +62,10 @@ function getKindClass(kind: string) {
     case 'annual_fee':
       return 'bg-foil-wash text-foil';
     case 'benefit_expires':
-      return 'bg-stamp-wash text-stamp';
+      return 'bg-stamp-wash text-stamp-text';
     case 'signup_bonus_deadline':
     case 'spend_deadline':
-      return 'bg-brand-wash text-brand';
+      return 'bg-brand-wash text-brand-text';
     case 'anniversary':
       return 'bg-visa-wash text-visa';
     default:
@@ -153,7 +162,7 @@ export default async function CardCalendarPage() {
   }, {});
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <PageHeader
         title="Card Calendar"
         description="Upcoming annual fee dates, anniversaries, and expiring benefit cycles."
@@ -190,7 +199,7 @@ export default async function CardCalendarPage() {
         </div>
         <div className="surface-subtle px-4 py-3.5">
           <p className="text-xs font-medium text-muted-foreground">Expiring</p>
-          <p className={`font-display mt-1 text-2xl font-semibold tabular-nums ${benefitExpirationCount > 0 ? 'text-stamp' : 'text-foreground'}`}>
+          <p className={`font-display mt-1 text-2xl font-semibold tabular-nums ${benefitExpirationCount > 0 ? 'text-stamp-text' : 'text-foreground'}`}>
             {benefitExpirationCount}
           </p>
         </div>

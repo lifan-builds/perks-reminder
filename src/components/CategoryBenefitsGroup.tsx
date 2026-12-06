@@ -39,6 +39,7 @@ export default function CategoryBenefitsGroup({
 }: CategoryBenefitsGroupProps) {
   const [isExpanded, setIsExpanded] = useState(true);
   const [isPending, startTransition] = useTransition();
+  const [batchError, setBatchError] = useState<string | null>(null);
 
   const completableBenefits = isIgnoredView ? [] : benefits.filter(
     (benefit) => !benefit.isCompleted && benefit.trackingMode !== 'AUTO_CLAIM'
@@ -47,11 +48,25 @@ export default function CategoryBenefitsGroup({
 
   const handleBatchComplete = async () => {
     if (completableBenefits.length === 0) return;
-    const benefitStatusIds = completableBenefits.map(benefit => benefit.id);
+
+    // Group by each benefit's real category so "Complete All" persists cleanly
+    // in both "Group by Category" and "Group by Card" views.
+    const idsByCategory = new Map<string, string[]>();
+    for (const benefit of completableBenefits) {
+      const benefitCategory = benefit.benefit.category || category;
+      const bucket = idsByCategory.get(benefitCategory) ?? [];
+      bucket.push(benefit.id);
+      idsByCategory.set(benefitCategory, bucket);
+    }
 
     startTransition(async () => {
       try {
-        await batchCompleteBenefitsByCategoryAction(category, benefitStatusIds);
+        setBatchError(null);
+        await Promise.all(
+          Array.from(idsByCategory.entries()).map(([benefitCategory, benefitStatusIds]) =>
+            batchCompleteBenefitsByCategoryAction(benefitCategory, benefitStatusIds)
+          )
+        );
         if (onStatusChange) {
           completableBenefits.forEach(benefit => {
             onStatusChange(benefit.id, true);
@@ -59,6 +74,9 @@ export default function CategoryBenefitsGroup({
         }
       } catch (error) {
         console.error('Failed to batch complete benefits:', error);
+        setBatchError(
+          error instanceof Error ? error.message : 'Failed to complete benefits. Please try again.'
+        );
       }
     });
   };
@@ -132,6 +150,15 @@ export default function CategoryBenefitsGroup({
           </button>
         )}
       </div>
+
+      {batchError && (
+        <div
+          role="alert"
+          className="border-b border-stamp/20 bg-stamp-wash px-4 py-2.5 text-xs text-stamp-text sm:px-5"
+        >
+          {batchError}
+        </div>
+      )}
 
       {isExpanded && (
         <div className="divide-y divide-border/80">

@@ -24,14 +24,14 @@ export const LOCAL_MCP_SNIPPET = `{
   }
 }`;
 
-export const CLI_WEB_SYNC_SNIPPET = `# Connect your CLI / agent via browser approval (works for Sign In & Sign Up)
+export const CLI_WEB_SYNC_SNIPPET = `# Connect via browser approval (Sign In or Sign Up)
 npx -y perks-reminder auth login
 
-# Pull your existing Perks Reminder Web ledger into local ledger.json
-perks-reminder pull
+# Pull your Web ledger into local ledger.json
+npx -y perks-reminder pull
 
 # Push local updates back to Perks Reminder Web
-perks-reminder push`;
+npx -y perks-reminder push`;
 
 export const CLAUDE_CODE_SETUP_SNIPPET = `# Register the 14-tool stdio MCP server in Claude Code
 claude mcp add perks-reminder -- npx -y perks-reminder mcp
@@ -80,10 +80,21 @@ export const AGENT_CLIENT_TABS: readonly AgentClientTab[] = [
     label: 'Copy Prompt',
     buttonLabel: 'Copy agent prompt',
     copiedHint:
-      'Prompt copied. Paste it into Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, or any MCP/Skill agent.',
+      'Prompt copied. Paste it into Claude, ChatGPT / Dots, Meta Muse, Google Gemini, Codex, Cursor, Antigravity, or OpenClaw.',
     idleHint:
-      'Universal prompt using /onboarding.md + SKILL.md — works with Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, or any personal agent.',
+      'Universal prompt using /onboarding.md + SKILL.md — works with Claude, ChatGPT / Dots, Meta Muse, Gemini, Codex, Cursor, Antigravity, and OpenClaw.',
     code: AGENT_ONBOARDING_PROMPT,
+    kind: 'prompt',
+  },
+  {
+    id: 'chatgpt',
+    label: 'ChatGPT / Cloud',
+    buttonLabel: 'Copy cloud agent prompt',
+    copiedHint:
+      'Cloud agent prompt copied. Paste it into ChatGPT / Dots, Meta Muse, Google Gemini, or Claude.ai to connect Remote MCP via OAuth 2.1.',
+    idleHint:
+      'Connects Remote MCP (https://www.perks-reminder.com/mcp via OAuth 2.1) or OpenAPI (/openapi.json) for ChatGPT / Dots, Meta Muse, Gemini, and Claude.ai.',
+    code: CHATGPT_ONBOARDING_PROMPT,
     kind: 'prompt',
   },
   {
@@ -95,16 +106,6 @@ export const AGENT_CLIENT_TABS: readonly AgentClientTab[] = [
       'Attaches the Apache-2.0 stdio MCP server locally; optional auth login links Web sync via browser approval.',
     code: CLAUDE_CODE_SETUP_SNIPPET,
     kind: 'shell',
-  },
-  {
-    id: 'chatgpt',
-    label: 'ChatGPT',
-    buttonLabel: 'Copy ChatGPT prompt',
-    copiedHint: 'ChatGPT prompt copied. Paste it in a new thread to build your structured wallet payload.',
-    idleHint:
-      'Uses the static /onboarding.md runbook and /catalog.json schema with zero passwords or bank credentials.',
-    code: CHATGPT_ONBOARDING_PROMPT,
-    kind: 'prompt',
   },
   {
     id: 'codex',
@@ -128,11 +129,11 @@ export const AGENT_CLIENT_TABS: readonly AgentClientTab[] = [
   },
   {
     id: 'openclaw',
-    label: 'OpenClaw',
-    buttonLabel: 'Copy OpenClaw config',
-    copiedHint: 'OpenClaw MCP JSON copied. Merge into your mcpServers configuration.',
+    label: 'Cursor / MCP JSON',
+    buttonLabel: 'Copy MCP JSON config',
+    copiedHint: 'MCP JSON copied. Merge into your Cursor, Antigravity, Claude Desktop, or OpenClaw mcpServers config.',
     idleHint:
-      'Standard stdio mcpServers block backed by local ledger.json; add perks-reminder auth login anytime for Web sync.',
+      'Standard stdio mcpServers block for Cursor, Antigravity, Claude Desktop, and OpenClaw backed by local ledger.json.',
     code: OPENCLAW_SETUP_SNIPPET,
     kind: 'json',
   },

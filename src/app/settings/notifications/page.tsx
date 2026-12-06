@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
@@ -8,6 +9,14 @@ import Link from 'next/link';
 import { updateNotificationSettingsAction } from './actions';
 import NotificationSettingsForm from './NotificationSettingsForm';
 import PageHeader from '@/components/ui/PageHeader';
+
+export const metadata: Metadata = {
+  title: 'Notification Settings - Settings',
+  description: 'Configure email alerts for expiring credit card benefits and new cycles.',
+  alternates: {
+    canonical: '/settings/notifications',
+  },
+};
 
 export default async function NotificationSettingsPage() {
   const session = await getServerSession(authOptions);
@@ -29,7 +38,7 @@ export default async function NotificationSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-3xl py-6">
       <PageHeader
         title="Notification Settings"
         description="Choose which credit card benefit reminders should reach your inbox."

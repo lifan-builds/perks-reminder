@@ -41,7 +41,7 @@ function DashboardMetric({
   valueTone?: string;
 }) {
   const content = (
-    <div className="h-full rounded-xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-primary/35 hover:bg-muted/30">
+    <div className="surface-card h-full p-5 transition-colors hover:border-foreground/25 hover:bg-secondary/40">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -49,7 +49,7 @@ function DashboardMetric({
             {value}
           </p>
         </div>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground">
           {icon}
         </div>
       </div>
@@ -60,7 +60,7 @@ function DashboardMetric({
   if (!href) return content;
 
   return (
-    <Link href={href} className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+    <Link href={href} className="block h-full rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
       {content}
     </Link>
   );
@@ -154,7 +154,7 @@ export default async function Home({
   const show30DaySummary = expiringSoonBenefits.length === 0 && expiringWithin30DaysCount > 0;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-2xl leading-tight tracking-tight text-foreground sm:text-3xl">
@@ -165,10 +165,7 @@ export default async function Home({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/cards/new"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-          >
+          <Link href="/cards/new" className="btn-primary min-h-10 px-4">
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
             Add card
           </Link>
@@ -275,34 +272,28 @@ export default async function Home({
               The next benefit cycles that need your attention.
             </p>
           </div>
-          <Link
-            href={benefitsHref}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-          >
+          <Link href={benefitsHref} className="btn-secondary min-h-9 px-3.5 text-sm">
             View all benefits
             <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 
         {upcomingBenefits.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <div className="surface-card border-dashed p-10 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
               <CalendarDaysIcon className="h-6 w-6" aria-hidden="true" />
             </div>
             <h3 className="text-base font-semibold text-foreground">No upcoming benefits</h3>
             <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">
               Add cards with benefits or check back later for upcoming cycles.
             </p>
-            <Link
-              href="/cards/new"
-              className="mt-5 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-            >
+            <Link href="/cards/new" className="btn-primary mt-5 min-h-10 px-4">
               <PlusIcon className="h-4 w-4" aria-hidden="true" />
               Add first card
             </Link>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+          <div className="surface-card overflow-hidden">
             <ul role="list" className="divide-y divide-border">
               {upcomingBenefits.map((status) => (
                 <DashboardBenefitRow key={status.id} status={status} nowIso={nowIso} />
@@ -317,8 +308,8 @@ export default async function Home({
 
 function DashboardUnavailable() {
   return (
-    <div className="mx-auto max-w-2xl rounded-xl border border-stamp/30 bg-card p-6 text-center shadow-xs">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-stamp-wash text-stamp">
+    <div className="surface-card mx-auto my-12 max-w-2xl border-stamp/30 p-6 text-center sm:p-8">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-stamp-wash text-stamp-text">
         <ExclamationTriangleIcon className="h-6 w-6" aria-hidden="true" />
       </div>
       <h1 className="font-display text-2xl text-foreground">
@@ -328,16 +319,10 @@ function DashboardUnavailable() {
         We cannot load your card and benefit data right now because the database is unavailable. Your account data is safe. Try again in a moment.
       </p>
       <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link
-          href="/"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-        >
+        <Link href="/" className="btn-primary min-h-10 px-4">
           Try again
         </Link>
-        <Link
-          href="/landing"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-        >
+        <Link href="/landing" className="btn-secondary min-h-10 px-4">
           View public site
         </Link>
       </div>

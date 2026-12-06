@@ -136,7 +136,7 @@ function modeBadgeClass(mode: ToolModeBadge): string {
   if (mode === 'Undo') {
     return 'bg-foil-wash text-foil';
   }
-  return 'bg-brand-wash text-brand';
+  return 'bg-brand-wash text-brand-text';
 }
 
 function formatFrequency(freq: string): string {
@@ -157,6 +157,7 @@ export default function ToolContractSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [issuerFilter, setIssuerFilter] = useState<string>('All');
   const [expandedCardKey, setExpandedCardKey] = useState<string>('');
+  const [showAllCards, setShowAllCards] = useState(false);
 
   const readCount = MCP_TOOLS.filter((tool) => tool.mode === 'Read').length;
   const writeCount = MCP_TOOLS.length - readCount;
@@ -205,7 +206,7 @@ export default function ToolContractSection({
     });
   }, [catalogCards, issuerFilter, searchQuery]);
 
-  const visibleCards = filteredCards.slice(0, 8);
+  const visibleCards = showAllCards ? filteredCards : filteredCards.slice(0, 8);
 
   return (
     <section id="catalog" className="scroll-mt-20 border-t border-border py-16 sm:py-24">
@@ -237,7 +238,10 @@ export default function ToolContractSection({
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setShowAllCards(false);
+                }}
                 aria-label="Search static card catalog"
                 placeholder="Search cards or credits (Amex Platinum, Sapphire Reserve, Venture X, Uber...)"
                 className="w-full rounded-xl border border-border bg-card py-2.5 pr-4 pl-10 text-base text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none sm:text-sm"
@@ -252,7 +256,11 @@ export default function ToolContractSection({
                     <button
                       key={issuer}
                       type="button"
-                      onClick={() => setIssuerFilter(issuer)}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setIssuerFilter(issuer);
+                        setShowAllCards(false);
+                      }}
                       className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                         active
                           ? 'bg-primary text-primary-foreground'
@@ -335,7 +343,7 @@ export default function ToolContractSection({
                                   {benefit.usageGuideTitle && (
                                     <>
                                       <span aria-hidden="true">·</span>
-                                      <span className="text-brand">
+                                      <span className="text-brand-text">
                                         Guide: {benefit.usageGuideTitle}
                                       </span>
                                     </>
@@ -353,6 +361,20 @@ export default function ToolContractSection({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {filteredCards.length > 8 && (
+            <div className="border-t border-border bg-secondary/35 px-4 py-3 text-center sm:px-5">
+              <button
+                type="button"
+                onClick={() => setShowAllCards((open) => !open)}
+                className="btn-secondary !min-h-8 cursor-pointer !px-3.5 !py-1 !text-xs"
+              >
+                {showAllCards
+                  ? 'Show fewer cards'
+                  : `Show all ${filteredCards.length} cards`}
+              </button>
             </div>
           )}
         </div>

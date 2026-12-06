@@ -82,13 +82,14 @@ function BrandMark() {
 
 const Navbar = () => {
   const pathname = usePathname() || '/';
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [landingViewMode, setLandingViewMode] = useLandingViewMode();
 
-  const navigation = session ? SIGNED_IN_NAV : SIGNED_OUT_NAV;
-  const showLandingModeToggle = !session && (pathname === '/' || pathname === '/landing');
+  const isSignedInView = Boolean(session) || status === 'loading';
+  const navigation = isSignedInView ? SIGNED_IN_NAV : SIGNED_OUT_NAV;
+  const showLandingModeToggle = !isSignedInView && (pathname === '/' || pathname === '/landing');
   const signOutCallbackUrl = '/';
 
   const handleReturnToHumanLanding = () => {
@@ -215,12 +216,12 @@ const Navbar = () => {
               </div>
 
               <div className="hidden lg:flex lg:items-center lg:gap-2">
-                {session ? (
+                {isSignedInView ? (
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    disabled={isSigningOut}
-                    className="btn-secondary h-8.5 px-3 py-0 text-sm"
+                    disabled={isSigningOut || status === 'loading'}
+                    className="btn-secondary h-8.5 cursor-pointer px-3 py-0 text-sm"
                   >
                     Sign out
                   </button>
@@ -232,7 +233,11 @@ const Navbar = () => {
                     >
                       Sign in
                     </Link>
-                    <Link href="/#setup" className="btn-primary h-8.5 px-3.5 py-0 text-sm">
+                    <Link
+                      href="/#setup"
+                      onClick={handleReturnToHumanLanding}
+                      className="btn-primary h-8.5 px-3.5 py-0 text-sm"
+                    >
                       Get started
                     </Link>
                   </>
@@ -291,12 +296,12 @@ const Navbar = () => {
             </div>
 
             <div className="flex flex-col gap-2 border-t border-border px-4 py-3">
-              {session ? (
+              {isSignedInView ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  disabled={isSigningOut}
-                  className="btn-secondary w-full py-2 text-center text-sm"
+                  disabled={isSigningOut || status === 'loading'}
+                  className="btn-secondary w-full cursor-pointer py-2 text-center text-sm"
                 >
                   Sign out
                 </button>

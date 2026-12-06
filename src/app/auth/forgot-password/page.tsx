@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { EnvelopeIcon } from '@heroicons/react/24/outline';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -39,51 +40,52 @@ export default function ForgotPasswordPage() {
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-            <svg className="h-8 w-8 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
+        <div className="surface-card p-6 text-center sm:p-9">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-wash text-brand-text">
+            <EnvelopeIcon className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
+          <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
             Check your email
-          </h2>
-          <p className="mb-6 text-gray-600 dark:text-gray-400">
-            If an account with that email exists, we&apos;ve sent a password reset link. Check your inbox and spam folder.
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            If an account with that email exists, we&apos;ve sent a password reset link. Check your
+            inbox and spam folder.
           </p>
-          <Link
-            href="/auth/signin"
-            className="text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
-          >
-            Back to sign in
-          </Link>
+          <div className="mt-6">
+            <Link href="/auth/signin" className="btn-secondary min-h-10 px-4">
+              Back to sign in
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
+      <div className="surface-card p-6 sm:p-9">
+        <div className="text-center">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-[1.75rem]">
             Reset your password
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Enter your email address and we&apos;ll send you a link to reset your password.
           </p>
         </div>
 
         {error && (
-          <div className="rounded-md bg-red-50 p-4 dark:bg-red-900/20">
-            <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
+          <div
+            role="alert"
+            className="mt-6 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp-text"
+          >
+            {error}
           </div>
         )}
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form method="post" className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label htmlFor="email" className="block text-sm font-medium text-foreground">
               Email address
             </label>
             <input
@@ -94,7 +96,7 @@ export default function ForgotPasswordPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm"
+              className="mt-1.5 block min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
               placeholder="you@example.com"
             />
           </div>
@@ -102,15 +104,15 @@ export default function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={loading}
-            className="group relative flex w-full justify-center rounded-md bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-brand min-h-11 w-full cursor-pointer px-4"
           >
             {loading ? 'Sending...' : 'Send Reset Link'}
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-5 text-center text-sm text-muted-foreground">
           Remember your password?{' '}
-          <Link href="/auth/signin" className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
+          <Link href="/auth/signin" className="font-medium text-brand-text hover:underline">
             Sign in
           </Link>
         </p>

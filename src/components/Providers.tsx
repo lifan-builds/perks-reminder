@@ -2,7 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use client';
 
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { getSession, SessionContext, SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from 'next-themes';
@@ -24,6 +24,20 @@ function clearClientSessionHint(): void {
   document.cookie = `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+function isProtectedAppRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return (
+    pathname === '/benefits' ||
+    pathname.startsWith('/benefits/') ||
+    pathname === '/cards' ||
+    pathname.startsWith('/cards/') ||
+    pathname === '/settings' ||
+    pathname.startsWith('/settings/')
+  );
+}
+
+const emptySubscribe = () => () => {};
+
 function SessionHintSync({
   children,
   initialSession,
@@ -34,6 +48,13 @@ function SessionHintSync({
   const pathname = usePathname();
   const baseContext = useContext(SessionContext);
   const [hydratedSession, setHydratedSession] = useState<Session | null>(null);
+  const [sessionResolved, setSessionResolved] = useState(false);
+  const protectedRoute = isProtectedAppRoute(pathname);
+  const clientSessionHint = useSyncExternalStore(
+    emptySubscribe,
+    hasClientSessionHint,
+    () => false,
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -47,39 +68,60 @@ function SessionHintSync({
   }, []);
 
   useEffect(() => {
-    if (initialSession !== undefined || hydratedSession || !hasClientSessionHint()) return;
+    if (initialSession !== undefined || hydratedSession) return;
+    const hasHint = hasClientSessionHint();
+    if (!hasHint && !protectedRoute) return;
+
     let cancelled = false;
     getSession({ broadcast: false })
       .then((loaded) => {
         if (cancelled) return;
         if (loaded) {
           setHydratedSession(loaded);
+          setSessionResolved(true);
         } else {
-          // Stale or revoked session hint — clear the hint and zombie cookie
-          // so subsequent visits do not get stranded in a half-signed-in state.
-          clearClientSessionHint();
-          fetch('/api/force-signout', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ callbackUrl: pathname || '/' }),
-          }).catch(() => {});
+          setSessionResolved(true);
+          if (hasHint) {
+            // Stale or revoked session hint — clear the hint and zombie cookie
+            // so subsequent visits do not get stranded in a half-signed-in state.
+            clearClientSessionHint();
+            fetch('/api/force-signout', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ callbackUrl: pathname || '/' }),
+            }).catch(() => {});
+          }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        setSessionResolved(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [initialSession, hydratedSession, pathname]);
+  }, [initialSession, hydratedSession, pathname, protectedRoute]);
 
   if (SessionContext && baseContext) {
+    const showLoading =
+      initialSession === undefined &&
+      !hydratedSession &&
+      !sessionResolved &&
+      (protectedRoute || clientSessionHint);
     const contextValue = hydratedSession
       ? {
           data: hydratedSession,
           status: 'authenticated' as const,
           update: baseContext.update,
         }
-      : baseContext;
+      : showLoading
+        ? {
+            data: null,
+            status: 'loading' as const,
+            update: baseContext.update,
+          }
+        : baseContext;
     return (
       <SessionContext.Provider value={contextValue}>
         {children}

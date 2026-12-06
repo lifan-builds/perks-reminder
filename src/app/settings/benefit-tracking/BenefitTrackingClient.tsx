@@ -76,7 +76,7 @@ export default function BenefitTrackingClient({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+          className="rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp-text"
         >
           {error}
         </p>

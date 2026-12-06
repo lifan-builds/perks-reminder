@@ -61,31 +61,59 @@ function formatDate(iso: string | null): string {
   }
 }
 
+async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy below.
+    }
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return copied;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function CopyableCodeBlock({
   title,
   description,
   code,
+  breakAll = false,
 }: {
   title: string;
   description: string;
   code: string;
+  breakAll?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
+    const ok = await copyToClipboard(code);
+    setCopied(ok);
+    if (ok) {
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
     }
   };
 
   return (
-    <div className="surface-card p-5 sm:p-6">
+    <div className="surface-card flex min-w-0 flex-col p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-sm font-semibold text-foreground sm:text-base">{title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
@@ -107,7 +135,11 @@ function CopyableCodeBlock({
           )}
         </button>
       </div>
-      <pre className="mt-3.5 overflow-x-auto rounded-xl bg-secondary/65 p-4 font-mono text-xs leading-6 text-foreground">
+      <pre
+        className={`mt-3.5 max-w-full flex-1 overflow-x-auto whitespace-pre-wrap rounded-xl bg-secondary/65 p-4 font-mono text-xs leading-6 text-foreground ${
+          breakAll ? 'break-all' : 'break-words'
+        }`}
+      >
         {code}
       </pre>
     </div>
@@ -188,9 +220,6 @@ export default function AgentsSettingsClient({
       setCopiedFreshToken(false);
       setTokens((prev) => [data.record!, ...prev]);
       setNewTokenName('');
-      setStatusMessage(
-        `Created "${data.record.name}". Copy your token now — it will not be shown again.`,
-      );
     } catch {
       setErrorMessage('Network error while creating token.');
     } finally {
@@ -251,7 +280,7 @@ export default function AgentsSettingsClient({
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-4xl py-6">
       <PageHeader
         title="Agents & CLI"
         description="Connect cloud AI agents via Remote MCP (OAuth 2.1) or local CLI tools via browser approval, and revoke access anytime."
@@ -266,16 +295,18 @@ export default function AgentsSettingsClient({
           <AgentOnboardingCard compact />
         </section>
 
-        <section className="grid gap-4 md:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <CopyableCodeBlock
             title="Remote MCP Server (Cloud Agents)"
             description="Paste into ChatGPT / Dots, Claude.ai, Meta Muse, or Google Tasks in Gemini. Signs you in with OAuth 2.1 automatically."
             code={REMOTE_MCP_URL}
+            breakAll
           />
           <CopyableCodeBlock
             title="OpenAPI Spec (Custom Connectors)"
             description="Use with Consumer Muse Custom Connectors or ChatGPT Actions using OAuth 2.1 or a Personal Access Token below."
             code={OPENAPI_SPEC_URL}
+            breakAll
           />
           <CopyableCodeBlock
             title="CLI Web Sync"
@@ -284,7 +315,7 @@ export default function AgentsSettingsClient({
           />
           <CopyableCodeBlock
             title="Local MCP Server"
-            description="Add to Claude Code, Codex, Gemini CLI, or OpenClaw MCP configuration."
+            description="Add to Claude Code, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw MCP configuration."
             code={LOCAL_MCP_SNIPPET}
           />
         </section>
@@ -292,17 +323,17 @@ export default function AgentsSettingsClient({
         {/* Connected Cloud Agents (OAuth 2.1) */}
         <section className="surface-card p-5 sm:p-6">
           <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-wash text-brand">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-wash text-brand-text">
                 <CloudIcon className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
                   Connected Cloud Agents (OAuth 2.1)
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Cloud assistants authorized via{' '}
-                  <code className="whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  <code className="break-all rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
                     {REMOTE_MCP_URL}
                   </code>
                   . Every update stays live-synced with your dashboard.
@@ -368,7 +399,7 @@ export default function AgentsSettingsClient({
                       type="button"
                       disabled={revokingConnId === conn.id}
                       onClick={() => handleRevokeConnection(conn)}
-                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp-text disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {revokingConnId === conn.id ? 'Disconnecting...' : 'Disconnect'}
@@ -393,8 +424,8 @@ export default function AgentsSettingsClient({
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Works with{' '}
-                  <code className="whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
-                    perks-reminder auth login
+                  <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+                    npx -y perks-reminder auth login
                   </code>
                   , Remote MCP, and Consumer Muse Custom Connectors (Bearer auth).
                 </p>
@@ -412,7 +443,7 @@ export default function AgentsSettingsClient({
               onChange={(e) => setNewTokenName(e.target.value)}
               placeholder="Token name (e.g., Meta Muse, ChatGPT Dot, Laptop CLI)"
               maxLength={80}
-              className="h-10 flex-1 rounded-xl border border-input bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
+              className="h-10 flex-1 rounded-xl border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             />
             <button
               type="submit"
@@ -425,37 +456,45 @@ export default function AgentsSettingsClient({
           </form>
 
           {freshRawToken && (
-            <div className="mt-4 rounded-xl border border-visa/35 bg-visa-wash p-4">
+            <div role="status" className="mt-4 rounded-xl border border-visa/35 bg-visa-wash p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-visa">
                   Copy your new Personal Access Token (shown once):
                 </p>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(freshRawToken);
-                      setCopiedFreshToken(true);
-                    } catch {
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyToClipboard(freshRawToken);
+                      setCopiedFreshToken(ok);
+                    }}
+                    className="btn-secondary !min-h-7 cursor-pointer !gap-1.5 !px-2.5 !py-0.5 !text-xs"
+                  >
+                    {copiedFreshToken ? (
+                      <>
+                        <CheckIcon className="h-3.5 w-3.5 text-visa" aria-hidden="true" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardDocumentIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy token
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFreshRawToken(null);
                       setCopiedFreshToken(false);
-                    }
-                  }}
-                  className="btn-secondary !min-h-7 cursor-pointer !gap-1.5 !px-2.5 !py-0.5 !text-xs"
-                >
-                  {copiedFreshToken ? (
-                    <>
-                      <CheckIcon className="h-3.5 w-3.5 text-visa" aria-hidden="true" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <ClipboardDocumentIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copy token
-                    </>
-                  )}
-                </button>
+                    }}
+                    className="btn-secondary !min-h-7 cursor-pointer !px-2.5 !py-0.5 !text-xs"
+                  >
+                    Dismiss
+                  </button>
+                </div>
               </div>
-              <pre className="mt-2 overflow-x-auto rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground">
+              <pre className="mt-2 overflow-x-auto break-all whitespace-pre-wrap rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground">
                 {freshRawToken}
               </pre>
             </div>
@@ -473,7 +512,7 @@ export default function AgentsSettingsClient({
           {errorMessage && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-2.5 text-sm text-stamp"
+              className="mt-4 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-2.5 text-sm text-stamp-text"
             >
               {errorMessage}
             </div>
@@ -535,7 +574,7 @@ export default function AgentsSettingsClient({
                       type="button"
                       disabled={revokingId === token.id}
                       onClick={() => handleRevoke(token)}
-                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp-text disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {revokingId === token.id ? 'Revoking...' : 'Revoke'}

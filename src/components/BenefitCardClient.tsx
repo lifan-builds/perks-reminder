@@ -2,7 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use client';
 
-import React, { useId, useState, useTransition } from 'react';
+import React, { useEffect, useId, useState, useTransition } from 'react';
 import {
   ArrowPathIcon,
   CheckIcon,
@@ -81,6 +81,25 @@ export default function BenefitCardClient({
   const [showTrackingMenu, setShowTrackingMenu] = useState(false);
 
   const trackingPanelId = useId();
+  const deleteTitleId = useId();
+  const partialTitleId = useId();
+  const partialInputId = useId();
+
+  useEffect(() => {
+    if (!showDeleteConfirm && !showPartialModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showDeleteConfirm && !isDeleting) {
+        setShowDeleteConfirm(false);
+      }
+      if (showPartialModal && !isPending) {
+        setShowPartialModal(false);
+        setPartialAmount('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showDeleteConfirm, showPartialModal, isDeleting, isPending]);
   const propTrackingMode: BenefitTrackingMode = status.trackingMode ?? 'TRACK';
   const [optimisticTrackingMode, setOptimisticTrackingMode] = useState<{
     forStatus: DisplayBenefitStatus;
@@ -209,7 +228,7 @@ export default function BenefitCardClient({
   };
 
   const isCompleted = status.isCompleted;
-  const isCustomBenefit = !status.benefit.creditCard;
+  const isCustomBenefit = status.isCustomBenefit ?? !status.benefit.creditCard;
   const hasPartialProgress = !isCompleted && usedAmount > 0 && benefitAmount > 0;
   const statusLabel = isIgnoredView
     ? 'Ignored'
@@ -225,10 +244,18 @@ export default function BenefitCardClient({
 
   const card = status.benefit.creditCard;
   const cardPlayerLabel = resolveCardPlayerLabel(card);
+  const displayNameLower = card?.displayName?.toLowerCase() ?? '';
+  const showPlayerBadge = Boolean(
+    cardPlayerLabel &&
+      !displayNameLower.includes(`(${cardPlayerLabel.toLowerCase()})`) &&
+      !displayNameLower.includes(`[${cardPlayerLabel.toLowerCase()}]`)
+  );
   const cardIdentityDetails = card
     ? [
-        card.nickname?.trim() ? card.name : null,
-        card.lastFourDigits ? `••••${card.lastFourDigits}` : null,
+        card.nickname?.trim() && !displayNameLower.includes(card.name.toLowerCase()) ? card.name : null,
+        card.lastFourDigits && !card.displayName?.includes(card.lastFourDigits)
+          ? `••••${card.lastFourDigits}`
+          : null,
       ].filter(Boolean)
     : [];
 
@@ -276,7 +303,7 @@ export default function BenefitCardClient({
                 <span className="font-medium text-foreground/85" title={card.displayName}>
                   {card.displayName}
                 </span>
-                {cardPlayerLabel && (
+                {showPlayerBadge && cardPlayerLabel && (
                   <span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground">
                     {cardPlayerLabel}
                   </span>
@@ -387,13 +414,17 @@ export default function BenefitCardClient({
               aria-label={`Tracking mode: ${trackingModeLabel}. ${showTrackingMenu ? 'Close' : 'Choose'} tracking mode`}
               className={`inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 showTrackingMenu || trackingMode !== 'TRACK'
-                  ? 'border-brand/25 bg-brand-wash text-brand'
+                  ? 'border-brand/25 bg-brand-wash text-brand-text'
                   : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
               <Cog6ToothIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {trackingMode === 'TRACK' ? 'Tracking' : trackingModeLabel}
+              <span>
+                {trackingMode === 'TRACK'
+                  ? 'Tracking'
+                  : trackingMode === 'AUTO_CLAIM'
+                    ? 'Auto-claim'
+                    : 'Ignore'}
               </span>
               <ChevronDownIcon
                 className={`h-3 w-3 transition-transform ${showTrackingMenu ? 'rotate-180' : ''}`}
@@ -441,7 +472,7 @@ export default function BenefitCardClient({
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
                     <span>{option.label}</span>
                     {isActive && (
-                      <span className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand">
+                      <span className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand-text">
                         Current
                       </span>
                     )}
@@ -455,9 +486,21 @@ export default function BenefitCardClient({
       )}
 
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={deleteTitleId}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isDeleting) {
+              setShowDeleteConfirm(false);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+        >
           <div className="surface-card w-full max-w-md p-6 shadow-xl">
-            <h3 className="font-display text-lg font-semibold text-foreground">Delete Custom Benefit</h3>
+            <h3 id={deleteTitleId} className="font-display text-lg font-semibold text-foreground">
+              Delete Custom Benefit
+            </h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Are you sure you want to delete <strong className="text-foreground">&quot;{status.benefit.description}&quot;</strong>? This action cannot be undone.
             </p>
@@ -466,7 +509,7 @@ export default function BenefitCardClient({
                 type="button"
                 onClick={() => setShowDeleteConfirm(false)}
                 disabled={isDeleting}
-                className="btn-secondary min-h-10 px-4"
+                className="btn-secondary min-h-10 cursor-pointer px-4"
               >
                 Cancel
               </button>
@@ -484,9 +527,22 @@ export default function BenefitCardClient({
       )}
 
       {showPartialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={partialTitleId}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isPending) {
+              setShowPartialModal(false);
+              setPartialAmount('');
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+        >
           <div className="surface-card w-full max-w-md p-6 shadow-xl">
-            <h3 className="font-display text-lg font-semibold text-foreground">Add Partial Amount</h3>
+            <h3 id={partialTitleId} className="font-display text-lg font-semibold text-foreground">
+              Add Partial Amount
+            </h3>
             <p className="mt-1 text-sm text-muted-foreground">{status.benefit.description}</p>
 
             <div className="mt-4">
@@ -503,14 +559,14 @@ export default function BenefitCardClient({
             </div>
 
             <form onSubmit={handlePartialSubmit} className="mt-4">
-              <label htmlFor="partialAmount" className="block text-sm font-medium text-foreground">
+              <label htmlFor={partialInputId} className="block text-sm font-medium text-foreground">
                 Amount to add
               </label>
               <div className="relative mt-1.5">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                 <input
                   type="number"
-                  id="partialAmount"
+                  id={partialInputId}
                   value={partialAmount}
                   onChange={(e) => setPartialAmount(e.target.value)}
                   placeholder={remainingAmount.toFixed(2)}
@@ -535,14 +591,14 @@ export default function BenefitCardClient({
                     setPartialAmount('');
                   }}
                   disabled={isPending}
-                  className="btn-secondary min-h-10 px-4"
+                  className="btn-secondary min-h-10 cursor-pointer px-4"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending || !partialAmount || parseFloat(partialAmount) <= 0 || parseFloat(partialAmount) > remainingAmount}
-                  className="btn-brand min-h-10 px-4"
+                  className="btn-brand min-h-10 cursor-pointer px-4"
                 >
                   {isPending ? 'Adding...' : 'Add Amount'}
                 </button>

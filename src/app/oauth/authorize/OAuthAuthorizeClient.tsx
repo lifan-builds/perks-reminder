@@ -52,9 +52,9 @@ export default function OAuthAuthorizeClient({
 
   if (view.kind === 'error') {
     return (
-      <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 text-center sm:p-9">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp-text">
             <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
@@ -105,10 +105,10 @@ export default function OAuthAuthorizeClient({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center px-4 py-10 sm:py-16">
+    <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center py-10 sm:py-16">
       <div className="surface-card p-6 sm:p-9">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-wash text-brand">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-wash text-brand-text">
             <SparklesIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
@@ -163,7 +163,7 @@ export default function OAuthAuthorizeClient({
                 <p className="text-muted-foreground">Signed in as</p>
                 <p className="truncate font-medium text-foreground">{signedInUser.email}</p>
               </div>
-              <Link href={signInHref} className="shrink-0 font-medium text-brand hover:underline">
+              <Link href={signInHref} className="shrink-0 font-medium text-brand-text hover:underline">
                 Switch
               </Link>
             </div>
