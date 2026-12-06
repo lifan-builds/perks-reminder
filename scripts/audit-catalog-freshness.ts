@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
-// SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 lifan-builds and contributors.
 /**
  * Catalog freshness and issuer-drift audit.
  *
@@ -122,7 +122,7 @@ function patchProposals(
           ...(observation && !observation.annualFeeMentioned ? [`Issuer page did not mention the $${card.annualFee} annual fee.`] : []),
           ...(observation?.missingBenefitAmounts ?? []).map((missing) =>
             `Issuer page did not mention $${missing.maxAmount} for "${missing.description}".`),
-          "Proposal only: keep catalogKey values immutable, apply through static-catalog.ts, and run the guarded sync dry run.",
+          "Proposal only: keep catalogKey values immutable, apply through packages/core/src/catalog/static-catalog.ts, and verify with npm run catalog:freshness.",
         ].join("\n"),
       },
     };

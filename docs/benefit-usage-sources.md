@@ -36,4 +36,4 @@ This file tracks source grounding for seeded `BenefitUsageWay` content. Guides a
 - `dining-credits`, `resy-toast-gift-cards`, and `amex-gold-dunkin-credit`: dining, Resy, food-delivery, and Dunkin flows; written as practical usage rather than refund or abuse playbooks.
 - `benefit-checklist`: non-cash perks such as certificates, passes, bonus points, companion fares, elite nights, and category activation.
 
-When adding a new seeded benefit, update `src/lib/benefit-usage-matching.ts` if it needs a more specific guide than the current generic fallback.
+When adding a new seeded benefit, update `packages/core/src/catalog/benefit-usage-matching.ts` if it needs a more specific guide than the current generic fallback.

@@ -1,111 +1,33 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
+# Dependencies
 /node_modules
 /.pnp
 .pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
 
-# testing
-/coverage
-/playwright-report/
-/test-results/
-/blob-report/
-
-# next.js
-/.next/
-/out/
-
-# production
+# Build & test outputs
 /build
+/coverage
 /packages/*/dist/
+*.tsbuildinfo
 
-# Local-only generated userscript served by the development Next app
-/public/local-development/amex-benefit-reader.local.user.js
-
-# misc
-.DS_Store
-*.pem
-
-# debug
+# Logs & debug
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
+# Local environment & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.pem
 
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# Optional Next.js build outputs
-# .next/cache/
-
-# Prisma local database & generated client
-prisma/dev.db
-prisma/dev.db-journal # SQLite journal file
-src/generated/prisma/
-
-# Log files
-*.log
-
-# Editor directories and files
+# Editor directories
 .idea
-.cursor/
-.devin/
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-
-# Playwright debug screenshots
-.playwright-mcp/
-screenshots/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
-
-# OS generated files
-Thumbs.db
-
-# Database backups and migration temporary files
-backups/
-temp-prod-dump.sql
-*.backup
-*.sql.tmp
-
-# Private marketing and strategy documents
-marketing-lessons-learned.md
-docs/MARKETING.md
-
-# Local promotional media renders (archived outside app repo)
-/media/
-
-# lifan-builds maintainer-only (local; backed up by agent/scripts/harness-sync.py snapshot)
-/RESEARCH.md
-/PRODUCT.md
-/DESIGN.md
-/PLAN.md
-/PLANS.md
-/STORE.md
-/CONTEXT.md
-/NOW.md
-/PERF_REVIEW_PLAYBOOK.md
-/.impeccable/
-/docs/vercel-domains-and-deploy.md
-/docs/supabase-fallback.md
-/docs/safe-migration-guide.md
-# end lifan-builds maintainer-only

@@ -2,16 +2,16 @@
 
 **Your AI remembers every credit card perk.**
 
-Perks Reminder is open-source memory and context for AI agents (MCP, Skills, Remote OAuth 2.1, OpenAPI, and CLI) that tracks recurring credit card statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI without connecting bank accounts.
+Perks Reminder is open-source (**Apache-2.0**) memory and context for AI agents — shipping a runtime-agnostic domain engine (`@perks-reminder/core`), a canonical 45-card / 166-credit / 34-guide catalog, a zero-login local stdio MCP server & CLI (`perks-reminder`), and an Agent Skill (`SKILL.md`).
 
-[Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
+[Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [npm (`@perks-reminder/core`)](https://www.npmjs.com/package/@perks-reminder/core) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
 ## Why Agent-First
 
 Manual credit card trackers always fall out of date, and binding bank credentials to a third-party app is not worth the risk. Perks Reminder lives inside the personal and coding assistants you already use:
 
 - **Native agent memory, not another dashboard to maintain.** Tell your AI which cards you hold, paste a messy statement CSV/PDF/screenshot, or ask what expires this month. Every write is deterministic, idempotent, and backed by a full snapshot for 1-click undo.
-- **Zero bank logins.** No Plaid and no banking passwords. Run privately against a local `~/.perks-reminder/ledger.json` file, or sync with your Perks Reminder Web account over OAuth 2.1 or browser-approved tokens.
+- **Zero bank logins.** No Plaid and no banking passwords. Run privately against a local `~/.perks-reminder/ledger.json` file, or optionally sync with your [Perks Reminder Web](https://www.perks-reminder.com) account over OAuth 2.1 or browser-approved tokens.
 - **45 U.S. cards, 166 credits, and 34 usage guides built in.** Exact calendar, anniversary, semi-annual, quarterly, monthly, and 48-month cycle rules plus safe-by posting buffers (4-day default, 7-day slow-posting floor) and `.ics` calendar exports.
 
 ## 10-Second Setup: Paste One Prompt
@@ -24,15 +24,6 @@ Connect the Remote MCP server (https://www.perks-reminder.com/mcp via browser OA
 ```
 
 ## Connect Your Agent
-
-### Cloud Personal Agents (Zero Install, Real-Time Web Sync)
-
-| Agent / Platform | Transport | Endpoint | Auth |
-| --- | --- | --- | --- |
-| **ChatGPT / OpenAI Dots**, **Meta Muse**, **Google Tasks in Gemini**, **Claude.ai** | Remote Streamable HTTP MCP | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered, browser sign-in or sign-up) or Bearer PAT |
-| **Consumer Meta Muse Custom Connectors** / **ChatGPT Actions** | OpenAPI 3.1 REST | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or 1-click Personal Access Token from `/settings/agents` |
-
-Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
 
 ### Local Coding & Desktop Agents (Private Local JSON + Optional Web Sync)
 
@@ -77,9 +68,20 @@ npx -y perks-reminder push         # Push local updates back to Web (default: me
 
 Local ledger path precedence: `--ledger <path>` → `PERKS_LEDGER_PATH` / `PERKS_REMINDER_LEDGER` → `~/.perks-reminder/config.json` (`perks-reminder config set-ledger <path>`) → `~/.perks-reminder/ledger.json`.
 
+### Cloud Personal Agents (Hosted Remote MCP & OpenAPI)
+
+For zero-install cloud agents, connect directly to the hosted sync service at [www.perks-reminder.com](https://www.perks-reminder.com):
+
+| Agent / Platform | Transport | Endpoint | Auth |
+| --- | --- | --- | --- |
+| **ChatGPT / OpenAI Dots**, **Meta Muse**, **Google Tasks in Gemini**, **Claude.ai** | Remote Streamable HTTP MCP | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered, browser sign-in or sign-up) or Bearer PAT |
+| **Consumer Meta Muse Custom Connectors** / **ChatGPT Actions** | OpenAPI 3.1 REST | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or 1-click Personal Access Token from `/settings/agents` |
+
+Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
+
 ## 14 Deterministic MCP Tools
 
-Both **Remote MCP** (`/mcp`) and **Local MCP** (`npx -y perks-reminder mcp`) expose the exact same 14 tools with strict cross-agent JSON Schemas verified for Gemini, OpenAI, Claude, and Muse. See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for full schemas and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
+Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://www.perks-reminder.com/mcp`) share the exact same 14-tool contract defined in `@perks-reminder/core`, with strict cross-agent JSON Schemas verified for Gemini, OpenAI, Claude, and Muse. See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for full schemas and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
@@ -97,19 +99,6 @@ Both **Remote MCP** (`/mcp`) and **Local MCP** (`npx -y perks-reminder mcp`) exp
 | `export_expiring_ics` | Read | Generate RFC 5545 `.ics` calendar with safe-by posting buffers (4-day default, 7-day slow-posting floor) |
 | `undo_audit_entry` | Undo | List recent mutations (`listRecentLimit`) or revert any write (`auditId`) |
 | `ingest_benefit_status` | Write | One-shot intake of cards, benefit statuses, tracking modes, and optional statement lines under one `auditId` |
-
-## Agent Discovery & API Endpoints
-
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /mcp` (alias `/api/mcp`) | Remote Streamable HTTP MCP server (all 14 tools, OAuth 2.1 + Bearer PAT) |
-| `GET /openapi.json` | OpenAPI 3.1 specification for `/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`, `/api/ledger/*`, and `/catalog.json` |
-| `GET /onboarding.md` | Machine-readable agent onboarding runbook (also served at `/` when requesting `Accept: text/markdown`) |
-| `GET /llms.txt` | Compact LLM site index |
-| `GET /catalog.json` | Public unauthenticated static card & benefit catalog (ETag-cached) |
-| `GET /.well-known/mcp/server-card.json` | MCP Server Card metadata |
-| `GET /.well-known/oauth-protected-resource` | RFC 9728 OAuth Protected Resource Metadata (plus `/mcp` and `/api/mcp` subpaths) |
-| `GET /.well-known/oauth-authorization-server` | RFC 8414 OAuth 2.1 Authorization Server Metadata (plus `/mcp` and `/.well-known/openid-configuration`) |
 
 ## CLI Reference (`npx -y perks-reminder`)
 
@@ -136,57 +125,51 @@ npx -y perks-reminder config [show | set-ledger <path> | clear-ledger]       # I
 npx -y perks-reminder --version                                              # Print version & attribution notice
 ```
 
-## Optional Web Dashboard
+## Using `@perks-reminder/core` Directly
 
-[www.perks-reminder.com](https://www.perks-reminder.com) stays available as a calm secondary browser dashboard and hosted sync layer:
+Install the runtime-agnostic core engine to embed the catalog, cycle math, statement reconciler, `.ics` generator, or 14-tool MCP registration inside your own TypeScript app or server:
 
-- Sign in with Google, GitHub, or email/password to view your agent-maintained P1/P2 wallet, cards, and annual-fee ROI.
-- Manage connected OAuth 2.1 cloud agents and Personal Access Tokens in [`/settings/agents`](https://www.perks-reminder.com/settings/agents) with 1-click revocation.
-- Enable optional email expiry digests in `/settings/notifications` and export/import lossless `ledger.json` v2.0 backups in `/settings/data`.
+```bash
+npm install @perks-reminder/core
+```
 
-## Architecture & Development
+See [packages/core/README.md](packages/core/README.md) for API details.
 
-Monorepo workspaces:
+## Repository Structure
 
-- `packages/core` (`@perks-reminder/core`, **Apache-2.0**): Runtime-agnostic domain engine (zero Prisma/Next.js/Node builtins), canonical catalog (`packages/core/src/catalog/static-catalog.ts`), cycle materialization, statement reconciler, `.ics` generator, `ledger.json` v2.0 Zod schema, `LedgerRepository` contract, and shared 14-tool MCP registration.
-- `packages/local-mcp` (`perks-reminder`, **Apache-2.0**): Standalone bundled stdio MCP server & CLI (`esbuild`), atomic `JsonLedgerRepository`, ETag catalog loader, and pure-Node PDF text extractor.
-- `skills/perks-reminder` (**Apache-2.0**): Agent Skill specification (`SKILL.md`) and 14-tool cheatsheet.
-- `src/` + `prisma/` (**AGPL-3.0-only**): Next.js 16 + React 19 + Prisma/Neon PostgreSQL web app, Remote Streamable HTTP MCP (`/mcp`), OAuth 2.1 PKCE server, OpenAPI REST (`/api/v1/*`), Resend email reminders, and Docker standalone deployment.
+```text
+packages/
+  core/                    # @perks-reminder/core — runtime-agnostic domain engine, catalog, cycle math, MCP tool contract
+  local-mcp/               # perks-reminder — bundled stdio MCP server, CLI, JsonLedgerRepository, pure-Node PDF extractor
+skills/
+  perks-reminder/          # Agent Skill (SKILL.md + references/tool-cheatsheet.md)
+scripts/
+  audit-catalog-freshness.ts  # Deterministic catalog freshness & issuer-page drift audit
+docs/
+  community-data-quality-loop.md
+  benefit-usage-sources.md
+```
 
-### Local Development & Verification
+The optional hosted Web dashboard, OAuth 2.1 Remote MCP server, and email reminder service run at [www.perks-reminder.com](https://www.perks-reminder.com) on top of `@perks-reminder/core` and `perks-reminder`.
+
+## Local Development & Verification
 
 ```bash
 npm install
-npm run build --workspaces --if-present
-npm test --workspace=@perks-reminder/core
-npm test --workspace=perks-reminder
-npm test -- --runInBand
-npm run lint
-npx tsc --noEmit
-npm run check:public-db
+npm run build
+npm run typecheck
+npm test
 npm run catalog:freshness
-npm run catalog:build-json
-npm run check:catalog-sync-workflow
 ```
 
-Start the hosted web app locally with `npm run dev` (or `npm run dev:devdb` against `DATABASE_URL_DEV`).
+Catalog PRs and issuer-drift updates are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/community-data-quality-loop.md](docs/community-data-quality-loop.md).
 
-## Project Guidance
+## License
 
-- [AGENTS.md](AGENTS.md) — repository invariants, deploy/DB boundaries, and verification checklist
-- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution workflow
-- [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) — Docker standalone self-hosting and Cloudflare setup
-- [docs/version-history.md](docs/version-history.md) — release history
+This repository is licensed under the [Apache License, Version 2.0](LICENSE) with the accompanying [NOTICE](NOTICE) file.
 
-## Licensing
-
-Perks Reminder uses a clean dual-license boundary across its workspaces:
-
-- **Apache-2.0 (+ `NOTICE`)**: `packages/core/`, `packages/local-mcp/`, `skills/perks-reminder/`, and `public/catalog.json` are licensed under the [Apache License, Version 2.0](packages/local-mcp/LICENSE) with the corresponding `NOTICE` file.
-- **AGPL-3.0-only (+ `ATTRIBUTION.md`)**: The hosted Web application (`src/`, `prisma/`, `scripts/`, `Dockerfile`, and root web config) is licensed under [AGPL-3.0-only](LICENSE) with the Section 7 attribution terms in [ATTRIBUTION.md](ATTRIBUTION.md).
-
-Copies and modified versions must preserve this attribution credit in their README and `--version`, About, or MCP `serverInfo` output, mark their changes, and may not use the Perks Reminder name:
+Redistributions and derivative works must retain a readable copy of [NOTICE](NOTICE):
 
 > Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)
 
-Copyright © 2026 [lifan-builds](https://github.com/lifan-builds). Pull requests are welcome under [CONTRIBUTING.md](CONTRIBUTING.md) with a one-time [CLA](CLA.md). For licensing outside AGPL, open an issue.
+Copyright © 2025-2026 [lifan-builds](https://github.com/lifan-builds). Contributions are accepted under [CONTRIBUTING.md](CONTRIBUTING.md) with a one-time [CLA](CLA.md).

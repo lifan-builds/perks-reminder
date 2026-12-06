@@ -252,7 +252,7 @@ jobs:
             lines.push(
               '',
               '---',
-              'Update canonical definitions in `packages/core/src/catalog/static-catalog.ts` (keep every `catalogKey` immutable), verify locally with `npm run catalog:freshness`, and merge to `main` so `global-catalog-sync.yml` applies the guarded catalog sync.'
+              'Update canonical definitions in `packages/core/src/catalog/static-catalog.ts` (keep every `catalogKey` immutable), verify locally with `npm run catalog:freshness`, and merge to `main`.'
             );
 
             let body = lines.join('\n');

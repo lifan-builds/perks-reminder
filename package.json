@@ -1,103 +1,48 @@
 {
-  "name": "perks-reminder-web",
-  "version": "0.1.0",
+  "name": "perks-reminder-monorepo",
+  "version": "0.1.1",
   "private": true,
-  "description": "A smart credit card benefits tracking application that helps you maximize your rewards and never miss valuable perks",
+  "license": "Apache-2.0",
+  "description": "Open-source credit card perks memory for AI agents: runtime-agnostic core engine, canonical 45-card catalog, local stdio MCP server & CLI, and Agent Skill.",
   "type": "module",
   "workspaces": [
     "packages/*"
   ],
   "keywords": [
     "credit-cards",
-    "benefits",
-    "tracking",
-    "rewards",
-    "next.js",
-    "react"
+    "perks",
+    "statement-credits",
+    "mcp",
+    "model-context-protocol",
+    "agent-skill",
+    "cli",
+    "rewards"
   ],
   "repository": {
     "type": "git",
     "url": "https://github.com/lifan-builds/perks-reminder.git"
   },
-  "homepage": "https://github.com/lifan-builds/perks-reminder#readme",
+  "homepage": "https://www.perks-reminder.com",
   "bugs": {
     "url": "https://github.com/lifan-builds/perks-reminder/issues"
   },
-  "scripts": {
-    "dev": "next dev --webpack",
-    "dev:devdb": "node scripts/with-dev-db.js next dev --webpack",
-    "build": "npm run build --workspace=@perks-reminder/core && npm run build --workspace=perks-reminder && prisma generate && next build --webpack",
-    "start": "next start",
-    "lint": "eslint src",
-    "test": "jest",
-    "db:seed": "prisma db seed",
-    "check:public-db": "node scripts/check-public-db-invariant.cjs",
-    "check:public-build:no-db": "node scripts/check-public-build-without-db.cjs",
-    "check:catalog-sync-workflow": "node scripts/check-catalog-sync-workflow.mjs",
-    "sync:global-catalog": "tsx scripts/sync-global-catalog.ts",
-    "migrate:global-benefits": "tsx scripts/migrate-global-benefits.ts",
-    "postinstall": "prisma generate && node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'});if(fs.existsSync('packages/local-mcp/src/index.ts'))cp.execSync('npm run build --workspace=perks-reminder',{stdio:'inherit'})\"",
-    "db:check": "node scripts/check-database-connection.js",
-    "health": "node scripts/check-health.mjs",
-    "db:dev:migrate": "node scripts/with-dev-db.js npx prisma migrate deploy",
-    "db:dev:status": "node scripts/with-dev-db.js npx prisma migrate status",
-    "db:dev:seed": "node scripts/with-dev-db.js npx prisma db seed",
-    "db:dev:reset": "node scripts/with-dev-db.js npx prisma migrate reset",
-    "db:prod:status": "npx prisma migrate status",
-    "db:prod:migrate": "npx prisma migrate deploy",
-    "migrate:diff": "npx prisma migrate diff --from-migrations ./prisma/migrations --to-schema-datamodel ./prisma/schema.prisma",
-    "catalog:freshness": "tsx scripts/audit-catalog-freshness.ts",
-    "catalog:build-json": "tsx scripts/build-catalog-json.ts",
-    "test:e2e:app": "playwright test --config playwright.app.config.ts"
+  "engines": {
+    "node": ">=20.0.0"
   },
-  "dependencies": {
-    "@auth/prisma-adapter": "^2.11.3",
-    "@heroicons/react": "^2.2.0",
-    "@perks-reminder/core": "^0.1.0",
-    "@prisma/client": "^6.19.3",
-    "@radix-ui/react-slot": "^1.2.2",
-    "bcryptjs": "^3.0.3",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "dotenv": "^16.6.1",
-    "geist": "^1.3.1",
-    "lucide-react": "^0.510.0",
-    "next": "^16.4.6",
-    "next-auth": "^4.24.15",
-    "next-themes": "^0.4.6",
-    "perks-reminder": "^0.1.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "resend": "^4.5.1",
-    "tailwind-merge": "^3.3.0",
-    "zod": "^3.25.0"
+  "scripts": {
+    "build": "npm run build --workspace=@perks-reminder/core && npm run build --workspace=perks-reminder",
+    "typecheck": "npm run typecheck --workspace=@perks-reminder/core && npm run typecheck --workspace=perks-reminder",
+    "test": "npm test --workspace=@perks-reminder/core && npm test --workspace=perks-reminder",
+    "catalog:freshness": "tsx scripts/audit-catalog-freshness.ts",
+    "postinstall": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'});if(fs.existsSync('packages/local-mcp/src/index.ts'))cp.execSync('npm run build --workspace=perks-reminder',{stdio:'inherit'})\""
   },
   "devDependencies": {
-    "@playwright/test": "^1.61.1",
-    "@prisma/nextjs-monorepo-workaround-plugin": "^6.7.0",
-    "@tailwindcss/postcss": "^4",
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.3.0",
-    "@types/bcryptjs": "^2.4.6",
     "@types/jest": "^29.5.14",
     "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
     "esbuild": "0.25.2",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.6",
     "jest": "^29.7.0",
-    "jest-environment-jsdom": "^29.7.0",
-    "prisma": "^6.19.3",
-    "tailwindcss": "^4",
     "ts-jest": "^29.3.2",
-    "ts-node": "^10.9.2",
     "tsx": "^4.19.3",
-    "tw-animate-css": "^1.2.9",
     "typescript": "^5.8.3"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
-  "license": "AGPL-3.0-only"
+  }
 }
