@@ -216,6 +216,24 @@ export function extractDigitsHintFromText(text: string): string | null {
   return null;
 }
 
+export function detectIssuerFromText(text: string): string | null {
+  for (const [pattern, issuer] of ISSUER_PATTERNS) {
+    if (pattern.test(text)) {
+      return issuer;
+    }
+  }
+  return null;
+}
+
+export function detectCardProductFromText(text: string): string | null {
+  for (const [pattern, product] of CARD_PRODUCT_PATTERNS) {
+    if (pattern.test(text)) {
+      return product;
+    }
+  }
+  return null;
+}
+
 export function detectHeaderMetadata(
   text: string,
   fileName: string | null,
@@ -228,21 +246,8 @@ export function detectHeaderMetadata(
     extractDigitsHintFromText(headerSample) ??
     (fileName ? extractDigitsHintFromText(fileName) : null);
 
-  let detectedIssuer: string | null = null;
-  for (const [pattern, issuer] of ISSUER_PATTERNS) {
-    if (pattern.test(combinedSource)) {
-      detectedIssuer = issuer;
-      break;
-    }
-  }
-
-  let detectedCardProduct: string | null = null;
-  for (const [pattern, product] of CARD_PRODUCT_PATTERNS) {
-    if (pattern.test(combinedSource)) {
-      detectedCardProduct = product;
-      break;
-    }
-  }
+  const detectedIssuer = detectIssuerFromText(combinedSource);
+  const detectedCardProduct = detectCardProductFromText(combinedSource);
 
   let statementPeriodStart: string | null = null;
   let statementPeriodEnd: string | null = null;

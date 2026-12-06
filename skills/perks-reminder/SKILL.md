@@ -24,8 +24,8 @@ Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw
 {
   "mcpServers": {
     "perks-reminder": {
-      "command": "perks-reminder",
-      "args": ["mcp"],
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"],
       "env": { "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json" }
     }
   }
@@ -59,7 +59,7 @@ When a new or returning user pastes an onboarding prompt or asks you to set up P
 
 1. **Install or verify `perks-reminder` Local MCP/CLI.**
    - Check whether the 14 MCP tools are already connected (e.g., `get_wallet_summary`) or verify the CLI with `perks-reminder --version`.
-   - If neither is installed, install `perks-reminder` (or run via `npx perks-reminder`) and offer the minimal MCP config above.
+   - If neither is installed, install `perks-reminder` (or run via `npx -y perks-reminder`) and offer the minimal MCP config above.
 
 2. **Ask where their wallet should live (never ask for passwords in chat).**
    Offer three clear choices:

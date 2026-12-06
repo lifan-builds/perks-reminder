@@ -97,11 +97,14 @@ export function buildAuthorizationServerMetadata(origin: string) {
 
 export function buildWwwAuthenticateHeader(
   origin: string,
-  opts?: { error?: string; errorDescription?: string },
+  opts?: { error?: string; errorDescription?: string; resourceMetadataPath?: string },
 ): string {
   const issuer = origin.replace(/\/$/, '');
+  const metadataPath = opts?.resourceMetadataPath?.startsWith('/')
+    ? opts.resourceMetadataPath
+    : '/.well-known/oauth-protected-resource';
   const parts = [
-    `resource_metadata="${issuer}/.well-known/oauth-protected-resource"`,
+    `resource_metadata="${issuer}${metadataPath}"`,
     `scope="${OAUTH_DEFAULT_SCOPE}"`,
   ];
   if (opts?.error) {
@@ -288,7 +291,7 @@ export async function registerDynamicOAuthClient(body: Record<string, unknown>) 
   if (!Array.isArray(rawRedirectUris) || rawRedirectUris.length === 0 || rawRedirectUris.length > 10) {
     throw new OAuthProtocolError(
       'invalid_redirect_uri',
-      'redirect_uris must be a non-empty array of up to 10 valid HTTPS or loopback URLs.',
+      'redirect_uris must be a non-empty array of up to 10 valid HTTPS, loopback, or native app redirect URIs.',
     );
   }
 
@@ -297,7 +300,7 @@ export async function registerDynamicOAuthClient(body: Record<string, unknown>) 
     if (!isAllowedOAuthRedirectUri(uri)) {
       throw new OAuthProtocolError(
         'invalid_redirect_uri',
-        'Each redirect_uri must be a valid https:// URL (or http://localhost / http://127.0.0.1) without fragments.',
+        'Each redirect_uri must be a valid https:// URL, loopback URL (http://localhost / http://127.0.0.1), or native app URI scheme without fragments.',
       );
     }
     redirectUris.push(uri.trim());

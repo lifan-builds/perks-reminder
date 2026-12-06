@@ -676,7 +676,10 @@ export async function importUserLedgerV2(
       }
     }
 
-    // Custom benefits
+    // Custom benefits — preserve userId on both standalone AND card-linked custom
+    // benefits so Web effective-benefit authority keeps them editable/deletable,
+    // and match local-first custom benefits by natural key in merge mode so
+    // repeated `perks-reminder push` never duplicates custom perks.
     const existingCustomBenefits =
       mode === 'merge'
         ? await tx.benefit.findMany({
@@ -684,6 +687,36 @@ export async function importUserLedgerV2(
           })
         : [];
     const ownedCustomById = new Map(existingCustomBenefits.map((b) => [b.id, b]));
+    const exactMatchedCustomIds = new Set(
+      doc.customBenefits.map((b) => b.id).filter((id) => ownedCustomById.has(id))
+    );
+    const customNaturalKey = (row: {
+      creditCardId: string | null;
+      description: string;
+      category: string;
+      frequency: string;
+      startDate: string;
+    }) =>
+      `${row.creditCardId ?? ''}|${row.description.trim().toLowerCase()}|${row.category.trim().toLowerCase()}|${row.frequency}|${row.startDate}`;
+
+    const unresolvedCustomKeyCount = new Map<string, number>();
+    if (mode === 'merge') {
+      for (const custom of doc.customBenefits) {
+        if (exactMatchedCustomIds.has(custom.id)) continue;
+        const mappedCardId = custom.creditCardId ? (cardIdMap.get(custom.creditCardId) ?? null) : null;
+        if (custom.creditCardId && !mappedCardId) continue;
+        const key = customNaturalKey({
+          creditCardId: mappedCardId,
+          description: custom.description,
+          category: custom.category,
+          frequency: custom.frequency,
+          startDate: custom.startDate.slice(0, 10),
+        });
+        unresolvedCustomKeyCount.set(key, (unresolvedCustomKeyCount.get(key) ?? 0) + 1);
+      }
+    }
+
+    const claimedCustomIds = new Set<string>();
     const customIdMap = new Map<string, string>();
 
     for (const custom of doc.customBenefits) {
@@ -692,7 +725,7 @@ export async function importUserLedgerV2(
 
       const benefitData = {
         creditCardId: mappedCardId,
-        userId: mappedCardId ? null : userId,
+        userId,
         description: custom.description,
         category: custom.category,
         percentage: 0,
@@ -707,8 +740,40 @@ export async function importUserLedgerV2(
         occurrencesInCycle: custom.occurrencesInCycle,
       };
 
-      const existing = ownedCustomById.get(custom.id);
+      let existing =
+        ownedCustomById.get(custom.id) && !claimedCustomIds.has(custom.id)
+          ? ownedCustomById.get(custom.id)
+          : undefined;
+
+      if (!existing && mode === 'merge') {
+        const key = customNaturalKey({
+          creditCardId: mappedCardId,
+          description: custom.description,
+          category: custom.category,
+          frequency: custom.frequency,
+          startDate: custom.startDate.slice(0, 10),
+        });
+        if ((unresolvedCustomKeyCount.get(key) ?? 0) === 1) {
+          const matches = existingCustomBenefits.filter(
+            (b) =>
+              !claimedCustomIds.has(b.id) &&
+              !exactMatchedCustomIds.has(b.id) &&
+              customNaturalKey({
+                creditCardId: b.creditCardId ?? null,
+                description: b.description,
+                category: b.category,
+                frequency: b.frequency,
+                startDate: b.startDate.toISOString().slice(0, 10),
+              }) === key
+          );
+          if (matches.length === 1) {
+            existing = matches[0];
+          }
+        }
+      }
+
       if (existing) {
+        claimedCustomIds.add(existing.id);
         await tx.benefit.update({
           where: { id: existing.id },
           data: benefitData,

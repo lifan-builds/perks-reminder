@@ -355,5 +355,58 @@ describe('/api/ledger/{export,import}', () => {
       }),
     );
     expect(malformedExport.status).toBe(401);
+    expect(malformedExport.headers.get('www-authenticate')).toContain('resource_metadata=');
+    expect(await malformedExport.json()).toMatchObject({
+      error: 'invalid_token',
+      message: 'Not authenticated',
+    });
+
+    // Valid PAT missing required scope returns 403 insufficient_scope (not 401)
+    patDelegate.findUnique.mockResolvedValueOnce({
+      id: 'pat-write-only',
+      userId: 'user-pat-owner',
+      name: 'Write Only',
+      tokenPrefix: rawPat.slice(0, 12),
+      scopes: ['ledger:write'],
+      lastUsedAt: null,
+      expiresAt: null,
+      revokedAt: null,
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      user: { id: 'user-pat-owner', email: 'pat@example.com', name: 'PAT User' },
+    });
+    const wrongScopeExport = await GET(
+      new Request('http://localhost/api/ledger/export', {
+        headers: { authorization: `Bearer ${rawPat}` },
+      }),
+    );
+    expect(wrongScopeExport.status).toBe(403);
+    expect(wrongScopeExport.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+    expect(await wrongScopeExport.json()).toMatchObject({ error: 'insufficient_scope' });
+
+    patDelegate.findUnique.mockResolvedValueOnce({
+      id: 'pat-read-only',
+      userId: 'user-pat-owner',
+      name: 'Read Only',
+      tokenPrefix: rawPat.slice(0, 12),
+      scopes: ['ledger:read'],
+      lastUsedAt: null,
+      expiresAt: null,
+      revokedAt: null,
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      user: { id: 'user-pat-owner', email: 'pat@example.com', name: 'PAT User' },
+    });
+    const wrongScopeImport = await POST(
+      new Request('http://localhost/api/ledger/import', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${rawPat}`,
+        },
+        body: '{}',
+      }),
+    );
+    expect(wrongScopeImport.status).toBe(403);
+    expect(wrongScopeImport.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+    expect(await wrongScopeImport.json()).toMatchObject({ error: 'insufficient_scope' });
   });
 });

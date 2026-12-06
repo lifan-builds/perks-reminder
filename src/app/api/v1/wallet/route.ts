@@ -69,7 +69,6 @@ export async function GET(request: Request) {
   }
 
   if (
-    auth.scopes.length > 0 &&
     !auth.scopes.includes('ledger:read') &&
     !auth.scopes.includes('mcp:tools')
   ) {

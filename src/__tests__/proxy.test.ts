@@ -162,7 +162,7 @@ describe('/api/agent-markdown route handler', () => {
     expect(response.headers.get('vary')).toBe('Accept');
     expect(response.headers.get('content-signal')).toBe('ai-train=yes, search=yes, ai-input=yes');
     expect(response.headers.get('link')).toBe(
-      '</onboarding.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby", </catalog.json>; rel="service-desc"'
+      '</onboarding.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby", </openapi.json>; rel="service-desc", </catalog.json>; rel="catalog"'
     );
 
     const body = await response.text();

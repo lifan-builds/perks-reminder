@@ -9,7 +9,7 @@ const AGENT_MARKDOWN_HEADERS = {
   'Content-Type': 'text/markdown; charset=utf-8',
   Vary: 'Accept',
   'Content-Signal': 'ai-train=yes, search=yes, ai-input=yes',
-  Link: '</onboarding.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby", </catalog.json>; rel="service-desc"',
+  Link: '</onboarding.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby", </openapi.json>; rel="service-desc", </catalog.json>; rel="catalog"',
   'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
 } as const;
 

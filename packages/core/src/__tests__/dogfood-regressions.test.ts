@@ -312,4 +312,84 @@ describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YT
     expect(vxGuides.length).toBeGreaterThan(0);
     expect(vxGuides[0].usageWay.slug).not.toBe('benefit-checklist');
   });
+
+  it('parses headerless CSV and TSV rows with trailing card digits without cross-card bleeding', async () => {
+    const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
+    await addCards(repo, catalog, {
+      cards: [
+        {
+          cardCatalogKey: 'card:american-express-platinum-card',
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+        },
+        {
+          cardCatalogKey: 'card:american-express-platinum-card',
+          playerLabel: 'P2',
+          lastFourDigits: '20002',
+        },
+      ],
+      now,
+    });
+
+    const headerlessCsv = [
+      '12/03/2026,AMEX RESY CREDIT,-$75.00,Card ending 10001',
+      '12/04/2026,AMEX DIGITAL ENTERTAINMENT CREDIT,-$25.00,Card ending 20002',
+    ].join('\n');
+
+    const csvRes = await reconcileStatementLines(repo, catalog, {
+      text: headerlessCsv,
+      mode: 'apply',
+      now,
+    });
+    expect(csvRes.metadata.creditLinesDetected).toBe(2);
+    expect(csvRes.metadata.detectedCardDigits).toBeNull();
+    expect(csvRes.applied).toHaveLength(2);
+    expect(csvRes.ambiguousCredits).toHaveLength(0);
+
+    const headerlessTsv = '2026-12-04\tAMEX LULULEMON CREDIT\t-$50.00\t20002';
+    const tsvRes = await reconcileStatementLines(repo, catalog, {
+      text: headerlessTsv,
+      mode: 'preview',
+      now,
+    });
+    expect(tsvRes.metadata.creditLinesDetected).toBe(1);
+    expect(tsvRes.matchedBenefits).toHaveLength(1);
+    expect(tsvRes.matchedBenefits[0].card?.lastFourDigits).toBe('20002');
+    expect(tsvRes.matchedBenefits[0].claimableDeltaAmount).toBe(50);
+  });
+
+  it('uses explicit line-level issuer and product hints in mixed-issuer CSV pastes so Chase Sapphire Travel Credit matches CSR over Venture X', async () => {
+    const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
+    await addCards(repo, catalog, {
+      cards: [
+        {
+          cardCatalogKey: 'card:american-express-platinum-card',
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+        },
+        { cardCatalogKey: 'card:csr', playerLabel: 'P1' },
+        { cardCatalogKey: 'card:venture-x', playerLabel: 'P1' },
+      ],
+      now,
+    });
+
+    const mixedCsv = [
+      'Date,Description,Amount',
+      '12/02/2026,AMEX RESY CREDIT,-75.00',
+      '12/03/2026,CHASE SAPPHIRE TRAVEL CREDIT,-150.00',
+    ].join('\n');
+
+    const rec = await reconcileStatementLines(repo, catalog, {
+      text: mixedCsv,
+      mode: 'apply',
+      now,
+    });
+    expect(rec.metadata.creditLinesDetected).toBe(2);
+    expect(rec.ambiguousCredits).toHaveLength(0);
+    expect(rec.applied).toHaveLength(2);
+    expect(rec.matchedBenefits.map((m) => m.card?.name).sort()).toEqual([
+      'American Express Platinum Card',
+      'Chase Sapphire Reserve',
+    ]);
+  });
 });

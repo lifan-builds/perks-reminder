@@ -4,7 +4,13 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { resolveRequestUser } from '@/lib/cli-auth';
-import { resolveRemoteMcpAuth } from '@/lib/oauth';
+import {
+  buildWwwAuthenticateHeader,
+  OAUTH_CORS_HEADERS,
+  oauthJsonResponse,
+  resolveOAuthIssuer,
+  resolveRemoteMcpAuth,
+} from '@/lib/oauth';
 import { prisma } from '@/lib/prisma';
 import {
   importUserLedgerV2,
@@ -14,6 +20,19 @@ import {
 } from '@/lib/ledger-portability';
 
 export const dynamic = 'force-dynamic';
+
+const AUTH_REQUIRED_DESCRIPTION =
+  'Authentication with ledger:write scope is required. Sign in, connect via OAuth 2.1, or pass a Bearer Personal Access Token.';
+
+export async function OPTIONS() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...OAUTH_CORS_HEADERS,
+      'Cache-Control': 'no-store',
+    },
+  });
+}
 
 function parseImportMode(raw: string | null | undefined): WebLedgerImportMode {
   const normalized = (raw ?? 'merge').trim().toLowerCase();
@@ -43,12 +62,66 @@ function isBlobLike(value: unknown): value is Blob & { name?: string } {
 
 export async function POST(request: Request) {
   const hasBearer = Boolean(request.headers.get('authorization')?.trim());
-  const authUser = hasBearer
-    ? await resolveRemoteMcpAuth(request, { requiredScope: 'ledger:write' })
-    : await resolveRequestUser(request, { requiredScope: 'ledger:write' });
+  let userId: string | null = null;
 
-  if (!authUser) {
-    return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });
+  if (hasBearer) {
+    const auth = await resolveRemoteMcpAuth(request);
+    if (!auth) {
+      const issuer = resolveOAuthIssuer(request);
+      return oauthJsonResponse(
+        {
+          error: 'invalid_token',
+          error_description: AUTH_REQUIRED_DESCRIPTION,
+          message: 'Not authenticated',
+        },
+        401,
+        {
+          'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
+            error: 'invalid_token',
+            errorDescription: AUTH_REQUIRED_DESCRIPTION,
+          }),
+        }
+      );
+    }
+    if (!auth.scopes.includes('ledger:write') && !auth.scopes.includes('mcp:tools')) {
+      const issuer = resolveOAuthIssuer(request);
+      const description = 'Token requires ledger:write or mcp:tools scope.';
+      return oauthJsonResponse(
+        {
+          error: 'insufficient_scope',
+          error_description: description,
+          message: description,
+        },
+        403,
+        {
+          'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
+            error: 'insufficient_scope',
+            errorDescription: description,
+          }),
+        }
+      );
+    }
+    userId = auth.userId;
+  } else {
+    const sessionUser = await resolveRequestUser(request);
+    if (!sessionUser) {
+      const issuer = resolveOAuthIssuer(request);
+      return oauthJsonResponse(
+        {
+          error: 'invalid_token',
+          error_description: AUTH_REQUIRED_DESCRIPTION,
+          message: 'Not authenticated',
+        },
+        401,
+        {
+          'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
+            error: 'invalid_token',
+            errorDescription: AUTH_REQUIRED_DESCRIPTION,
+          }),
+        }
+      );
+    }
+    userId = sessionUser.userId;
   }
 
   try {
@@ -134,7 +207,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const result = await importUserLedgerV2(prisma, authUser.userId, rawDocument, mode);
+    const result = await importUserLedgerV2(prisma, userId, rawDocument, mode);
 
     revalidatePath('/');
     revalidatePath('/cards');
@@ -147,7 +220,7 @@ export async function POST(request: Request) {
         message: `Imported ledger v2.0 (${result.mode}): ${result.cardsCreated} cards added, ${result.cardsUpdated} updated, ${result.benefitStatusesUpserted} benefit statuses, ${result.trackingPreferencesUpserted} tracking preferences, ${result.statementClaimsUpserted} statement claims.`,
         result,
       },
-      { status: 200 }
+      { status: 200, headers: OAUTH_CORS_HEADERS }
     );
   } catch (error) {
     if (error instanceof LedgerPortabilityValidationError) {

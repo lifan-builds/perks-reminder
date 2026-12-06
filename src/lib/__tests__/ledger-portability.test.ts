@@ -773,4 +773,124 @@ describe('ledger-portability v2.0', () => {
     expect(tx.creditCard.update).not.toHaveBeenCalled();
     expect(tx.creditCard.create).toHaveBeenCalledTimes(4);
   });
+
+  it('preserves userId on card-linked custom benefits and deduplicates local-first custom benefits by natural key on merge push', async () => {
+    const { prisma, raw, tx } = createMockPrisma();
+
+    raw.predefinedCard.findMany.mockResolvedValue([
+      {
+        id: 'pc_plat',
+        catalogKey: 'card:american-express-platinum-card',
+        name: 'American Express Platinum Card',
+        issuer: 'American Express',
+        annualFee: 895,
+        productKey: 'amex-platinum',
+      },
+    ]);
+    raw.predefinedBenefit.findMany.mockResolvedValue([]);
+
+    tx.creditCard.findMany.mockResolvedValue([
+      {
+        id: 'cm_web_plat_1',
+        predefinedCardId: 'pc_plat',
+        lastFourDigits: '10001',
+        nickname: null,
+        playerLabel: 'P1',
+        events: [],
+      },
+    ]);
+    tx.benefit.findMany.mockResolvedValue([
+      {
+        id: 'cm_web_cb_1',
+        creditCardId: 'cm_web_plat_1',
+        userId: 'user_1',
+        description: 'Retention $100 Credit',
+        category: 'Other',
+        frequency: 'YEARLY',
+        startDate: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    ]);
+    tx.benefit.create.mockResolvedValue({ id: 'cm_web_cb_new' });
+
+    const doc = {
+      schemaVersion: '2.0',
+      revision: 3,
+      updatedAt: '2026-12-05T12:00:00.000Z',
+      catalogVersion: '2026-11-22',
+      cards: [
+        {
+          id: 'crd_local_plat_10001',
+          cardCatalogKey: 'card:american-express-platinum-card',
+          name: 'American Express Platinum Card',
+          issuer: 'American Express',
+          nickname: null,
+          playerLabel: 'P1',
+          lastFourDigits: '10001',
+          openedDate: null,
+          lifecycleStatus: 'ACTIVE',
+          closedDate: null,
+          annualFeeAmount: 895,
+          annualFeeDueDate: null,
+          signupBonusDeadline: null,
+          spendDeadline: null,
+          productChangedFrom: null,
+          productChangedTo: null,
+          lifecycleNotes: null,
+          events: [],
+        },
+      ],
+      customBenefits: [
+        {
+          id: 'ben_local_existing',
+          creditCardId: 'crd_local_plat_10001',
+          description: 'Retention $100 Credit',
+          category: 'Other',
+          maxAmount: 100,
+          frequency: 'YEARLY',
+          startDate: '2026-01-01',
+          endDate: null,
+          cycleAlignment: 'CALENDAR_FIXED',
+          fixedCycleStartMonth: null,
+          fixedCycleDurationMonths: null,
+          occurrencesInCycle: 1,
+        },
+        {
+          id: 'ben_local_new',
+          creditCardId: 'crd_local_plat_10001',
+          description: 'Bonus Companion Pass',
+          category: 'Travel',
+          maxAmount: null,
+          frequency: 'YEARLY',
+          startDate: '2026-01-01',
+          endDate: null,
+          cycleAlignment: 'CALENDAR_FIXED',
+          fixedCycleStartMonth: null,
+          fixedCycleDurationMonths: null,
+          occurrencesInCycle: 1,
+        },
+      ],
+      benefitStatuses: [],
+      trackingPreferences: [],
+      statementClaims: [],
+      auditLog: [],
+    };
+
+    const res = await importUserLedgerV2(prisma, 'user_1', doc, 'merge');
+    expect(res.customBenefitsUpserted).toBe(2);
+    expect(tx.benefit.update).toHaveBeenCalledWith({
+      where: { id: 'cm_web_cb_1' },
+      data: expect.objectContaining({
+        creditCardId: 'cm_web_plat_1',
+        userId: 'user_1',
+        description: 'Retention $100 Credit',
+      }),
+    });
+    expect(tx.benefit.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        creditCardId: 'cm_web_plat_1',
+        userId: 'user_1',
+        description: 'Bonus Companion Pass',
+      }),
+    });
+  });
 });

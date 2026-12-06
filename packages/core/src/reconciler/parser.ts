@@ -298,6 +298,122 @@ function parseDelimitedStatement(
   return { rowsScanned: dataRows.length, rawCredits };
 }
 
+function isLikelyHeaderlessAmountCell(raw: string): boolean {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
+  if (!cleaned) return false;
+  // Never treat bare 4-5 digit card ending numbers (e.g. "20002", "10001", "4421") as dollar amounts.
+  if (/^\d{4,5}$/.test(cleaned)) return false;
+  // Require currency marker, explicit sign, parens, CR suffix, or decimal cents.
+  return /[$+\-()]|\bCR\b|\.\d{2}$/i.test(cleaned);
+}
+
+function tryParseHeaderlessDelimitedLine(
+  line: string,
+  activeSectionDigits: string | null,
+  headerMeta: DetectedHeaderMetadata,
+  referenceDate: Date
+): Omit<ParsedStatementCreditLine, 'lineFingerprint'> | null {
+  const delimiter: '\t' | ',' | null = line.includes('\t')
+    ? '\t'
+    : line.includes(',')
+      ? ','
+      : null;
+  if (!delimiter) return null;
+
+  const cols = splitDelimitedRow(line, delimiter);
+  if (cols.length < 3) return null;
+
+  let dateIdx = -1;
+  let postedDate: string | null = null;
+  for (let idx = 0; idx < cols.length; idx++) {
+    const parsed = parseFlexibleStatementDate(cols[idx], {
+      closingDateIso: headerMeta.statementPeriodEnd,
+      referenceDate,
+    });
+    if (parsed) {
+      dateIdx = idx;
+      postedDate = parsed;
+      break;
+    }
+  }
+  if (dateIdx === -1 || !postedDate) return null;
+
+  let amountIdx = -1;
+  let parsedAmt: ReturnType<typeof parseCurrencyToken> = null;
+  for (let idx = cols.length - 1; idx >= 0; idx--) {
+    if (idx === dateIdx) continue;
+    if (!isLikelyHeaderlessAmountCell(cols[idx])) continue;
+    const candidate = parseCurrencyToken(cols[idx]);
+    if (candidate) {
+      amountIdx = idx;
+      parsedAmt = candidate;
+      break;
+    }
+  }
+  if (amountIdx === -1 || !parsedAmt) return null;
+
+  let rowDigits: string | null = null;
+  const descCandidates: string[] = [];
+
+  for (let idx = 0; idx < cols.length; idx++) {
+    if (idx === dateIdx || idx === amountIdx) continue;
+    const cell = cols[idx].trim();
+    if (!cell) continue;
+
+    // Skip second date column (e.g. transaction date + post date)
+    if (
+      parseFlexibleStatementDate(cell, {
+        closingDateIso: headerMeta.statementPeriodEnd,
+        referenceDate,
+      })
+    ) {
+      continue;
+    }
+
+    const bareDigits = cell.match(/^(?:[-•*xX]+\s*)?(\d{4,5})$/);
+    if (bareDigits) {
+      rowDigits = rowDigits ?? bareDigits[1];
+      continue;
+    }
+
+    const hintDigits = extractDigitsHintFromText(cell);
+    if (hintDigits && !hasExplicitCreditSignal(cell) && cell.length <= 40) {
+      rowDigits = rowDigits ?? hintDigits;
+      continue;
+    }
+
+    descCandidates.push(cell);
+  }
+
+  const description = descCandidates
+    .sort((a, b) => b.length - a.length)[0]
+    ?.replace(/\s+/g, ' ')
+    .trim();
+  if (!description || isBillPaymentOrNoise(description)) return null;
+
+  const isSignedCredit =
+    parsedAmt.explicitSign === 'negative' ||
+    parsedAmt.explicitSign === 'parens' ||
+    parsedAmt.explicitSign === 'cr' ||
+    (parsedAmt.explicitSign === 'positive' && hasExplicitCreditSignal(description)) ||
+    (parsedAmt.explicitSign === 'none' && hasExplicitCreditSignal(description));
+
+  if (!isSignedCredit) return null;
+
+  const finalDigits =
+    rowDigits ?? extractDigitsHintFromText(description) ?? activeSectionDigits;
+
+  return {
+    postedDate,
+    description,
+    amount: Math.round(parsedAmt.magnitude * 100) / 100,
+    rawLine: line,
+    cardDigitsHint: finalDigits,
+    cardMemberHint: null,
+    cardProductHint: headerMeta.detectedCardProduct,
+  };
+}
+
 function parseFreeformStatementText(
   lines: string[],
   headerMeta: DetectedHeaderMetadata,
@@ -317,6 +433,20 @@ function parseFreeformStatementText(
   let i = 0;
   while (i < trimmedLines.length) {
     const line = trimmedLines[i];
+
+    // Case 0: Headerless TSV / CSV pasted rows (e.g. "12/03/2026,AMEX RESY CREDIT,-$75.00,Card ending 10001"
+    // or "2026-12-04\tAMEX DIGITAL ENTERTAINMENT CREDIT\t-$20.00\t20002").
+    const headerlessRow = tryParseHeaderlessDelimitedLine(
+      line,
+      activeSectionDigits,
+      headerMeta,
+      referenceDate
+    );
+    if (headerlessRow) {
+      rawCredits.push(headerlessRow);
+      i++;
+      continue;
+    }
 
     const sectionDigits = extractDigitsHintFromText(line);
     if (sectionDigits && !TRAILING_AMOUNT_RE.test(line)) {
@@ -483,11 +613,18 @@ export function parseStatementContent(input: {
     };
   });
 
+  const distinctRowDigits = new Set(
+    creditLines
+      .map((line) => line.cardDigitsHint)
+      .filter((digits): digits is string => Boolean(digits))
+  );
+
   return {
     metadata: {
       sourceFormat: effectiveFormat,
       fileName,
       ...headerMeta,
+      ...(distinctRowDigits.size > 1 ? { detectedCardDigits: null } : {}),
       totalRowsScanned: rowsScanned,
       creditLinesDetected: creditLines.length,
     },

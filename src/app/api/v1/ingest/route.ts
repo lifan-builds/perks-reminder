@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { revalidatePath } from 'next/cache';
 import {
   getDefaultCatalogIndex,
   ingestBenefitStatus,
@@ -69,7 +70,6 @@ export async function POST(request: Request) {
   }
 
   if (
-    auth.scopes.length > 0 &&
     !auth.scopes.includes('ledger:write') &&
     !auth.scopes.includes('mcp:tools')
   ) {
@@ -180,6 +180,16 @@ export async function POST(request: Request) {
         ...(parsed.data.idempotencyKey ? { idempotencyKey: parsed.data.idempotencyKey } : {}),
       },
     });
+    if (result.applied) {
+      try {
+        revalidatePath('/benefits');
+        revalidatePath('/cards');
+        revalidatePath('/cards/calendar');
+        revalidatePath('/settings/benefit-tracking');
+      } catch {
+        // Outside Next.js request lifecycle in direct unit tests.
+      }
+    }
     return oauthJsonResponse(result, 200);
   } catch (error) {
     if (isPerksCoreError(error)) {

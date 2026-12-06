@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { revalidatePath } from 'next/cache';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
@@ -37,6 +38,29 @@ function withMcpHeaders(response: Response): Response {
   });
 }
 
+function resolveResourceMetadataPath(request: Request): string {
+  try {
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, '');
+    if (pathname === '/api/mcp') {
+      return '/.well-known/oauth-protected-resource/api/mcp';
+    }
+  } catch {
+    // fallback to default root metadata path
+  }
+  return '/.well-known/oauth-protected-resource';
+}
+
+function revalidateDashboardPathsBestEffort(): void {
+  try {
+    revalidatePath('/benefits');
+    revalidatePath('/cards');
+    revalidatePath('/cards/calendar');
+    revalidatePath('/settings/benefit-tracking');
+  } catch {
+    // Outside a Next.js request lifecycle (e.g. direct unit tests).
+  }
+}
+
 function unauthenticatedMcpResponse(request: Request): Response {
   const issuer = resolveOAuthIssuer(request);
   return oauthJsonResponse(
@@ -49,6 +73,7 @@ function unauthenticatedMcpResponse(request: Request): Response {
       'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
         error: 'invalid_token',
         errorDescription: AUTH_REQUIRED_DESCRIPTION,
+        resourceMetadataPath: resolveResourceMetadataPath(request),
       }),
     }
   );
@@ -66,6 +91,7 @@ function insufficientScopeMcpResponse(request: Request, description: string): Re
       'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
         error: 'insufficient_scope',
         errorDescription: description,
+        resourceMetadataPath: resolveResourceMetadataPath(request),
       }),
     }
   );
@@ -119,7 +145,7 @@ async function handleMcpRequest(request: Request): Promise<Response> {
         id: null,
       },
       405,
-      { Allow: 'POST, OPTIONS' }
+      { Allow: 'POST, DELETE, OPTIONS' }
     );
   }
 
@@ -161,6 +187,9 @@ async function handleMcpRequest(request: Request): Promise<Response> {
     const normalizedRequest =
       request.method === 'POST' ? normalizeStatelessPostRequest(request) : request;
     const response = await transport.handleRequest(normalizedRequest);
+    if (request.method === 'POST' && response.ok) {
+      revalidateDashboardPathsBestEffort();
+    }
     return withMcpHeaders(response);
   } catch (error) {
     console.error('[mcp] Unexpected Streamable HTTP error:', error);

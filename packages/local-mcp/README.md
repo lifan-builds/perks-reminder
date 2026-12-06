@@ -47,9 +47,12 @@ Connect via Remote Streamable HTTP MCP with OAuth 2.1 PKCE login:
 ```bash
 npx -y perks-reminder --version
 npx -y perks-reminder mcp
-npx -y perks-reminder login
-npx -y perks-reminder summary
-npx -y perks-reminder sync
+npx -y perks-reminder status
+npx -y perks-reminder auth login
+npx -y perks-reminder pull
+npx -y perks-reminder push
+npx -y perks-reminder ingest payload.json --json
+npx -y perks-reminder ics --horizon 30
 ```
 
 ## 14 MCP Tools

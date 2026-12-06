@@ -37,7 +37,7 @@ Annotation legend: `RO` = `readOnlyHint`, `Dest` = `destructiveHint`, `Idemp` = 
 
 ### 1. `list_catalog` — `RO: true | Dest: false | Idemp: true | OW: false`
 Browse or search the canonical credit card catalog.
-- **Inputs**: `query?` (string), `issuer?` (string), `cardCatalogKey?` (string, e.g. `card:amex-platinum`)
+- **Inputs**: `query?` (string), `issuer?` (string), `cardCatalogKey?` (string, e.g. `card:american-express-platinum-card`)
 - **Returns**: Matching cards with `cardCatalogKey`, `name`, `issuer`, `annualFee`, `benefits[]` (with `benefitCatalogKey`, `maxAmount`, `frequency`, `cycleAlignment`), `lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`.
 
 ### 2. `get_benefit_guide` — `RO: true | Dest: false | Idemp: true | OW: false`
@@ -109,7 +109,7 @@ Generate an RFC 5545 `.ics` calendar of safe-by charge deadlines and 9 AM `VALAR
 ### 13. `undo_audit_entry` — `RO: false | Dest: false | Idemp: true | OW: false`
 Inspect recent ledger mutations or revert a prior write by restoring its `before` snapshot and appending a compensating audit row.
 - **Inputs**: `auditId?` (string — reverts that entry) OR `listRecentLimit?` (integer, e.g. `10` — lists recent audit entries without mutating).
-- **Returns**: `{ undoneAuditId, compensatingAuditId, revision, restoredSummary }` (on undo) or `{ entries[] }` (on list).
+- **Returns**: `{ undoneAuditId, compensatingAuditId, revision, alreadyUndone, restoredSummary }` (on undo) or `{ entries[] }` (on list).
 
 ### 14. `ingest_benefit_status` — `RO: false | Dest: false* | Idemp: true | OW: false`
 Turn any free-form user dump (chat notes, spreadsheets, portal screenshots, or statement credits) into one deterministic, idempotent, single-`auditId` batch write.

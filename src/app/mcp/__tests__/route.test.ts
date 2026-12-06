@@ -594,7 +594,19 @@ describe('Remote Streamable HTTP MCP (/mcp) and Cloud-Agent REST (/api/v1/*)', (
       })
     );
     expect(authGet.status).toBe(405);
-    expect(authGet.headers.get('allow')).toContain('POST');
+    expect(authGet.headers.get('allow')).toBe('POST, DELETE, OPTIONS');
+
+    const unauthApiMcp = await postMcp(
+      new Request('https://www.perks-reminder.com/api/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'tools/list', params: {} }),
+      })
+    );
+    expect(unauthApiMcp.status).toBe(401);
+    expect(unauthApiMcp.headers.get('www-authenticate')).toContain(
+      '/.well-known/oauth-protected-resource/api/mcp'
+    );
 
     const authDelete = await deleteMcp(
       new Request('https://www.perks-reminder.com/mcp', {

@@ -351,7 +351,7 @@ describe('packages/local-mcp Apache-2.0 packaging invariants', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'package.json'), 'utf8'));
     expect(pkg.name).toBe('perks-reminder');
     expect(pkg.license).toBe('Apache-2.0');
-    expect(pkg.bin['perks-reminder']).toBe('./dist/cli.js');
+    expect(pkg.bin['perks-reminder']).toBe('dist/cli.js');
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       '@modelcontextprotocol/sdk',
       'zod',

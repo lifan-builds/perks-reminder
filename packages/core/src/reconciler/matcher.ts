@@ -12,6 +12,10 @@ import {
   significantTokens,
   type CreditFamilyRule,
 } from './credit-families.js';
+import {
+  detectCardProductFromText,
+  detectIssuerFromText,
+} from './parsing-primitives.js';
 import type {
   ParsedStatementCreditLine,
   ReconcilerAmbiguousCredit,
@@ -250,7 +254,10 @@ function scoreLineAgainstStatus(
     reasons.push(`card ending ${card?.lastFourDigits}`);
   }
 
-  const effectiveProductHint = line.cardProductHint ?? metadata.detectedCardProduct;
+  const effectiveProductHint =
+    line.cardProductHint ??
+    detectCardProductFromText(line.description) ??
+    metadata.detectedCardProduct;
   if (effectiveProductHint && card) {
     if (card.name.toLowerCase() === effectiveProductHint.toLowerCase()) {
       score += 25;
@@ -259,12 +266,23 @@ function scoreLineAgainstStatus(
   }
 
   // Soft-score issuer agreement so a merchant mention like "CITI BIKE" or a
-  // multi-issuer paste never hard-rejects a valid card match.
+  // multi-issuer paste never hard-rejects a valid card match. Explicit issuer
+  // mentions in the line description itself (e.g. "CHASE SAPPHIRE TRAVEL CREDIT")
+  // take precedence over statement-wide headerIssuer.
+  const rawLineIssuer = detectIssuerFromText(line.description);
+  const lineIssuer =
+    rawLineIssuer === 'Citi' && /\bciti\s+bike\b/i.test(line.description) ? null : rawLineIssuer;
   const familyIssuer = matchedFamily?.issuerHint ?? null;
   const headerIssuer = metadata.detectedIssuer ?? null;
   if (card) {
     const cardIssuerLower = card.issuer.toLowerCase();
-    if (familyIssuer && cardIssuerLower === familyIssuer.toLowerCase()) {
+    if (lineIssuer) {
+      if (cardIssuerLower === lineIssuer.toLowerCase()) {
+        score += 18;
+      } else {
+        score -= 18;
+      }
+    } else if (familyIssuer && cardIssuerLower === familyIssuer.toLowerCase()) {
       score += 12;
     } else if (headerIssuer && cardIssuerLower === headerIssuer.toLowerCase()) {
       score += 12;
@@ -275,6 +293,12 @@ function scoreLineAgainstStatus(
 
   if (/\bplatinum\b/i.test(line.description) && card && !/\bplatinum\b/i.test(card.name)) {
     score -= 18;
+  }
+  if (/\bsapphire\b/i.test(line.description) && card) {
+    score += /\bsapphire\b/i.test(card.name) ? 14 : -14;
+  }
+  if (/\bventure\s*x\b/i.test(line.description) && card) {
+    score += /\bventure\s*x\b/i.test(card.name) ? 14 : -14;
   }
 
   if (line.cardMemberHint && card) {
