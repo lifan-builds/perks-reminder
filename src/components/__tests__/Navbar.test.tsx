@@ -5,9 +5,14 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Navbar from '../Navbar';
 import { useSession } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn(),
+}));
+
+jest.mock('next/navigation', () => ({
+  usePathname: jest.fn(() => '/'),
 }));
 
 jest.mock('@/components/ui/ThemeToggle', () => ({
@@ -16,13 +21,37 @@ jest.mock('@/components/ui/ThemeToggle', () => ({
 }));
 
 const mockUseSession = jest.mocked(useSession);
+const mockUsePathname = jest.mocked(usePathname);
 
 describe('Navbar', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUsePathname.mockReturnValue('/');
   });
 
-  it('shows an Account link for signed-in users without legacy plan badges', () => {
+  it('shows agent-first navigation and hides dead signed-in links when signed out', () => {
+    mockUseSession.mockReturnValue({
+      data: null,
+      status: 'unauthenticated',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    expect(screen.getByRole('link', { name: 'Perks Reminder' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', '/#tools');
+    expect(screen.getByRole('link', { name: 'Local & Web' })).toHaveAttribute('href', '/#modes');
+    expect(screen.getByRole('link', { name: 'onboarding.md' })).toHaveAttribute('href', '/onboarding.md');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/signin');
+
+    expect(screen.queryByRole('link', { name: 'Benefits' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cards' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Agents' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+  });
+
+  it('shows Operate links for signed-in users without legacy plan badges', () => {
     mockUseSession.mockReturnValue({
       data: {
         user: {
@@ -40,12 +69,64 @@ describe('Navbar', () => {
 
     render(<Navbar />);
 
-    expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Benefits' })).toHaveAttribute('href', '/benefits');
+    expect(screen.getByRole('link', { name: 'Cards' })).toHaveAttribute('href', '/cards');
+    expect(screen.getByRole('link', { name: 'Agents' })).toHaveAttribute('href', '/settings/agents');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tools' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'onboarding.md' })).not.toBeInTheDocument();
     expect(screen.queryByText('Beta Pro')).not.toBeInTheDocument();
     expect(screen.queryByText('Pro')).not.toBeInTheDocument();
   });
 
-  it('hides the Account link for signed-out users', () => {
+  it('marks Agents active on /settings/agents without marking Settings active', () => {
+    mockUsePathname.mockReturnValue('/settings/agents');
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-1',
+          name: 'Test User',
+          email: 'test@example.com',
+          subscriptionTier: 'FREE',
+        },
+        expires: '2026-12-31',
+      },
+      status: 'authenticated',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    expect(screen.getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Settings active on nested settings routes other than /settings/agents', () => {
+    mockUsePathname.mockReturnValue('/settings/notifications');
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-1',
+          name: 'Test User',
+          email: 'test@example.com',
+          subscriptionTier: 'FREE',
+        },
+        expires: '2026-12-31',
+      },
+      status: 'authenticated',
+      update: jest.fn(),
+    });
+
+    render(<Navbar />);
+
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Agents' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('toggles the mobile menu with the active auth state links', () => {
     mockUseSession.mockReturnValue({
       data: null,
       status: 'unauthenticated',
@@ -54,8 +135,18 @@ describe('Navbar', () => {
 
     render(<Navbar />);
 
-    expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    const menuButton = screen.getByRole('button', { name: 'Open main menu' });
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    const mobileMenu = screen.getByRole('menu', { name: 'Mobile navigation menu' });
+    expect(mobileMenu).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Tools',
+      'Local & Web',
+      'onboarding.md',
+    ]);
   });
 
   it('signs out via POST to /api/force-signout (including domain step) instead of a GET link', async () => {

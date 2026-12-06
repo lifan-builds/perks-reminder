@@ -19,10 +19,11 @@ export default function ThemeToggle() {
   if (!mounted) {
     return (
       <button
-        className="p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+        type="button"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground"
         aria-label="Toggle theme"
       >
-        <div className="h-5 w-5" />
+        <div className="h-4 w-4" />
       </button>
     );
   }
@@ -39,21 +40,21 @@ export default function ThemeToggle() {
 
   return (
     <button
+      type="button"
       onClick={cycleTheme}
-      className="p-2 rounded-lg text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground"
       aria-label={`Current theme: ${theme}. Click to change.`}
       title={`Theme: ${theme}`}
     >
       {theme === 'light' && (
-        <SunIcon className="h-5 w-5 text-amber-500" aria-hidden="true" />
+        <SunIcon className="h-4 w-4 text-foreground" aria-hidden="true" />
       )}
       {theme === 'dark' && (
-        <MoonIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+        <MoonIcon className="h-4 w-4 text-foreground" aria-hidden="true" />
       )}
       {theme === 'system' && (
-        <ComputerDesktopIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+        <ComputerDesktopIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       )}
     </button>
   );
 }
-

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0",
+  "protocolVersion": "2025-11-25",
+  "serverInfo": {
+    "name": "perks-reminder",
+    "title": "Perks Reminder",
+    "version": "0.1.0",
+    "description": "Open-source credit card perks ledger for AI agents and humans. Tracks recurring statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Local (ledger.json + stdio MCP/CLI) and optional Web sync — without bank logins.",
+    "attribution": "Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)"
+  },
+  "homepage": "https://www.perks-reminder.com",
+  "repository": "https://github.com/lifan-builds/perks-reminder",
+  "license": {
+    "local": "Apache-2.0",
+    "web": "AGPL-3.0-only",
+    "summary": "Apache-2.0 for Local MCP/CLI, core, skill, and catalog.json; AGPL-3.0-only for hosted Web."
+  },
+  "transport": {
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "perks-reminder", "mcp"],
+    "commandLine": "npx -y perks-reminder mcp",
+    "package": {
+      "registry": "npm",
+      "name": "perks-reminder"
+    },
+    "env": {
+      "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json"
+    }
+  },
+  "authentication": {
+    "localMode": "none",
+    "bankCredentialsRequired": false,
+    "webSync": {
+      "type": "device_code_pat",
+      "cliCommand": "perks-reminder auth login",
+      "approvalUrl": "https://www.perks-reminder.com/auth/cli",
+      "revocationUrl": "https://www.perks-reminder.com/settings/agents"
+    }
+  },
+  "capabilities": {
+    "tools": {
+      "count": 14,
+      "listChanged": false,
+      "schemaSource": "https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/references/tool-cheatsheet.md"
+    }
+  },
+  "documentation": {
+    "onboarding": "/onboarding.md",
+    "llmsTxt": "/llms.txt",
+    "catalog": "/catalog.json",
+    "skill": "https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/SKILL.md",
+    "toolCheatsheet": "https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/references/tool-cheatsheet.md"
+  },
+  "resources": [
+    {
+      "rel": "alternate",
+      "type": "text/markdown",
+      "href": "/onboarding.md"
+    },
+    {
+      "rel": "describedby",
+      "type": "text/plain",
+      "href": "/llms.txt"
+    },
+    {
+      "rel": "service-desc",
+      "type": "application/json",
+      "href": "/catalog.json"
+    }
+  ]
+}

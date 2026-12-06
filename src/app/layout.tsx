@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
+import { Chakra_Petch, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Providers from "@/components/Providers";
@@ -10,19 +9,40 @@ import Footer from "@/components/Footer";
 import SkipLink from "@/components/ui/SkipLink";
 import PathAwareTelemetry from "@/components/PathAwareTelemetry";
 import { ErrorBoundary } from "@/lib/monitoring/errorBoundary";
-import { PRIMARY_SITE_URL, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { PRIMARY_SITE_URL, SITE_NAME } from "@/lib/site";
 
-const geistSans = GeistSans;
-const geistMono = GeistMono;
+const chakraPetch = Chakra_Petch({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-chakra-petch",
+  display: "swap",
+});
+
+const geistSans = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+const PAGE_TITLE = `${SITE_NAME} — Credit Card Perks Ledger for AI Agents`;
+const PAGE_DESCRIPTION =
+  "Free open-source credit card perks ledger for AI agents and humans. Track statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Local MCP/CLI and Web without bank logins.";
 
 export const metadata: Metadata = {
   applicationName: SITE_NAME,
   title: {
-    default: `${SITE_NAME} - Credit Card Benefits Tracker`,
-    template: `%s | ${SITE_NAME}`
+    default: PAGE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description: SITE_DESCRIPTION,
-  authors: [{ name: `${SITE_NAME} Team` }],
+  description: PAGE_DESCRIPTION,
+  authors: [{ name: `${SITE_NAME} Contributors` }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
   formatDetection: {
@@ -33,27 +53,27 @@ export const metadata: Metadata = {
     canonical: PRIMARY_SITE_URL,
   },
   openGraph: {
-    title: `${SITE_NAME} - Credit Card Benefits Tracker`,
-    description: SITE_DESCRIPTION,
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
     url: PRIMARY_SITE_URL,
     siteName: SITE_NAME,
     images: [
       {
-        url: '/hero-image.jpg',
+        url: "/hero-image.jpg",
         width: 1200,
         height: 630,
-        alt: `${SITE_NAME} - Credit Card Benefits Tracker`,
+        alt: PAGE_TITLE,
       },
     ],
-    locale: 'en_US',
-    type: 'website',
+    locale: "en_US",
+    type: "website",
   },
   twitter: {
-    card: 'summary_large_image',
-    title: `${SITE_NAME} - Credit Card Benefits Tracker`,
-    description: SITE_DESCRIPTION,
-    images: ['/hero-image.jpg'],
-    creator: '@fantasy_c',
+    card: "summary_large_image",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    images: ["/hero-image.jpg"],
+    creator: "@fantasy_c",
   },
   robots: {
     index: true,
@@ -61,9 +81,9 @@ export const metadata: Metadata = {
     googleBot: {
       index: true,
       follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
     },
   },
   icons: {
@@ -79,11 +99,30 @@ export const metadata: Metadata = {
 };
 
 const websiteJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
+  "@context": "https://schema.org",
+  "@type": "WebSite",
   name: SITE_NAME,
-  alternateName: 'perks-reminder.com',
+  alternateName: "perks-reminder.com",
   url: PRIMARY_SITE_URL,
+};
+
+const softwareApplicationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: SITE_NAME,
+  applicationCategory: "FinanceApplication",
+  operatingSystem: "macOS, Linux, Windows, Web",
+  description: PAGE_DESCRIPTION,
+  url: PRIMARY_SITE_URL,
+  isAccessibleForFree: true,
+  license: "https://www.gnu.org/licenses/agpl-3.0.html",
+  codeRepository: "https://github.com/lifan-builds/perks-reminder",
+  softwareHelp: `${PRIMARY_SITE_URL}/onboarding.md`,
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
 };
 
 export const viewport = {
@@ -91,8 +130,8 @@ export const viewport = {
   initialScale: 1,
   userScalable: true,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0e14" },
+    { media: "(prefers-color-scheme: light)", color: "#E7E5E1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0D0D0F" },
   ],
   viewportFit: "cover",
 };
@@ -103,30 +142,41 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${chakraPetch.variable} ${geistSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <link rel="shortcut icon" href="/favicon.png" />
+        <link rel="alternate" type="text/markdown" href="/onboarding.md" />
+        <link rel="describedby" href="/llms.txt" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationJsonLd) }}
+        />
 
         {/* Google Search Console Verification */}
         {process.env.GOOGLE_SEARCH_CONSOLE_VERIFICATION && (
-          <meta name="google-site-verification" content={process.env.GOOGLE_SEARCH_CONSOLE_VERIFICATION} />
+          <meta
+            name="google-site-verification"
+            content={process.env.GOOGLE_SEARCH_CONSOLE_VERIFICATION}
+          />
         )}
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
-      >
+      <body className="font-sans antialiased">
         <Providers>
           <ErrorBoundary>
             <SkipLink />
-            <div className="app-shell flex min-h-[100dvh] flex-col bg-background">
+            <div className="app-shell flex min-h-[100dvh] flex-col bg-background text-foreground">
               <Navbar />
-              <main 
-                id="main-content" 
-                className="container mx-auto flex-grow px-4 py-8"
+              <main
+                id="main-content"
+                className="mx-auto w-full max-w-7xl flex-grow px-4 sm:px-6 lg:px-8"
                 tabIndex={-1}
                 role="main"
                 aria-label="Main content"

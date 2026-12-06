@@ -8,11 +8,13 @@ const fs = require('fs');
 const publicSurfaceFiles = [
   'src/app/page.tsx',
   'src/app/landing/page.tsx',
+  'src/app/api/agent-markdown/route.ts',
   'src/components/home/PublicLanding.tsx',
   'src/components/home/AgentOnboardingCard.tsx',
   'src/lib/agent-onboarding-prompt.ts',
   'public/onboarding.md',
   'public/llms.txt',
+  'public/.well-known/mcp/server-card.json',
   'src/app/privacy/page.tsx',
   'src/app/terms/page.tsx',
   'packages/core/src/ics/year-end-rescue.ts',
@@ -39,6 +41,18 @@ for (const path of publicSurfaceFiles) {
   }
   if (/fetch\(\s*['"`]\/api\/(?:predefined-cards|search)/.test(source)) {
     failures.push(`${path}: anonymous public surface must not fetch DB-backed catalog/search APIs`);
+  }
+}
+
+const serverCardSource = assertFile('public/.well-known/mcp/server-card.json');
+if (serverCardSource) {
+  try {
+    const serverCard = JSON.parse(serverCardSource);
+    if (!serverCard?.serverInfo?.title || !serverCard?.transport?.commandLine) {
+      failures.push('public/.well-known/mcp/server-card.json: missing serverInfo.title or transport.commandLine');
+    }
+  } catch (error) {
+    failures.push(`public/.well-known/mcp/server-card.json: invalid JSON (${error.message})`);
   }
 }
 
