@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
+import { PERKS_TOOL_NAMES } from '@perks-reminder/core';
 import CliAuthApprovalClient from '@/app/auth/cli/CliAuthApprovalClient';
 import VerifyEmailPage from '@/app/auth/verify-email/page';
 import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
-import { AGENT_ONBOARDING_PROMPT } from '@/lib/agent-onboarding-prompt';
+import PublicLanding from '@/components/home/PublicLanding';
+import WebMcpCatalogBridge from '@/components/home/WebMcpCatalogBridge';
+import {
+  AGENT_ONBOARDING_PROMPT,
+  CLAUDE_CODE_SETUP_SNIPPET,
+} from '@/lib/agent-onboarding-prompt';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: jest.fn(() => new URLSearchParams()),
 }));
 
-describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent card', () => {
+describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent experience', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -116,22 +122,154 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     expect(safeLink).toHaveAttribute('href', '/auth/signin');
   });
 
-  it('copies the agent onboarding prompt on click with zero network calls', async () => {
+  it('copies the active client onboarding prompt or command on click with zero network calls', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
     });
 
-    render(<AgentOnboardingCard />);
-    expect(screen.getByText(/paste this prompt into your ai agent/i)).toBeInTheDocument();
+    render(<AgentOnboardingCard showAuthActions />);
 
-    fireEvent.click(screen.getByRole('button', { name: /copy ai agent setup prompt/i }));
+    expect(screen.getByRole('tab', { name: /copy prompt/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /copy agent prompt/i }));
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(AGENT_ONBOARDING_PROMPT);
-      expect(screen.getByText(/copied!/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^copied$/i })).toBeInTheDocument();
     });
+
+    // Switch to Claude Code tab and copy its command
+    fireEvent.click(screen.getByRole('tab', { name: /claude code/i }));
+    const claudeBtn = screen.getByRole('button', { name: /copy claude code command/i });
+    fireEvent.click(claudeBtn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith(CLAUDE_CODE_SETUP_SNIPPET);
+    });
+
+    expect(screen.getByRole('link', { name: /^sign in$/i })).toHaveAttribute(
+      'href',
+      '/auth/signin',
+    );
+    expect(screen.getByRole('link', { name: /create web account/i })).toHaveAttribute(
+      'href',
+      '/auth/signup',
+    );
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('renders full PublicLanding SSR content, interactive tensegrity states, 14 tools, and Agent .md mode', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(<PublicLanding />);
+
+    // Direct display H1 + core setup copy
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /balance every card fee with your agent/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/45 cards/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/166 statement credits/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/34 usage guides/i).length).toBeGreaterThanOrEqual(1);
+
+    // All 14 canonical MCP tools rendered directly in initial HTML
+    const toolTable = screen.getByRole('table');
+    for (const toolName of PERKS_TOOL_NAMES) {
+      expect(within(toolTable).getByText(toolName)).toBeInTheDocument();
+    }
+
+    // Filter tool table to Read (4)
+    fireEvent.click(screen.getByRole('button', { name: /read \(4\)/i }));
+    expect(within(toolTable).getByText('list_catalog')).toBeInTheDocument();
+    expect(within(toolTable).queryByText('add_cards')).not.toBeInTheDocument();
+
+    // Filter static catalog lookup without any network call
+    const catalogSearch = screen.getByRole('searchbox', { name: /search static card catalog/i });
+    fireEvent.change(catalogSearch, { target: { value: 'Venture X' } });
+    expect(screen.getByText(/capital one venture x/i)).toBeInTheDocument();
+
+    // Interactive tensegrity equilibrium state switching & node isolation
+    fireEvent.click(screen.getByRole('button', { name: /wallet setup/i }));
+    expect(screen.getByText('-$2,845')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /plat 10001/i }));
+    expect(screen.getByText('-$895')).toBeInTheDocument();
+
+    // Interactive 3-scenario agent session trace
+    fireEvent.click(screen.getByRole('tab', { name: /expiring \.ics export & 1-call undo/i }));
+    expect(screen.getByText(/compensatingAuditId/i)).toBeInTheDocument();
+
+    // Local vs. Web architectural comparison & Trust Boundary rows
+    expect(screen.getByRole('heading', { name: /perks reminder local/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /perks reminder web/i })).toBeInTheDocument();
+    expect(screen.getByText(/zero bank logins or plaid/i)).toBeInTheDocument();
+    expect(screen.getByText(/browser-approved \/auth\/cli pats/i)).toBeInTheDocument();
+
+    // Switch Human | Agent .md mode to inspect raw onboarding.md and copy markdown
+    fireEvent.click(screen.getByRole('button', { name: /agent \.md/i }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: /onboarding\.md/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/# Perks Reminder — Agent Onboarding Runbook/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /copy markdown/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining('Perks Reminder — Agent Onboarding Runbook'),
+      );
+    });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('registers read-only search_perks_catalog on document.modelContext when supported and stays safe no-op otherwise', () => {
+    // 1. Safe no-op when unsupported
+    const { unmount: unmountUnsupported } = render(<WebMcpCatalogBridge />);
+    unmountUnsupported();
+
+    // 2. Registers tool when document.modelContext is available
+    const unregisterTool = jest.fn();
+    let registeredTool:
+      | {
+          name: string;
+          annotations?: { readOnlyHint?: boolean };
+          execute: (args?: { query?: string }) => { totalMatches: number; cards: Array<{ name: string }> };
+        }
+      | undefined;
+
+    const registerTool = jest.fn((tool) => {
+      registeredTool = tool;
+    });
+
+    Object.defineProperty(document, 'modelContext', {
+      value: { registerTool, unregisterTool },
+      configurable: true,
+    });
+
+    try {
+      const { unmount } = render(<WebMcpCatalogBridge />);
+      expect(registerTool).toHaveBeenCalledTimes(1);
+      expect(registeredTool?.name).toBe('search_perks_catalog');
+      expect(registeredTool?.annotations?.readOnlyHint).toBe(true);
+
+      const result = registeredTool?.execute({ query: 'Venture X' });
+      expect(result?.totalMatches).toBeGreaterThanOrEqual(1);
+      expect(result?.cards.some((card) => card.name.includes('Venture X'))).toBe(true);
+
+      unmount();
+      expect(unregisterTool).toHaveBeenCalledWith('search_perks_catalog');
+    } finally {
+      delete (document as Document & { modelContext?: unknown }).modelContext;
+    }
   });
 });
