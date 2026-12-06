@@ -1,43 +1,55 @@
 # Perks Reminder
 
-Perks Reminder is a free, open-source credit card perks, statement credits, and annual-fee ROI ledger for humans and AI agents. Track recurring benefits across P1/P2 households, reconcile statement PDFs/CSVs/screenshots, export safe-by `.ics` reminders, and look up benefit usage guides without connecting bank accounts.
+**Your AI remembers every credit card perk.**
 
-[Open Perks Reminder Web](https://www.perks-reminder.com/) · [Agent Onboarding Runbook (`onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill (`skills/perks-reminder/SKILL.md`)](skills/perks-reminder/SKILL.md) · [Portfolio Overview (`clifan.com/perks-reminder`)](https://clifan.com/perks-reminder/)
+Perks Reminder is open-source memory and context for AI agents (MCP, Skills, Remote OAuth 2.1, OpenAPI, and CLI) that tracks recurring credit card statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI without connecting bank accounts.
 
-## Fastest Setup: Copy-Paste Agent Prompt
+[Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
-Paste this prompt into Claude Code, Codex, Gemini CLI, ChatGPT, or OpenClaw (matches [`/landing`](https://www.perks-reminder.com/landing) and [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
+## Why Agent-First
+
+Manual credit card trackers always fall out of date, and binding bank credentials to a third-party app is not worth the risk. Perks Reminder lives inside the personal and coding assistants you already use:
+
+- **Native agent memory, not another dashboard to maintain.** Tell your AI which cards you hold, paste a messy statement CSV/PDF/screenshot, or ask what expires this month. Every write is deterministic, idempotent, and backed by a full snapshot for 1-click undo.
+- **Zero bank logins.** No Plaid and no banking passwords. Run privately against a local `~/.perks-reminder/ledger.json` file, or sync with your Perks Reminder Web account over OAuth 2.1 or browser-approved tokens.
+- **45 U.S. cards, 166 credits, and 34 usage guides built in.** Exact calendar, anniversary, semi-annual, quarterly, monthly, and 48-month cycle rules plus safe-by posting buffers (4-day default, 7-day slow-posting floor) and `.ics` calendar exports.
+
+## 10-Second Setup: Paste One Prompt
+
+Paste this prompt into **ChatGPT / Dots, Meta Muse, Google Tasks in Gemini, Claude, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw** (identical to [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
 
 ```text
 Set up Perks Reminder for me by following https://www.perks-reminder.com/onboarding.md.
-Install or verify the `perks-reminder` Local MCP/CLI, ask whether I want Local-only, Sign in to an existing Perks Reminder Web account, or Sign up for a new Web account (via browser approval — never ask for my password), then ask me for my credit cards and perk statuses and log everything in one step.
+Connect the Remote MCP server (https://www.perks-reminder.com/mcp via browser OAuth sign-in/sign-up) if you're a cloud agent (ChatGPT/Dots, Muse, Gemini Tasks, Claude.ai), or install/verify the `perks-reminder` Local MCP/CLI and ask whether I want Local-only, Sign in to an existing Perks Reminder Web account, or Sign up for a new Web account (via browser approval — never ask for my password), then ask me for my credit cards and perk statuses and log everything in one step.
 ```
 
-## Two Modes, One Tool Contract
+## Connect Your Agent
 
-Both **Perks Reminder Local** and **Perks Reminder Web** share the exact same 14 MCP tools (`@perks-reminder/core`), canonical 45-card / 166-benefit / 34-guide catalog, and lossless `ledger.json` v2.0 format:
+### Cloud Personal Agents (Zero Install, Real-Time Web Sync)
 
-- **Perks Reminder Local** (`packages/local-mcp`, npm package `perks-reminder`): Headless stdio MCP server (`npx perks-reminder mcp`) and CLI backed by an atomic local JSON ledger (`~/.perks-reminder/ledger.json` by default). Works completely offline using the bundled catalog, with on-demand ETag refresh from `https://www.perks-reminder.com/catalog.json`. Zero native C++ addons.
-- **Perks Reminder Web** (`www.perks-reminder.com`): Hosted web dashboard with Google/GitHub/email sign-in, P1/P2 wallet views, optional daily email reminders, static `/catalog.json`, `/onboarding.md`, and `/llms.txt` feeds, browser-approved CLI/agent auth (`perks-reminder auth login` via `/auth/cli`, revocable anytime at `/settings/agents`), and lossless `ledger.json` v2.0 `pull`/`push` sync *(Phase 2 adds Remote Streamable HTTP MCP, OAuth 2.1 for ChatGPT & Claude directories, and Web Audit Log + Undo)*.
+| Agent / Platform | Transport | Endpoint | Auth |
+| --- | --- | --- | --- |
+| **ChatGPT / OpenAI Dots**, **Meta Muse**, **Google Tasks in Gemini**, **Claude.ai** | Remote Streamable HTTP MCP | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered, browser sign-in or sign-up) or Bearer PAT |
+| **Consumer Meta Muse Custom Connectors** / **ChatGPT Actions** | OpenAPI 3.1 REST | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or 1-click Personal Access Token from `/settings/agents` |
 
-### Configurable Ledger Path Precedence (Local Mode)
+Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
 
-1. Explicit `--ledger <path>` flag
-2. `PERKS_LEDGER_PATH` environment variable (or `PERKS_REMINDER_LEDGER`)
-3. Persistent config in `~/.perks-reminder/config.json` (`{ "ledgerPath": "..." }`, managed via `perks-reminder config set-ledger <path>`)
-4. Default `~/.perks-reminder/ledger.json`
+### Local Coding & Desktop Agents (Private Local JSON + Optional Web Sync)
 
-## Quick Start: Local MCP Configs
-
-Install globally (`npm install -g perks-reminder`) or invoke directly with `npx -y perks-reminder mcp`. Pair with [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md) for direct single-call agent workflows and OpenClaw heartbeats.
-
-### Claude Code
+Published on npm as [`perks-reminder`](https://www.npmjs.com/package/perks-reminder) (zero native addons, works completely offline with the bundled catalog):
 
 ```bash
+# Claude Code
 claude mcp add perks-reminder -- npx -y perks-reminder mcp
+
+# OpenAI Codex CLI
+codex mcp add perks-reminder -- npx -y perks-reminder mcp
+
+# Gemini CLI (user-wide)
+gemini mcp add -s user perks-reminder npx -y perks-reminder mcp
 ```
 
-Or add to `.mcp.json`:
+Generic `mcpServers` JSON for **Cursor, Antigravity, Claude Desktop, Devin, and OpenClaw**:
 
 ```json
 {
@@ -46,136 +58,100 @@ Or add to `.mcp.json`:
       "command": "npx",
       "args": ["-y", "perks-reminder", "mcp"],
       "env": {
-        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
+        "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json"
       }
     }
   }
 }
 ```
 
-### Claude Desktop
+Pair with [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md) for single-call workflows and OpenClaw `HEARTBEAT.md` expiring-credit checks.
 
-Add to `claude_desktop_config.json`:
+#### Optional Local ↔ Web Sync
 
-```json
-{
-  "mcpServers": {
-    "perks-reminder": {
-      "command": "npx",
-      "args": ["-y", "perks-reminder", "mcp"],
-      "env": {
-        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
-      }
-    }
-  }
-}
+```bash
+npx -y perks-reminder auth login   # Browser-approved token (Sign In or Sign Up)
+npx -y perks-reminder pull         # Pull Web ledger into local ledger.json
+npx -y perks-reminder push         # Push local updates back to Web (default: merge)
 ```
 
-### Codex
+Local ledger path precedence: `--ledger <path>` → `PERKS_LEDGER_PATH` / `PERKS_REMINDER_LEDGER` → `~/.perks-reminder/config.json` (`perks-reminder config set-ledger <path>`) → `~/.perks-reminder/ledger.json`.
 
-Add to `~/.codex/config.toml`:
+## 14 Deterministic MCP Tools
 
-```toml
-[mcp_servers.perks-reminder]
-command = "npx"
-args = ["-y", "perks-reminder", "mcp"]
+Both **Remote MCP** (`/mcp`) and **Local MCP** (`npx -y perks-reminder mcp`) expose the exact same 14 tools with strict cross-agent JSON Schemas verified for Gemini, OpenAI, Claude, and Muse. See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for full schemas and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
 
-[mcp_servers.perks-reminder.env]
-PERKS_LEDGER_PATH = "~/.perks-reminder/ledger.json"
-```
+| Tool | Kind | Purpose |
+| --- | --- | --- |
+| `list_catalog` | Read | Browse or search canonical cards, benefits, and lifecycle metadata (`lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`) |
+| `get_benefit_guide` | Read | Fetch enrollment steps, qualifying merchants, posting-lag caveats, and usage tips across 34 guides |
+| `get_wallet_summary` | Read | Read active cycles, claimed vs. remaining USD, annual-fee ROI, P1/P2 splits, and expiring queue |
+| `add_cards` | Write | Add physical cards via shorthand (`"plat x2, csr, aspire"`) or structured `cards[]` and materialize cycles |
+| `update_card` | Write | Update `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status, or timeline events |
+| `delete_card` | Write | Remove a card while storing its full pre-delete snapshot for instant undo |
+| `set_benefit_usage` | Write | Single-call deterministic perk update with optional CAS `expectedRevision` and `idempotencyKey` |
+| `batch_set_benefit_usage` | Write | Atomically apply multiple perk updates under one undoable `auditId` |
+| `set_tracking_mode` | Write | Set cycle-independent `TRACK`, `AUTO_CLAIM`, or `IGNORE` preference (preserves manual edits) |
+| `manage_custom_benefit` | Write | Create or delete non-catalog perks (retention offers, certificates, custom credits) |
+| `reconcile_statement_lines` | Write | Match structured `lines[]` or pasted CSV/TSV/PDF statement text with SHA-256 `lineFingerprint` dedupe |
+| `export_expiring_ics` | Read | Generate RFC 5545 `.ics` calendar with safe-by posting buffers (4-day default, 7-day slow-posting floor) |
+| `undo_audit_entry` | Undo | List recent mutations (`listRecentLimit`) or revert any write (`auditId`) |
+| `ingest_benefit_status` | Write | One-shot intake of cards, benefit statuses, tracking modes, and optional statement lines under one `auditId` |
 
-### Gemini CLI
+## Agent Discovery & API Endpoints
 
-Add to `~/.gemini/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "perks-reminder": {
-      "command": "npx",
-      "args": ["-y", "perks-reminder", "mcp"],
-      "env": {
-        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
-      }
-    }
-  }
-}
-```
-
-### OpenClaw
-
-Register the local MCP server and load [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md):
-
-```json
-{
-  "mcpServers": {
-    "perks-reminder": {
-      "command": "npx",
-      "args": ["-y", "perks-reminder", "mcp"],
-      "env": {
-        "PERKS_LEDGER_PATH": "~/.perks-reminder/ledger.json"
-      }
-    }
-  }
-}
-```
-
-For unattended expiring-credit alerts, add the heartbeat snippet from [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md) to `HEARTBEAT.md`.
-
-## MCP Tool Surface (14 Tools)
-
-See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for complete schemas, annotations, and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
-
-| Tool | Purpose |
+| Endpoint | Purpose |
 | --- | --- |
-| `list_catalog` | Browse or search canonical cards, benefits, and lifecycle metadata (`lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`) |
-| `get_benefit_guide` | Fetch enrollment rules, qualifying merchants, posting-lag caveats, and tips |
-| `get_wallet_summary` | Read materialized active cycles, claimed vs. remaining USD, annual-fee ROI, and expiring queue |
-| `add_cards` | Onboard cards via shorthand (`"plat x2, csr, aspire"`) or structured `cards[]` and materialize cycles |
-| `update_card` | Update `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status, or timeline events |
-| `delete_card` | Remove a card with full pre-delete audit snapshot for instant undo |
-| `set_benefit_usage` | Single-call deterministic perk update with optional CAS `expectedRevision` and `idempotencyKey` |
-| `batch_set_benefit_usage` | Atomically apply multiple perk updates under one undoable `auditId` |
-| `set_tracking_mode` | Set permanent `TRACK`, `AUTO_CLAIM`, or `IGNORE` preference per benefit |
-| `manage_custom_benefit` | Create or delete user-defined non-catalog perks (retention offers, certificates, custom credits) |
-| `reconcile_statement_lines` | Match structured `lines[]` or raw CSV/text against open perks with SHA-256 `lineFingerprint` dedupe |
-| `export_expiring_ics` | Generate RFC 5545 `.ics` calendar with safe-by posting buffers (4-day default, 7-day slow-posting floor) and 9 AM `VALARM` alerts |
-| `undo_audit_entry` | Inspect recent mutations (`listRecentLimit`) or revert a prior write (`auditId`) |
-| `ingest_benefit_status` | One-shot structured intake of cards, benefit statuses, tracking modes, and optional statement lines under one undoable `auditId` |
+| `POST /mcp` (alias `/api/mcp`) | Remote Streamable HTTP MCP server (all 14 tools, OAuth 2.1 + Bearer PAT) |
+| `GET /openapi.json` | OpenAPI 3.1 specification for `/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`, `/api/ledger/*`, and `/catalog.json` |
+| `GET /onboarding.md` | Machine-readable agent onboarding runbook (also served at `/` when requesting `Accept: text/markdown`) |
+| `GET /llms.txt` | Compact LLM site index |
+| `GET /catalog.json` | Public unauthenticated static card & benefit catalog (ETag-cached) |
+| `GET /.well-known/mcp/server-card.json` | MCP Server Card metadata |
+| `GET /.well-known/oauth-protected-resource` | RFC 9728 OAuth Protected Resource Metadata (plus `/mcp` and `/api/mcp` subpaths) |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 OAuth 2.1 Authorization Server Metadata (plus `/mcp` and `/.well-known/openid-configuration`) |
 
-## CLI Reference (`perks-reminder`)
+## CLI Reference (`npx -y perks-reminder`)
 
 All commands accept `--ledger <path>` and `--json`:
 
 ```bash
-perks-reminder mcp [--ledger <path>]                                  # Start stdio MCP server (14 tools)
-perks-reminder status [--expiring-days N] [--player P] [--json]       # Show wallet ROI & expiring perks
-perks-reminder add "plat x2, csr, aspire" [--player P] [--opened YYYY-MM-DD] [--last4 1234|12345] [--nickname N]
-perks-reminder use <card> <benefit> --amount 50 | --complete | --unused | --not-usable [--player P] [--last4 1234|12345]
-perks-reminder ingest <file.json|-> [--dry-run] [--no-create-missing] [--idempotency-key K] [--json]
-perks-reminder reconcile statement.pdf [--preview] [--player P]       # Reconcile CSV, PDF, or stdin (-)
-perks-reminder undo [<auditId> | --list [N]]                          # Inspect audit log or undo a write
-perks-reminder auth login [--web <url>] [--client-name <name>] [--no-open] [--timeout <sec>] [--json]
-perks-reminder auth status [--web <url>] [--json]                     # Verify Web account & token status
-perks-reminder auth logout [--web <url>] [--json]                     # Revoke Web PAT & clear credentials
-perks-reminder pull [--mode replace|merge] [--web <url>] [--json]     # Pull Web ledger locally (default: replace)
-perks-reminder push [--mode merge|replace] [--web <url>] [--json]     # Push local ledger to Web (default: merge)
-perks-reminder export [--out ledger.json]                             # Export lossless ledger.json v2.0
-perks-reminder import ledger.json [--mode merge|replace]              # Import ledger.json v2.0 (default: merge)
-perks-reminder ics [--days 45] [--player P] [--out perks.ics]         # Export expiring credits .ics
-perks-reminder catalog refresh [--url <url>]                          # ETag-refresh cached catalog
-perks-reminder config [show | set-ledger <path> | clear-ledger]       # Inspect or save persistent ledger path
-perks-reminder --version                                              # Print version & attribution notice
+npx -y perks-reminder mcp [--ledger <path>]                                  # Start stdio MCP server (14 tools)
+npx -y perks-reminder status [--expiring-days N] [--player P] [--json]       # Show wallet ROI & expiring perks
+npx -y perks-reminder add "plat x2, csr, aspire" [--player P] [--opened YYYY-MM-DD] [--last4 1234|12345] [--nickname N]
+npx -y perks-reminder use <card> <benefit> --amount 50 | --complete | --unused | --not-usable [--player P] [--last4 1234|12345]
+npx -y perks-reminder ingest <file.json|-> [--dry-run] [--no-create-missing] [--idempotency-key K] [--json]
+npx -y perks-reminder reconcile statement.pdf [--preview] [--player P]       # Reconcile CSV, TSV, PDF, or stdin (-)
+npx -y perks-reminder undo [<auditId> | --list [N]]                          # Inspect audit log or revert a write
+npx -y perks-reminder auth login [--web <url>] [--client-name <name>] [--no-open] [--timeout <sec>] [--json]
+npx -y perks-reminder auth status [--web <url>] [--json]                     # Verify Web account & token status
+npx -y perks-reminder auth logout [--web <url>] [--json]                     # Revoke Web PAT & clear local credentials
+npx -y perks-reminder pull [--mode replace|merge] [--web <url>] [--json]     # Pull Web ledger locally (default: replace)
+npx -y perks-reminder push [--mode merge|replace] [--web <url>] [--json]     # Push local ledger to Web (default: merge)
+npx -y perks-reminder export [--out ledger.json]                             # Export lossless ledger.json v2.0
+npx -y perks-reminder import ledger.json [--mode merge|replace]              # Import ledger.json v2.0 (default: merge)
+npx -y perks-reminder ics [--days 45] [--player P] [--out perks.ics]         # Export expiring credits .ics
+npx -y perks-reminder catalog refresh [--url <url>]                          # ETag-refresh cached catalog
+npx -y perks-reminder config [show | set-ledger <path> | clear-ledger]       # Inspect or save persistent ledger path
+npx -y perks-reminder --version                                              # Print version & attribution notice
 ```
+
+## Optional Web Dashboard
+
+[www.perks-reminder.com](https://www.perks-reminder.com) stays available as a calm secondary browser dashboard and hosted sync layer:
+
+- Sign in with Google, GitHub, or email/password to view your agent-maintained P1/P2 wallet, cards, and annual-fee ROI.
+- Manage connected OAuth 2.1 cloud agents and Personal Access Tokens in [`/settings/agents`](https://www.perks-reminder.com/settings/agents) with 1-click revocation.
+- Enable optional email expiry digests in `/settings/notifications` and export/import lossless `ledger.json` v2.0 backups in `/settings/data`.
 
 ## Architecture & Development
 
 Monorepo workspaces:
 
-- `packages/core` (`@perks-reminder/core`, Apache-2.0): Runtime-agnostic domain engine, static catalog (`packages/core/src/catalog/static-catalog.ts`), cycle materialization, statement reconciler, `.ics` generator, `ledger.json` v2.0 Zod schema, `LedgerRepository` contract, and shared 14-tool MCP server registration.
-- `packages/local-mcp` (`perks-reminder`, Apache-2.0): Local stdio MCP server, CLI, atomic `JsonLedgerRepository`, ETag catalog loader, and pure-Node PDF text extractor.
-- `skills/perks-reminder` (Apache-2.0): Agent Skill specification and tool cheatsheet.
-- `src/` + `prisma/` (AGPL-3.0-only): Next.js 16 + React 19 + Prisma/Neon PostgreSQL web app (`docs/SELF_HOSTING.md`), Resend email reminders, and Docker standalone deployment.
+- `packages/core` (`@perks-reminder/core`, **Apache-2.0**): Runtime-agnostic domain engine (zero Prisma/Next.js/Node builtins), canonical catalog (`packages/core/src/catalog/static-catalog.ts`), cycle materialization, statement reconciler, `.ics` generator, `ledger.json` v2.0 Zod schema, `LedgerRepository` contract, and shared 14-tool MCP registration.
+- `packages/local-mcp` (`perks-reminder`, **Apache-2.0**): Standalone bundled stdio MCP server & CLI (`esbuild`), atomic `JsonLedgerRepository`, ETag catalog loader, and pure-Node PDF text extractor.
+- `skills/perks-reminder` (**Apache-2.0**): Agent Skill specification (`SKILL.md`) and 14-tool cheatsheet.
+- `src/` + `prisma/` (**AGPL-3.0-only**): Next.js 16 + React 19 + Prisma/Neon PostgreSQL web app, Remote Streamable HTTP MCP (`/mcp`), OAuth 2.1 PKCE server, OpenAPI REST (`/api/v1/*`), Resend email reminders, and Docker standalone deployment.
 
 ### Local Development & Verification
 
