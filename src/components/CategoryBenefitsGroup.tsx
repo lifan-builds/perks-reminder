@@ -64,37 +64,41 @@ export default function CategoryBenefitsGroup({
   };
 
   return (
-    <div className="tensegrity-panel overflow-hidden">
-      <div className="flex flex-col gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div className="surface-card overflow-hidden">
+      <div
+        className={`flex flex-col gap-3 bg-secondary/50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
+          isExpanded ? 'border-b border-border' : ''
+        }`}
+      >
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
           aria-expanded={isExpanded}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left transition-colors hover:text-foreground"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition-colors hover:text-foreground"
         >
           <ChevronRightIcon
             className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}`}
             aria-hidden="true"
           />
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-card text-muted-foreground">
             <CategoryIcon category={iconCategory ?? category} className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-foreground sm:text-[0.95rem]">
+            <h3 className="truncate text-sm font-semibold text-foreground sm:text-[0.9375rem]">
               {category}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              <span className="font-mono tabular-nums">{benefits.length}</span>{' '}
+              <span className="tabular-nums">{benefits.length}</span>{' '}
               {benefits.length === 1 ? 'benefit' : 'benefits'}
               {' · '}
-              <span className="font-mono font-medium text-foreground tabular-nums">
+              <span className="font-medium text-foreground tabular-nums">
                 {formatMoney(groupSummary.remainingValue)}
               </span>{' '}
               remaining
               {groupSummary.claimedValue > 0 && (
                 <>
                   {' · '}
-                  <span className="font-mono tabular-nums text-visa">
+                  <span className="font-medium tabular-nums text-visa">
                     {formatMoney(groupSummary.claimedValue)}
                   </span>{' '}
                   claimed
@@ -104,7 +108,7 @@ export default function CategoryBenefitsGroup({
               {groupSummary.soonestDueDate && (
                 <>
                   {' · due '}
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatDate(groupSummary.soonestDueDate)}
                   </span>
                 </>
@@ -118,10 +122,10 @@ export default function CategoryBenefitsGroup({
             type="button"
             onClick={handleBatchComplete}
             disabled={isPending}
-            className={`inline-flex min-h-8 w-full shrink-0 items-center justify-center rounded-[2px] border px-3 text-xs font-semibold transition-colors sm:w-auto ${
+            className={`inline-flex min-h-8 w-full shrink-0 items-center justify-center rounded-lg border px-3 text-xs font-medium transition-colors sm:w-auto ${
               isPending
-                ? 'cursor-not-allowed border-border bg-muted text-muted-foreground'
-                : 'border-visa/40 bg-visa-wash text-visa hover:bg-visa hover:text-white dark:hover:text-background'
+                ? 'cursor-not-allowed border-border bg-secondary text-muted-foreground'
+                : 'cursor-pointer border-visa/20 bg-visa-wash text-visa hover:bg-visa hover:text-white dark:hover:text-background'
             }`}
           >
             {isPending ? 'Completing...' : `Complete All (${completableBenefits.length})`}
@@ -130,7 +134,7 @@ export default function CategoryBenefitsGroup({
       </div>
 
       {isExpanded && (
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-border/80">
           {benefits.map(benefit => (
             <BenefitCardClient
               key={benefit.id}

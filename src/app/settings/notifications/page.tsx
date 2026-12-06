@@ -34,7 +34,7 @@ export default async function NotificationSettingsPage() {
         title="Notification Settings"
         description="Choose which credit card benefit reminders should reach your inbox."
       >
-        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+        <Link href="/settings" className="btn-secondary min-h-9 px-3.5 text-xs">
           Back to Settings
         </Link>
       </PageHeader>
@@ -44,13 +44,17 @@ export default async function NotificationSettingsPage() {
         updateAction={updateNotificationSettingsAction}
       />
 
-      <div className="tensegrity-panel mt-6 p-5">
+      <div className="surface-card mt-6 p-5 sm:p-6">
         <h2 className="text-base font-semibold text-foreground">Additional Settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Import and export your credit card and benefit data in lossless ledger.json v2.0 format.
+          Import and export your credit card and benefit data in lossless{' '}
+          <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+            ledger.json
+          </code>{' '}
+          v2.0 format.
         </p>
         <div className="mt-4">
-          <Link href="/settings/data" className="tensegrity-btn-secondary min-h-9 px-4 text-xs">
+          <Link href="/settings/data" className="btn-secondary min-h-9 px-4 text-xs">
             Data Management
           </Link>
         </div>

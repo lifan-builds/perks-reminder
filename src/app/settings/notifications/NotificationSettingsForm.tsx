@@ -57,10 +57,10 @@ export default function NotificationSettingsForm({
       {saveStatus.type && (
         <div
           role={saveStatus.type === 'error' ? 'alert' : 'status'}
-          className={`mb-4 rounded-[2px] border px-4 py-3 text-sm ${
+          className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
             saveStatus.type === 'success'
-              ? 'border-visa/35 bg-visa-wash text-visa'
-              : 'border-stamp/40 bg-stamp-wash text-stamp'
+              ? 'border-visa/30 bg-visa-wash text-visa'
+              : 'border-stamp/30 bg-stamp-wash text-stamp'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -80,9 +80,9 @@ export default function NotificationSettingsForm({
 
       <form
         onSubmit={handleSubmit}
-        className="tensegrity-panel divide-y divide-border overflow-hidden"
+        className="surface-card divide-y divide-border overflow-hidden"
       >
-        <div className="p-5">
+        <div className="p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <div className="flex h-5 items-center">
               <input
@@ -90,7 +90,7 @@ export default function NotificationSettingsForm({
                 name="notifyNewBenefit"
                 type="checkbox"
                 defaultChecked={initialSettings.notifyNewBenefit}
-                className="h-4 w-4 rounded-[2px] border-input accent-primary"
+                className="h-4 w-4 rounded-sm border-input accent-brand"
               />
             </div>
             <div className="text-sm">
@@ -104,7 +104,7 @@ export default function NotificationSettingsForm({
           </div>
         </div>
 
-        <div id="notifyBenefitExpiration" className="scroll-mt-24 p-5">
+        <div id="notifyBenefitExpiration" className="scroll-mt-24 p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <div className="flex h-5 items-center">
               <input
@@ -112,7 +112,7 @@ export default function NotificationSettingsForm({
                 name="notifyBenefitExpiration"
                 type="checkbox"
                 defaultChecked={initialSettings.notifyBenefitExpiration}
-                className="h-4 w-4 rounded-[2px] border-input accent-primary"
+                className="h-4 w-4 rounded-sm border-input accent-brand"
               />
             </div>
             <div className="text-sm">
@@ -126,7 +126,7 @@ export default function NotificationSettingsForm({
           </div>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 sm:p-6">
           <label htmlFor="notifyExpirationDays" className="block text-sm font-semibold text-foreground">
             Days Before Benefit Expiration to Notify
           </label>
@@ -138,7 +138,7 @@ export default function NotificationSettingsForm({
               min="1"
               defaultValue={initialSettings.notifyExpirationDays}
               required
-              className="block min-h-11 w-full max-w-xs rounded-[2px] border border-input bg-background px-3.5 font-mono text-base tabular-nums text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              className="block min-h-11 w-full max-w-xs rounded-lg border border-input bg-background px-3.5 text-base tabular-nums text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             />
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">
@@ -146,11 +146,11 @@ export default function NotificationSettingsForm({
           </p>
         </div>
 
-        <div className="bg-muted/25 px-5 py-4">
+        <div className="bg-secondary/45 px-5 py-4 sm:px-6">
           <button
             type="submit"
             disabled={isPending}
-            className="tensegrity-btn-primary min-h-10 px-5"
+            className="btn-brand min-h-10 cursor-pointer px-5"
           >
             {isPending ? 'Saving...' : 'Save Settings'}
           </button>

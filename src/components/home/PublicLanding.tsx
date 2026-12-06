@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
 import {
+  ArrowPathIcon,
+  CheckIcon,
+  LockClosedIcon,
+  SparklesIcon,
+} from '@heroicons/react/24/outline';
+import {
   benefitUsageWays,
   getDefaultCatalogIndex,
   inferBenefitUsageWaySlug,
@@ -12,9 +18,9 @@ import {
 import SignedInHomeRefresh from '@/components/home/SignedInHomeRefresh';
 import WebMcpCatalogBridge from '@/components/home/WebMcpCatalogBridge';
 import HumanAgentToggleShell from '@/components/home/HumanAgentToggleShell';
+import HeroCopyButton from '@/components/home/HeroCopyButton';
+import ConsumerWorkspacePreview from '@/components/home/ConsumerWorkspacePreview';
 import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
-import TensegrityHeroColumn from '@/components/home/TensegrityHeroColumn';
-import AgentSessionTrace from '@/components/home/AgentSessionTrace';
 import ToolContractSection, {
   type StaticCatalogPreviewCard,
 } from '@/components/home/ToolContractSection';
@@ -74,24 +80,24 @@ function readStaticOnboardingMarkdown(): string {
   }
 }
 
-const TRUST_BOUNDARY_ROWS = [
+const PRINCIPLES = [
   {
-    title: 'Zero bank logins or Plaid',
-    spec: 'NO CREDENTIAL AGGREGATORS',
-    detail:
-      'Manual credit-card spreadsheets get abandoned and handing bank logins or Plaid tokens to third-party apps is a non-starter. Store only optional last 4–5 digits to distinguish duplicate cards across P1/P2 wallets.',
+    icon: SparklesIcon,
+    title: 'Never update a tracker by hand',
+    description:
+      'Manual credit-card trackers always fall out of date. Tell your AI what cards you have or paste a statement—it handles reminders, resets, and logging right in chat.',
   },
   {
-    title: 'Browser-approved /auth/cli PATs',
-    spec: 'DEVICE-CODE · 0o600 TOKEN',
-    detail:
-      'Agents never handle your account password. Sign-in and new-account sign-up happen in your browser at /auth/cli, issuing a scoped Personal Access Token revocable in one click at /settings/agents.',
+    icon: LockClosedIcon,
+    title: 'Zero bank logins, ever',
+    description:
+      'No Plaid and no handing bank passwords to third-party apps. Keep your perks privately in a local ledger.json file, or sync optionally with browser-approved tokens.',
   },
   {
-    title: 'Atomic runAtomicBatch + 1-call undo_audit_entry',
-    spec: 'CAS REVISION · FULL SNAPSHOT',
-    detail:
-      'Bulk wallet onboarding and statement reconciliation execute atomically with optimistic concurrency checks, idempotency keys, and full pre-image snapshots for instant single-call rollback.',
+    icon: ArrowPathIcon,
+    title: '60% less app, 100% agent memory',
+    description:
+      'We deleted ~60% of the old manual UI so Perks Reminder works natively as memory and context (MCP + Skills) with exact cycle math and 1-click undo.',
   },
 ] as const;
 
@@ -99,60 +105,215 @@ export default function PublicLanding() {
   const onboardingMarkdown = readStaticOnboardingMarkdown();
 
   return (
-    <div className="w-full pb-12">
+    <div className="w-full pb-16">
       <SignedInHomeRefresh />
       <WebMcpCatalogBridge />
 
       <HumanAgentToggleShell onboardingMarkdown={onboardingMarkdown}>
-        {/* First Viewport: Asymmetric Two-Column Tensegrity Stage */}
-        <section className="border-b border-border py-7 sm:py-9 lg:py-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:items-stretch lg:gap-10">
-            {/* Left Column: Direct display headline + value line + 10-second executable handoff */}
-            <div className="flex flex-col justify-between">
-              <div>
-                <h1 className="font-display text-[2.25rem] leading-[1.03] font-bold tracking-[-0.025em] text-foreground uppercase sm:text-[3.125rem] lg:text-[3.375rem]">
-                  BALANCE EVERY CARD FEE WITH YOUR AGENT.
-                </h1>
+        {/* Hero: Centered Notion + Apple editorial clarity */}
+        <section className="pt-9 pb-14 sm:pt-12 sm:pb-20 lg:pt-14">
+          <div className="mx-auto max-w-3xl text-center">
+            <h1 className="font-display text-[2.5rem] leading-[1.06] font-bold tracking-[-0.035em] text-foreground sm:text-[3.375rem] lg:text-[3.75rem]">
+              Your AI remembers every credit card perk.
+            </h1>
 
-                <p className="mt-4 max-w-[62ch] text-base leading-7 text-muted-foreground">
-                  The persistent benefit memory and context layer for your personal AI agent. Manual
-                  trackers get abandoned and linking bank logins is a non-starter—give your agent
-                  deterministic rules, reset clocks, and memory across{' '}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {CARD_COUNT} cards
-                  </span>
-                  ,{' '}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {BENEFIT_COUNT} statement credits
-                  </span>
-                  , and{' '}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {USAGE_GUIDE_COUNT} usage guides
-                  </span>{' '}
-                  via MCP and Skills, stored locally in{' '}
-                  <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] text-foreground">
-                    ledger.json
-                  </code>{' '}
-                  or synced with Web.
-                </p>
-              </div>
+            <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-muted-foreground sm:text-[1.1875rem]">
+              Persistent benefit memory and context for Claude, ChatGPT, Codex, Gemini, OpenClaw,
+              or Muse. No manual tracking. No bank logins.
+            </p>
 
-              <div className="mt-6">
-                <AgentOnboardingCard showAuthActions />
-              </div>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <HeroCopyButton />
+              <Link
+                href="/auth/signin"
+                className="btn-secondary h-11 px-5 text-[0.9375rem]"
+              >
+                Open Web dashboard
+              </Link>
             </div>
 
-            {/* Right Column: Interactive SVG Tensegrity Force Column */}
-            <div className="flex min-w-0 flex-col">
-              <TensegrityHeroColumn />
+            <p className="mt-4 text-xs text-muted-foreground sm:text-sm">
+              Free &amp; open source ·{' '}
+              <span className="tabular-nums">{CARD_COUNT} cards</span> ·{' '}
+              <span className="tabular-nums">{BENEFIT_COUNT} statement credits</span> ·{' '}
+              <span className="tabular-nums">{USAGE_GUIDE_COUNT} usage guides</span>
+            </p>
+          </div>
+
+          {/* Interactive Notion/Apple Flat Workspace Preview */}
+          <ConsumerWorkspacePreview />
+        </section>
+
+        {/* One-Paste Setup Section */}
+        <section id="setup" className="scroll-mt-20 border-t border-border py-16 sm:py-24">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="font-display text-2xl leading-tight tracking-[-0.025em] text-foreground sm:text-4xl">
+              Connect your AI in ten seconds
+            </h2>
+            <p className="mt-3 text-base leading-7 text-muted-foreground">
+              Paste one prompt into any personal assistant. It installs the local tool, lets you
+              choose Local-only or Web sync via browser approval (never asking for your password),
+              and logs your cards in one step.
+            </p>
+          </div>
+
+          <div className="mx-auto mt-8 max-w-3xl">
+            <AgentOnboardingCard showAuthActions />
+          </div>
+        </section>
+
+        {/* Manifesto / Principles Section */}
+        <section className="border-t border-border py-16 sm:py-24">
+          <div className="mx-auto max-w-5xl">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl leading-tight tracking-[-0.025em] text-foreground sm:text-4xl">
+                Built as memory for your agent, not another app to maintain
+              </h2>
+              <p className="mt-3 text-base leading-7 text-muted-foreground">
+                Even as the original author, keeping a manual perks tracker updated felt like a
+                chore—and linking bank credentials to a third-party app is never worth the risk.
+                Perks Reminder now lives cleanly inside the assistant you already use every day.
+              </p>
+            </div>
+
+            <div className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3">
+              {PRINCIPLES.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="space-y-3">
+                    <span
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-foreground"
+                      aria-hidden="true"
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <h3 className="text-base font-semibold tracking-[-0.015em] text-foreground">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm leading-6 text-muted-foreground">{item.description}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* Section 1: 3-Scenario Real Agent Trace */}
-        <AgentSessionTrace />
+        {/* Local vs. Web Section */}
+        <section id="modes" className="scroll-mt-20 border-t border-border py-16 sm:py-24">
+          <div className="mx-auto max-w-5xl">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl leading-tight tracking-[-0.025em] text-foreground sm:text-4xl">
+                Private on your device, or synced with Web
+              </h2>
+              <p className="mt-3 text-base leading-7 text-muted-foreground">
+                Both share the exact same open-source core. Start locally in a plain JSON file with
+                no account, or turn on Web sync whenever you want email reminders and a calm
+                browser dashboard.
+              </p>
+            </div>
 
-        {/* Section 2: 14-Tool MCP Contract + Interactive Static Catalog Lookup */}
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {/* Local */}
+              <div className="surface-subtle flex flex-col justify-between p-6 sm:p-8">
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+                      Perks Reminder Local
+                    </h3>
+                    <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground border border-border">
+                      Apache-2.0
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    Everything stays on your machine in{' '}
+                    <code className="rounded-md bg-card px-1.5 py-0.5 font-mono text-xs text-foreground border border-border">
+                      ~/.perks-reminder/ledger.json
+                    </code>
+                    . Zero account required.
+                  </p>
+
+                  <ul className="mt-6 space-y-3 text-sm leading-6 text-foreground">
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-visa" aria-hidden="true" />
+                      <span>
+                        Works with Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, and any
+                        MCP/Skill-capable assistant.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-visa" aria-hidden="true" />
+                      <span>
+                        Exact monthly, quarterly, anniversary, and 48-month cycle rules plus
+                        statement matching and{' '}
+                        <code className="font-mono text-xs">.ics</code> calendar exports.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-visa" aria-hidden="true" />
+                      <span>
+                        Full pre-image snapshots for instant 1-click undo after any bulk update.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-7 rounded-xl border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground">
+                  npx -y perks-reminder mcp
+                </div>
+              </div>
+
+              {/* Web */}
+              <div className="surface-card flex flex-col justify-between p-6 sm:p-8">
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+                      Perks Reminder Web
+                    </h3>
+                    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                      AGPL-3.0-only
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    An optional hosted sync layer and calm secondary browser dashboard for P1/P2
+                    households.
+                  </p>
+
+                  <ul className="mt-6 space-y-3 text-sm leading-6 text-foreground">
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <span>
+                        Automated email reminders before monthly, quarterly, or annual credits
+                        expire.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <span>
+                        Lossless two-way sync via{' '}
+                        <code className="font-mono text-xs">perks-reminder pull</code> and{' '}
+                        <code className="font-mono text-xs">push</code>.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <span>
+                        Browser-approved sign-in or sign-up at{' '}
+                        <code className="font-mono text-xs">/auth/cli</code> with 1-click token
+                        revocation in Settings.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-7 rounded-xl bg-secondary px-3.5 py-2.5 font-mono text-xs text-foreground">
+                  npx -y perks-reminder auth login
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Supported Cards + 14 Tools under the hood */}
         <ToolContractSection
           catalogCards={STATIC_CATALOG_PREVIEW}
           cardCount={CARD_COUNT}
@@ -161,173 +322,27 @@ export default function PublicLanding() {
           catalogVersion={STATIC_CATALOG_UPDATED_AT}
         />
 
-        {/* Section 3: Local vs. Web Architectural Comparison + Trust Boundary Spec */}
-        <section id="modes" className="scroll-mt-20 pt-12 sm:pt-16">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h2 className="font-display text-2xl leading-tight tracking-tight text-foreground sm:text-3xl">
-                Run locally or sync with Web
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                We stripped the manual click-through tracker down to a pure agent-first core (MCP
-                and Skills). Keep your wallet privately in{' '}
-                <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                  ledger.json
-                </code>{' '}
-                v2.0, or sync with the quiet Web ledger for email expiration alerts and household
-                oversight.
-              </p>
-            </div>
-          </div>
-
-          {/* Hairline two-column comparison (no SaaS icon-card grid) */}
-          <div className="mt-6 grid grid-cols-1 gap-px border border-border bg-border md:grid-cols-2">
-            {/* Local Column */}
-            <div className="flex flex-col justify-between bg-card p-6">
-              <div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-3">
-                  <h3 className="font-display text-xl font-semibold text-foreground">
-                    Perks Reminder Local
-                  </h3>
-                  <span className="font-mono text-xs font-semibold text-muted-foreground">
-                    Apache-2.0
-                  </span>
-                </div>
-
-                <ul className="mt-4 space-y-2.5 text-sm leading-6 text-muted-foreground">
-                  <li className="flex items-start gap-2.5">
-                    <span
-                      className="tensegrity-node tensegrity-node-active mt-2"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      Private{' '}
-                      <code className="font-mono text-xs text-foreground">
-                        ~/.perks-reminder/ledger.json
-                      </code>{' '}
-                      on disk with zero account required.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="tensegrity-node mt-2" aria-hidden="true" />
-                    <span>
-                      Full 14-tool stdio MCP server, CLI, and portable{' '}
-                      <code className="font-mono text-xs text-foreground">SKILL.md</code> for
-                      Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, and any MCP/Skill-capable
-                      agent.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="tensegrity-node mt-2" aria-hidden="true" />
-                    <span>
-                      Deterministic calendar, anniversary, and 48-month cycle math, statement
-                      reconciliation, RFC 5545 <code className="font-mono text-xs text-foreground">.ics</code> export,
-                      and ETag-cached{' '}
-                      <code className="font-mono text-xs text-foreground">/catalog.json</code>{' '}
-                      updates.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="mt-6 border-t border-hairline pt-3.5 font-mono text-xs text-foreground">
-                $ npx -y perks-reminder mcp
-              </div>
-            </div>
-
-            {/* Web Column */}
-            <div className="flex flex-col justify-between bg-card p-6">
-              <div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-3">
-                  <h3 className="font-display text-xl font-semibold text-foreground">
-                    Perks Reminder Web
-                  </h3>
-                  <span className="font-mono text-xs font-semibold text-muted-foreground">
-                    AGPL-3.0-only
-                  </span>
-                </div>
-
-                <ul className="mt-4 space-y-2.5 text-sm leading-6 text-muted-foreground">
-                  <li className="flex items-start gap-2.5">
-                    <span
-                      className="tensegrity-node tensegrity-node-active mt-2"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      Quiet secondary browser ledger with household{' '}
-                      <code className="font-mono text-xs text-foreground">P1</code> /{' '}
-                      <code className="font-mono text-xs text-foreground">P2</code> oversight and
-                      automated email reminders before credit windows close.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="tensegrity-node mt-2" aria-hidden="true" />
-                    <span>
-                      Lossless bidirectional sync via{' '}
-                      <code className="font-mono text-xs text-foreground">perks-reminder pull</code>{' '}
-                      and{' '}
-                      <code className="font-mono text-xs text-foreground">perks-reminder push</code>{' '}
-                      over Bearer PAT.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="tensegrity-node mt-2" aria-hidden="true" />
-                    <span>
-                      Browser-approved sign-in or sign-up at{' '}
-                      <code className="font-mono text-xs text-foreground">/auth/cli</code> with
-                      instant token revocation at{' '}
-                      <code className="font-mono text-xs text-foreground">/settings/agents</code>.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="mt-6 border-t border-hairline pt-3.5 font-mono text-xs text-foreground">
-                $ npx -y perks-reminder auth login
-              </div>
-            </div>
-          </div>
-
-          {/* 3-Row Structural Trust Boundary Spec */}
-          <div className="mt-8 border-t border-b border-border divide-y divide-hairline">
-            {TRUST_BOUNDARY_ROWS.map((row) => (
-              <div
-                key={row.title}
-                className="grid grid-cols-1 gap-2 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,1.6fr)] md:items-baseline md:gap-6"
-              >
-                <h3 className="text-sm font-semibold text-foreground">{row.title}</h3>
-                <div className="font-mono text-[0.7rem] font-medium text-stamp-text">{row.spec}</div>
-                <p className="text-sm leading-6 text-muted-foreground">{row.detail}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Quiet closing action strip */}
-          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              Give your personal agent persistent perk memory in ten seconds—or open the quiet Web
-              ledger.
+        {/* Calm Apple/Notion Closing Banner */}
+        <section className="mx-auto max-w-5xl pt-4">
+          <div className="surface-subtle px-6 py-12 text-center sm:px-12 sm:py-16">
+            <h2 className="font-display text-2xl leading-tight tracking-[-0.025em] text-foreground sm:text-3xl">
+              Stop leaving statement credits on the table.
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-muted-foreground">
+              Free forever, open source, and ready for your personal AI assistant in ten seconds.
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <a href="#handoff" className="tensegrity-btn-primary min-h-10 px-4">
-                Copy agent prompt
-              </a>
-              <Link href="/auth/signin" className="tensegrity-btn-secondary min-h-10 px-4">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <HeroCopyButton />
+              <Link href="/auth/signin" className="btn-secondary h-11 px-5 text-[0.9375rem]">
                 Sign in
-              </Link>
-              <Link
-                href="/auth/signup"
-                className="inline-flex min-h-10 items-center px-1 text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-stamp"
-              >
-                Create Web account
               </Link>
               <a
                 href="https://github.com/lifan-builds/perks-reminder"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center px-1 text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-stamp"
+                className="inline-flex h-11 items-center px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                GitHub
+                View on GitHub
               </a>
             </div>
           </div>

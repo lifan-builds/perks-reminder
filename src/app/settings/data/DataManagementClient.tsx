@@ -129,7 +129,7 @@ export default function DataManagementClient() {
   };
 
   const fileInputClass =
-    'block min-h-11 w-full rounded-[2px] border border-input bg-background text-base text-foreground file:mr-4 file:h-full file:cursor-pointer file:border-0 file:border-r file:border-border file:bg-muted file:px-3.5 file:py-2.5 file:font-mono file:text-xs file:font-semibold file:text-foreground hover:file:bg-accent focus:border-stamp focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
+    'block min-h-11 w-full rounded-lg border border-input bg-background text-base text-foreground file:mr-4 file:h-full file:cursor-pointer file:border-0 file:border-r file:border-border file:bg-secondary file:px-4 file:py-2.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
@@ -137,30 +137,30 @@ export default function DataManagementClient() {
         title="Data Management"
         description="Export a lossless ledger.json v2.0 for Perks Reminder Local (MCP/CLI), or restore a backup."
       >
-        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+        <Link href="/settings" className="btn-secondary min-h-9 px-3.5 text-xs">
           Back to Settings
         </Link>
       </PageHeader>
 
       <div className="space-y-5">
-        <section className="tensegrity-panel p-5 sm:p-6">
+        <section className="surface-card p-5 sm:p-6">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-foreground sm:text-lg">
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
               Full Ledger v2.0 (Local MCP &amp; Lossless Backup)
             </h2>
-            <span className="rounded-[2px] border border-visa/35 bg-visa-wash px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-visa">
+            <span className="rounded-full bg-visa-wash px-2.5 py-0.5 text-xs font-medium text-visa">
               Recommended
             </span>
           </div>
           <p className="mb-4 text-sm leading-6 text-muted-foreground">
             Exports every card, timeline event, benefit cycle usage status, tracking preference (
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">AUTO_CLAIM</code>{' '}
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">AUTO_CLAIM</code>{' '}
             /{' '}
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">IGNORE</code>
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">IGNORE</code>
             ), custom benefit, and statement claim in portable{' '}
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
             v2.0 format — compatible with{' '}
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">perks-reminder import</code>{' '}
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">perks-reminder import</code>{' '}
             and Local MCP.
           </p>
 
@@ -168,7 +168,7 @@ export default function DataManagementClient() {
             <a
               href="/api/ledger/export"
               download
-              className="tensegrity-btn-primary min-h-10 px-4"
+              className="btn-brand min-h-10 px-4"
             >
               Download Full Ledger (v2.0)
             </a>
@@ -180,16 +180,16 @@ export default function DataManagementClient() {
             </h3>
             <p className="mb-4 text-sm text-muted-foreground">
               Upload a{' '}
-              <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
+              <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
               v2.0 exported from Perks Reminder Local or Web.
             </p>
             <div className="space-y-4">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <label
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-[2px] border px-3.5 py-2.5 text-sm transition-colors ${
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-sm transition-colors ${
                     ledgerMode === 'merge'
-                      ? 'border-foreground bg-accent/60 text-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:border-foreground/50'
+                      ? 'border-brand bg-brand-wash/45 text-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:bg-secondary/40'
                   }`}
                 >
                   <input
@@ -199,15 +199,15 @@ export default function DataManagementClient() {
                     checked={ledgerMode === 'merge'}
                     onChange={() => setLedgerMode('merge')}
                     disabled={isImportingLedger || isLedgerPending}
-                    className="accent-primary"
+                    className="accent-brand"
                   />
                   <span>Merge into account (preserves existing data)</span>
                 </label>
                 <label
-                  className={`flex cursor-pointer items-center gap-2.5 rounded-[2px] border px-3.5 py-2.5 text-sm transition-colors ${
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-sm transition-colors ${
                     ledgerMode === 'replace'
-                      ? 'border-stamp bg-stamp-wash/50 text-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:border-foreground/50'
+                      ? 'border-stamp/50 bg-stamp-wash/50 text-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:bg-secondary/40'
                   }`}
                 >
                   <input
@@ -239,8 +239,8 @@ export default function DataManagementClient() {
                 disabled={!ledgerFile || isImportingLedger || isLedgerPending}
                 className={
                   ledgerMode === 'replace'
-                    ? 'inline-flex min-h-10 items-center justify-center rounded-[2px] border border-stamp bg-stamp px-4 text-sm font-semibold text-stamp-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
-                    : 'tensegrity-btn-primary min-h-10 px-4'
+                    ? 'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[9px] border border-transparent bg-stamp px-4 text-sm font-medium text-stamp-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+                    : 'btn-brand min-h-10 cursor-pointer px-4'
                 }
               >
                 {isLedgerPending || isImportingLedger ? 'Importing...' : `Import Ledger (${ledgerMode})`}
@@ -249,10 +249,10 @@ export default function DataManagementClient() {
               {ledgerMessage && (
                 <p
                   role={ledgerError ? 'alert' : 'status'}
-                  className={`rounded-[2px] border px-3.5 py-2.5 text-sm ${
+                  className={`rounded-xl border px-4 py-2.5 text-sm ${
                     ledgerError
-                      ? 'border-stamp/40 bg-stamp-wash text-stamp'
-                      : 'border-visa/35 bg-visa-wash text-visa'
+                      ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                      : 'border-visa/30 bg-visa-wash text-visa'
                   }`}
                 >
                   {ledgerMessage}
@@ -262,8 +262,8 @@ export default function DataManagementClient() {
           </div>
         </section>
 
-        <section className="tensegrity-panel p-5 sm:p-6">
-          <h2 className="mb-1.5 text-base font-semibold text-foreground">
+        <section className="surface-card p-5 sm:p-6">
+          <h2 className="mb-1.5 text-base font-semibold tracking-[-0.01em] text-foreground">
             Cards-Only Export (Legacy v1.1)
           </h2>
           <p className="mb-4 text-sm text-muted-foreground">
@@ -272,21 +272,21 @@ export default function DataManagementClient() {
           <a
             href="/api/user-cards/export"
             download
-            className="tensegrity-btn-secondary min-h-10 px-4"
+            className="btn-secondary min-h-10 px-4"
           >
             Download Cards Only (v1.1)
           </a>
         </section>
 
-        <section className="tensegrity-panel p-5 sm:p-6">
-          <h2 className="mb-1.5 text-base font-semibold text-foreground">
+        <section className="surface-card p-5 sm:p-6">
+          <h2 className="mb-1.5 text-base font-semibold tracking-[-0.01em] text-foreground">
             Import Cards-Only File (Legacy v1.0 / v1.1)
           </h2>
           <p className="mb-4 text-sm leading-6 text-muted-foreground">
             Upload a previously exported legacy JSON file (
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">perks_reminder_data_*.json</code>{' '}
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">perks_reminder_data_*.json</code>{' '}
             or{' '}
-            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">couponcycle_data_*.json</code>
+            <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">couponcycle_data_*.json</code>
             ) to add cards to your account. Existing cards with the same name, issuer, and opening date will be skipped.
           </p>
           <div className="space-y-4">
@@ -303,26 +303,26 @@ export default function DataManagementClient() {
               type="button"
               onClick={() => startTransition(() => handleImport())}
               disabled={!file || isImporting || isPending}
-              className="tensegrity-btn-secondary min-h-10 px-4"
+              className="btn-secondary min-h-10 cursor-pointer px-4"
             >
               {isPending ? 'Processing...' : isImporting ? 'Importing...' : 'Import Legacy File'}
             </button>
             {importMessage && (
               <p
                 role={importErrors.length > 0 || importMessage.toLowerCase().includes('fail') ? 'alert' : 'status'}
-                className={`rounded-[2px] border px-3.5 py-2.5 text-sm ${
+                className={`rounded-xl border px-4 py-2.5 text-sm ${
                   importErrors.length > 0 || importMessage.toLowerCase().includes('fail')
-                    ? 'border-stamp/40 bg-stamp-wash text-stamp'
-                    : 'border-visa/35 bg-visa-wash text-visa'
+                    ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                    : 'border-visa/30 bg-visa-wash text-visa'
                 }`}
               >
                 {importMessage}
               </p>
             )}
             {importErrors.length > 0 && (
-              <div className="rounded-[2px] border border-stamp/40 bg-stamp-wash/60 p-3.5">
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-stamp">
-                  Import Errors
+              <div className="rounded-xl border border-stamp/30 bg-stamp-wash/60 p-4">
+                <h3 className="mb-1 text-xs font-semibold text-stamp">
+                  Import errors
                 </h3>
                 <ul className="list-inside list-disc space-y-1 text-sm text-stamp">
                   {importErrors.map((error, index) => (

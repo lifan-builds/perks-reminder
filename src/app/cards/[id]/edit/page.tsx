@@ -109,7 +109,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
   if (isLoading) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="tensegrity-panel p-8 text-center">
+        <div className="surface-card p-8 text-center">
           <p className="text-sm text-muted-foreground">Loading card...</p>
         </div>
       </div>
@@ -119,12 +119,12 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
   if (error) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="tensegrity-panel px-4 py-10 text-center">
+        <div className="surface-card px-4 py-10 text-center">
           <p className="text-sm text-stamp">Error: {error}</p>
           <button
             type="button"
             onClick={() => router.push('/cards')}
-            className="tensegrity-btn-secondary mt-4 min-h-10 px-4"
+            className="btn-secondary mt-4 min-h-10 cursor-pointer px-4"
           >
             Back to Cards
           </button>
@@ -136,12 +136,12 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
   if (!card) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="tensegrity-panel px-4 py-10 text-center">
+        <div className="surface-card px-4 py-10 text-center">
           <p className="text-sm text-muted-foreground">Card not found</p>
           <button
             type="button"
             onClick={() => router.push('/cards')}
-            className="tensegrity-btn-secondary mt-4 min-h-10 px-4"
+            className="btn-secondary mt-4 min-h-10 cursor-pointer px-4"
           >
             Back to Cards
           </button>
@@ -165,7 +165,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
     : "Helps identify your specific card if you have multiple of the same type";
 
   const fieldInputClass =
-    'block min-h-11 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 disabled:bg-muted disabled:text-muted-foreground sm:text-sm';
+    'block min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-secondary disabled:text-muted-foreground sm:text-sm';
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -176,7 +176,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
         <button
           type="button"
           onClick={() => router.push('/cards')}
-          className="tensegrity-btn-secondary min-h-10 px-4"
+          className="btn-secondary min-h-10 cursor-pointer px-4"
         >
           Back to cards
         </button>
@@ -187,8 +187,8 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-6">
-            <section className="tensegrity-panel p-5 sm:p-6">
-              <h2 className="text-base font-semibold text-foreground">Identity</h2>
+            <section className="surface-card p-5 sm:p-6">
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">Identity</h2>
               <p className="mt-1 text-sm text-muted-foreground">Name and distinguish this physical card.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -205,10 +205,10 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                           type="button"
                           aria-pressed={selected}
                           onClick={() => setPlayerLabelInput(selected ? '' : preset)}
-                          className={`min-h-11 rounded-[2px] border px-3 font-mono text-xs font-semibold transition-colors ${
+                          className={`min-h-11 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors ${
                             selected
                               ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted'
+                              : 'border-border bg-background text-foreground hover:border-foreground/25 hover:bg-secondary'
                           }`}
                         >
                           {preset}
@@ -257,7 +257,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     pattern={pattern}
                     placeholder={placeholder}
                     defaultValue={card.lastFourDigits || ''}
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                     onInput={(e) => {
                       const target = e.target as HTMLInputElement;
                       const cleaned = target.value.replace(/[^0-9]/g, '');
@@ -286,7 +286,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     <select
                       name="openedYear"
                       aria-label="Anniversary year"
-                      className={`${fieldInputClass} font-mono tabular-nums`}
+                      className={`${fieldInputClass} tabular-nums`}
                       defaultValue={openedDate ? openedDate.getUTCFullYear() : ''}
                     >
                       <option value="">Year...</option>
@@ -299,8 +299,8 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
               </div>
             </section>
 
-            <section className="tensegrity-panel p-5 sm:p-6">
-              <h2 className="text-base font-semibold text-foreground">Lifecycle</h2>
+            <section className="surface-card p-5 sm:p-6">
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">Lifecycle</h2>
               <p className="mt-1 text-sm text-muted-foreground">Track dates that affect renewals, bonuses, and product changes.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -326,7 +326,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     name="closedDate"
                     defaultValue={formatDateInput(card.closedDate)}
                     disabled={selectedStatus !== 'CLOSED'}
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
 
@@ -340,7 +340,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     step="1"
                     defaultValue={card.annualFeeAmount ?? ''}
                     placeholder="550"
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
 
@@ -351,7 +351,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     type="date"
                     name="annualFeeDueDate"
                     defaultValue={formatDateInput(card.annualFeeDueDate)}
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
 
@@ -362,7 +362,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     type="date"
                     name="signupBonusDeadline"
                     defaultValue={formatDateInput(card.signupBonusDeadline)}
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
 
@@ -373,7 +373,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     type="date"
                     name="spendDeadline"
                     defaultValue={formatDateInput(card.spendDeadline)}
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
 
@@ -411,14 +411,14 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     rows={3}
                     defaultValue={card.lifecycleNotes || ''}
                     placeholder="Retention offer, downgrade plan, authorized user notes..."
-                    className="block w-full rounded-[2px] border border-input bg-background px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                    className="block w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                   />
                 </div>
               </div>
             </section>
 
-            <section className="tensegrity-panel p-5 sm:p-6">
-              <h2 className="text-base font-semibold text-foreground">Timeline note</h2>
+            <section className="surface-card p-5 sm:p-6">
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">Timeline note</h2>
               <p className="mt-1 text-sm text-muted-foreground">Optional. Add a dated note when something important happens.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-[170px_160px_minmax(0,1fr)]">
                 <div>
@@ -444,7 +444,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                     id="eventDate"
                     type="date"
                     name="eventDate"
-                    className={`${fieldInputClass} font-mono tabular-nums`}
+                    className={`${fieldInputClass} tabular-nums`}
                   />
                 </div>
                 <div>
@@ -464,25 +464,25 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
               <button
                 type="button"
                 onClick={() => router.push('/cards')}
-                className="tensegrity-btn-secondary min-h-10 px-5"
+                className="btn-secondary min-h-10 cursor-pointer px-5"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="tensegrity-btn-primary min-h-10 px-5"
+                className="btn-brand min-h-10 cursor-pointer px-5"
               >
                 {isPending ? 'Saving...' : 'Save changes'}
               </button>
             </div>
           </div>
 
-          <aside className="tensegrity-panel h-fit p-5">
-            <h2 className="text-base font-semibold text-foreground">Timeline</h2>
+          <aside className="surface-card h-fit p-5 sm:p-6">
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">Timeline</h2>
             <p className="mt-1 text-sm text-muted-foreground">A simple history for this card.</p>
             {sortedEvents.length === 0 ? (
-              <p className="mt-4 rounded-[2px] border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
+              <p className="mt-4 rounded-xl border border-dashed border-border bg-secondary/40 p-5 text-center text-sm text-muted-foreground">
                 No lifecycle events yet.
               </p>
             ) : (
@@ -490,10 +490,10 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
                 {sortedEvents.map((event) => (
                   <li key={event.id} className="py-3.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="rounded-[2px] border border-border bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-foreground">
+                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-foreground">
                         {getCardEventLabel(event.eventType)}
                       </span>
-                      <time className="font-mono text-xs tabular-nums text-muted-foreground">
+                      <time className="text-xs tabular-nums text-muted-foreground">
                         {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(event.eventDate))}
                       </time>
                     </div>

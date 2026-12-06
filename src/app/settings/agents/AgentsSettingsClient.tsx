@@ -67,7 +67,7 @@ function CopyableCodeBlock({
   };
 
   return (
-    <div className="tensegrity-panel p-5">
+    <div className="surface-card p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground sm:text-base">{title}</h3>
@@ -76,7 +76,7 @@ function CopyableCodeBlock({
         <button
           type="button"
           onClick={handleCopy}
-          className="tensegrity-btn-secondary !min-h-8 shrink-0 !gap-1.5 !px-3 !py-1 !text-xs"
+          className="btn-secondary !min-h-8 shrink-0 cursor-pointer !gap-1.5 !px-3 !py-1 !text-xs"
         >
           {copied ? (
             <>
@@ -91,7 +91,7 @@ function CopyableCodeBlock({
           )}
         </button>
       </div>
-      <pre className="mt-3 overflow-x-auto rounded-[2px] border border-border bg-background p-3.5 font-mono text-xs leading-6 text-foreground">
+      <pre className="mt-3.5 overflow-x-auto rounded-xl bg-secondary/65 p-4 font-mono text-xs leading-6 text-foreground">
         {code}
       </pre>
     </div>
@@ -163,7 +163,7 @@ export default function AgentsSettingsClient({
       >
         <Link
           href="/settings"
-          className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs"
+          className="btn-secondary min-h-9 px-3.5 text-xs"
         >
           Back to Settings
         </Link>
@@ -187,19 +187,19 @@ export default function AgentsSettingsClient({
           />
         </section>
 
-        <section className="tensegrity-panel p-5 sm:p-6">
+        <section className="surface-card p-5 sm:p-6">
           <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-border bg-muted/60 text-foreground">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
                 <KeyIcon className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-semibold text-foreground sm:text-lg">
+                <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
                   Personal Access Tokens
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Tokens issued through{' '}
-                  <code className="whitespace-nowrap rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  <code className="whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
                     perks-reminder auth login
                   </code>
                   . Revoking a token immediately blocks CLI sync access.
@@ -211,7 +211,7 @@ export default function AgentsSettingsClient({
               type="button"
               disabled={refreshing}
               onClick={handleRefresh}
-              className="tensegrity-btn-secondary !min-h-8 shrink-0 !gap-1.5 !px-3 !py-1 !text-xs"
+              className="btn-secondary !min-h-8 shrink-0 cursor-pointer !gap-1.5 !px-3 !py-1 !text-xs"
             >
               <ArrowPathIcon
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -224,7 +224,7 @@ export default function AgentsSettingsClient({
           {statusMessage && (
             <div
               role="status"
-              className="mt-4 rounded-[2px] border border-visa/35 bg-visa-wash px-4 py-2.5 text-sm text-visa"
+              className="mt-4 rounded-xl border border-visa/30 bg-visa-wash px-4 py-2.5 text-sm text-visa"
             >
               {statusMessage}
             </div>
@@ -233,57 +233,56 @@ export default function AgentsSettingsClient({
           {errorMessage && (
             <div
               role="alert"
-              className="mt-4 rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-2.5 text-sm text-stamp"
+              className="mt-4 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-2.5 text-sm text-stamp"
             >
               {errorMessage}
             </div>
           )}
 
-          <div className="mt-4">
-            <h3 className="field-label">
-              Active tokens (<span className="font-mono tabular-nums">{activeTokens.length}</span>)
+          <div className="mt-5">
+            <h3 className="text-xs font-medium text-muted-foreground">
+              Active tokens (<span className="tabular-nums">{activeTokens.length}</span>)
             </h3>
 
             {activeTokens.length === 0 ? (
-              <div className="mt-3 rounded-[2px] border border-dashed border-border bg-background p-6 text-center">
-                <CommandLineIcon
-                  className="mx-auto h-7 w-7 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <p className="mt-2 text-sm font-medium text-foreground">
+              <div className="mt-3 rounded-xl border border-dashed border-border bg-secondary/35 p-7 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-card text-muted-foreground border border-border">
+                  <CommandLineIcon className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <p className="mt-3 text-sm font-medium text-foreground">
                   No active CLI or agent tokens yet
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   Run{' '}
-                  <code className="rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-foreground">
+                  <code className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
                     npx -y perks-reminder auth login
                   </code>{' '}
                   in your terminal and approve the browser link to issue a scoped token.
                 </p>
               </div>
             ) : (
-              <ul role="list" className="mt-3 divide-y divide-border overflow-hidden rounded-[2px] border border-border">
+              <ul role="list" className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
                 {activeTokens.map((token) => (
                   <li
                     key={token.id}
-                    className="flex flex-col gap-3 bg-background/60 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 p-4 transition-colors hover:bg-secondary/35 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-foreground">{token.name}</span>
-                        <code className="rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-xs tabular-nums text-foreground">
+                        <code className="rounded-md bg-secondary px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
                           {token.tokenPrefix}…
                         </code>
                         {token.scopes.map((scope) => (
                           <span
                             key={scope}
-                            className="rounded-[2px] border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
+                            className="rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
                           >
                             {scope}
                           </span>
                         ))}
                       </div>
-                      <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                         Created {formatDate(token.createdAt)} · Last used{' '}
                         {formatDate(token.lastUsedAt)}
                       </p>
@@ -293,7 +292,7 @@ export default function AgentsSettingsClient({
                       type="button"
                       disabled={revokingId === token.id}
                       onClick={() => handleRevoke(token)}
-                      className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-stamp/40 bg-stamp-wash/60 px-3 text-xs font-semibold text-stamp transition-colors hover:bg-stamp hover:text-stamp-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {revokingId === token.id ? 'Revoking...' : 'Revoke'}
@@ -306,8 +305,8 @@ export default function AgentsSettingsClient({
 
           {revokedTokens.length > 0 && (
             <div className="mt-6 border-t border-border pt-4">
-              <h3 className="field-label">
-                Revoked tokens (<span className="font-mono tabular-nums">{revokedTokens.length}</span>)
+              <h3 className="text-xs font-medium text-muted-foreground">
+                Revoked tokens (<span className="tabular-nums">{revokedTokens.length}</span>)
               </h3>
               <ul role="list" className="mt-2 divide-y divide-border">
                 {revokedTokens.map((token) => (
@@ -317,11 +316,11 @@ export default function AgentsSettingsClient({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium line-through">{token.name}</span>
-                      <code className="rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono tabular-nums">
+                      <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono tabular-nums">
                         {token.tokenPrefix}…
                       </code>
                     </div>
-                    <span className="font-mono text-[11px] tabular-nums">
+                    <span className="text-xs tabular-nums">
                       Revoked {formatDate(token.revokedAt)}
                     </span>
                   </li>

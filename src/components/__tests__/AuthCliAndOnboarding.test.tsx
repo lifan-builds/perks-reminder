@@ -181,7 +181,7 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('renders full PublicLanding SSR content, interactive tensegrity states, 14 tools, and Agent .md mode', async () => {
+  it('renders full PublicLanding SSR content, interactive workspace preview, 14 tools, and Agent .md mode', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -199,14 +199,14 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /balance every card fee with your agent/i,
+        name: /your ai remembers every credit card perk/i,
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/45 cards/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/166 statement credits/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/34 usage guides/i).length).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getByText(/persistent benefit memory and context layer/i),
+      screen.getByText(/persistent benefit memory and context/i),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/muse/i).length).toBeGreaterThanOrEqual(1);
 
@@ -226,25 +226,19 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     fireEvent.change(catalogSearch, { target: { value: 'Venture X' } });
     expect(screen.getByText(/capital one venture x/i)).toBeInTheDocument();
 
-    // Interactive tensegrity equilibrium state switching & node isolation
-    fireEvent.click(screen.getByRole('button', { name: /wallet setup/i }));
-    expect(screen.getByText('-$2,845')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /plat 10001/i }));
-    expect(screen.getByText('-$895')).toBeInTheDocument();
-
-    // Interactive 3-scenario agent session trace with synthetic disclosure
-    expect(
-      screen.getByRole('heading', { level: 2, name: /inspect an agent session trace/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/sample wallet · synthetic/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: /expiring \.ics export & 1-call undo/i }));
+    // Interactive workspace preview scenarios with synthetic disclosure
+    expect(screen.getByText(/example wallet · synthetic/i)).toBeInTheDocument();
     expect(screen.getByText(/compensatingAuditId/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /set up wallet/i }));
+    expect(screen.getByText('$2,135 to go')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /match statement/i }));
+    expect(screen.getByText(/hilton aspire resort credit/i)).toBeInTheDocument();
 
-    // Local vs. Web architectural comparison & Trust Boundary rows
+    // Local vs. Web comparison & zero-bank-login commitment
     expect(screen.getByRole('heading', { name: /perks reminder local/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /perks reminder web/i })).toBeInTheDocument();
-    expect(screen.getByText(/zero bank logins or plaid/i)).toBeInTheDocument();
-    expect(screen.getByText(/browser-approved \/auth\/cli pats/i)).toBeInTheDocument();
+    expect(screen.getByText(/zero bank logins, ever/i)).toBeInTheDocument();
+    expect(screen.getByText(/browser-approved sign-in or sign-up/i)).toBeInTheDocument();
 
     // Switch Human | Agent .md mode from the single-row Navbar to inspect raw onboarding.md
     fireEvent.click(screen.getByRole('button', { name: /agent\s*\.md/i }));

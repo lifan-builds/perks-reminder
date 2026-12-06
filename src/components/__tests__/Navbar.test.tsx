@@ -42,10 +42,11 @@ describe('Navbar', () => {
     render(<Navbar />);
 
     expect(screen.getByRole('link', { name: 'Perks Reminder' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: '14 Tools' })).toHaveAttribute('href', '/#tools');
+    expect(screen.getByRole('link', { name: 'Setup' })).toHaveAttribute('href', '/#setup');
+    expect(screen.getByRole('link', { name: 'Supported cards' })).toHaveAttribute('href', '/#catalog');
     expect(screen.getByRole('link', { name: 'Local & Web' })).toHaveAttribute('href', '/#modes');
-    expect(screen.getByRole('link', { name: '/onboarding.md' })).toHaveAttribute('href', '/onboarding.md');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/signin');
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/#setup');
 
     const humanBtn = screen.getByRole('button', { name: 'Human' });
     const agentBtn = screen.getByRole('button', { name: /agent\s*\.md/i });
@@ -169,9 +170,9 @@ describe('Navbar', () => {
     const mobileMenu = screen.getByRole('menu', { name: 'Mobile navigation menu' });
     expect(mobileMenu).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      '14 Tools',
+      'Setup',
+      'Supported cards',
       'Local & Web',
-      '/onboarding.md',
     ]);
   });
 

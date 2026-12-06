@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { Metadata } from "next";
-import { Chakra_Petch, Geist, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Providers from "@/components/Providers";
@@ -11,16 +11,10 @@ import PathAwareTelemetry from "@/components/PathAwareTelemetry";
 import { ErrorBoundary } from "@/lib/monitoring/errorBoundary";
 import { PRIMARY_SITE_URL, SITE_NAME } from "@/lib/site";
 
-const chakraPetch = Chakra_Petch({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-chakra-petch",
-  display: "swap",
-});
-
-const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -31,9 +25,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const PAGE_TITLE = `${SITE_NAME} — Credit Card Perks Ledger for AI Agents`;
+const PAGE_TITLE = `${SITE_NAME} — Credit Card Perks Memory for AI Agents`;
 const PAGE_DESCRIPTION =
-  "Free open-source credit card perks ledger for AI agents and humans. Track statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Local MCP/CLI and Web without bank logins.";
+  "Free open-source credit card perks memory for AI agents and humans. Let Claude, ChatGPT, Codex, Gemini, OpenClaw, or Muse remember your cards, statement credits, and reset dates—without manual tracking or bank logins.";
 
 export const metadata: Metadata = {
   applicationName: SITE_NAME,
@@ -130,8 +124,8 @@ export const viewport = {
   initialScale: 1,
   userScalable: true,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#E7E5E1" },
-    { media: "(prefers-color-scheme: dark)", color: "#0D0D0F" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#191919" },
   ],
   viewportFit: "cover",
 };
@@ -144,7 +138,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${chakraPetch.variable} ${geistSans.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
@@ -176,7 +170,7 @@ export default function RootLayout({
               <Navbar />
               <main
                 id="main-content"
-                className="mx-auto w-full max-w-7xl flex-grow px-4 sm:px-6 lg:px-8"
+                className="mx-auto w-full max-w-6xl flex-grow px-4 sm:px-6 lg:px-8"
                 tabIndex={-1}
                 role="main"
                 aria-label="Main content"

@@ -51,16 +51,16 @@ function getKindLabel(kind: string) {
 function getKindClass(kind: string) {
   switch (kind) {
     case 'annual_fee':
-      return 'border-foil/40 bg-foil/10 text-amber-800 dark:text-amber-300';
+      return 'bg-foil-wash text-foil';
     case 'benefit_expires':
-      return 'border-stamp/35 bg-stamp-wash text-stamp';
+      return 'bg-stamp-wash text-stamp';
     case 'signup_bonus_deadline':
     case 'spend_deadline':
-      return 'border-border bg-accent text-foreground';
+      return 'bg-brand-wash text-brand';
     case 'anniversary':
-      return 'border-visa/35 bg-visa-wash text-visa';
+      return 'bg-visa-wash text-visa';
     default:
-      return 'border-border bg-muted text-muted-foreground';
+      return 'bg-secondary text-muted-foreground';
   }
 }
 
@@ -161,13 +161,13 @@ export default async function CardCalendarPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/cards"
-            className="tensegrity-btn-secondary min-h-10 px-4"
+            className="btn-secondary min-h-10 px-4"
           >
             My Cards
           </Link>
           <Link
             href="/cards/new"
-            className="tensegrity-btn-primary min-h-10 px-4"
+            className="btn-brand min-h-10 px-4"
           >
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
             Add Card
@@ -175,31 +175,29 @@ export default async function CardCalendarPage() {
         </div>
       </PageHeader>
 
-      <div className="mb-6 overflow-hidden rounded-[2px] border border-border bg-border">
-        <div className="grid grid-cols-2 gap-px sm:grid-cols-4">
-          <div className="bg-card px-4 py-3">
-            <p className="field-label">Cards</p>
-            <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{cards.length}</p>
-          </div>
-          <div className="bg-card px-4 py-3">
-            <p className="field-label">Upcoming</p>
-            <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{events.length}</p>
-          </div>
-          <div className="bg-card px-4 py-3">
-            <p className="field-label">Annual Fees</p>
-            <p className="font-display mt-1 text-xl font-semibold tabular-nums text-foreground">{annualFeeCount}</p>
-          </div>
-          <div className="bg-card px-4 py-3">
-            <p className="field-label">Expiring</p>
-            <p className={`font-display mt-1 text-xl font-semibold tabular-nums ${benefitExpirationCount > 0 ? 'text-stamp' : 'text-foreground'}`}>
-              {benefitExpirationCount}
-            </p>
-          </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="surface-subtle px-4 py-3.5">
+          <p className="text-xs font-medium text-muted-foreground">Cards</p>
+          <p className="font-display mt-1 text-2xl font-semibold tabular-nums text-foreground">{cards.length}</p>
+        </div>
+        <div className="surface-subtle px-4 py-3.5">
+          <p className="text-xs font-medium text-muted-foreground">Upcoming</p>
+          <p className="font-display mt-1 text-2xl font-semibold tabular-nums text-foreground">{events.length}</p>
+        </div>
+        <div className="surface-subtle px-4 py-3.5">
+          <p className="text-xs font-medium text-muted-foreground">Annual fees</p>
+          <p className="font-display mt-1 text-2xl font-semibold tabular-nums text-foreground">{annualFeeCount}</p>
+        </div>
+        <div className="surface-subtle px-4 py-3.5">
+          <p className="text-xs font-medium text-muted-foreground">Expiring</p>
+          <p className={`font-display mt-1 text-2xl font-semibold tabular-nums ${benefitExpirationCount > 0 ? 'text-stamp' : 'text-foreground'}`}>
+            {benefitExpirationCount}
+          </p>
         </div>
       </div>
 
       {events.length === 0 ? (
-        <div className="tensegrity-panel px-6 py-12 text-center">
+        <div className="surface-card px-6 py-12 text-center">
           <h2 className="text-base font-semibold text-foreground">No upcoming card dates</h2>
           <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
             Add annual fee dates, spend deadlines, or timeline entries on each card to populate this view.
@@ -211,33 +209,33 @@ export default async function CardCalendarPage() {
             <section key={month} className="grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
               <div className="pt-2">
                 <h2 className="text-sm font-semibold text-foreground">{month}</h2>
-                <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {monthEvents.length} {monthEvents.length === 1 ? 'event' : 'events'}
                 </p>
               </div>
-              <ol className="tensegrity-panel divide-y divide-border overflow-hidden">
+              <ol className="surface-card divide-y divide-border overflow-hidden">
                 {monthEvents.map((event) => (
-                  <li key={event.id} className="p-3.5 transition-colors hover:bg-muted/25 sm:px-4">
+                  <li key={event.id} className="p-4 transition-colors hover:bg-secondary/45 sm:px-5">
                     <div className="mb-2 flex items-center justify-between gap-3 sm:hidden">
-                      <time className="font-mono text-xs font-semibold tabular-nums text-foreground">{formatDay(event.date)}</time>
+                      <time className="text-xs font-medium tabular-nums text-foreground">{formatDay(event.date)}</time>
                       <Link
                         href={`/cards/${event.cardId}/edit`}
-                        className="tensegrity-btn-secondary !min-h-8 !px-3 !py-1 !text-xs"
+                        className="btn-secondary !min-h-8 !px-3 !py-1 !text-xs"
                       >
                         Edit
                       </Link>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:items-center">
-                      <time className="hidden font-mono text-xs font-medium tabular-nums text-muted-foreground sm:block">
+                      <time className="hidden text-xs font-medium tabular-nums text-muted-foreground sm:block">
                         {formatDay(event.date)}
                       </time>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${getKindClass(event.kind)}`}>
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getKindClass(event.kind)}`}>
                             {getKindLabel(event.kind)}
                           </span>
                           {typeof event.amount === 'number' && (
-                            <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                            <span className="text-xs font-semibold tabular-nums text-foreground">
                               ${event.amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                             </span>
                           )}
@@ -249,7 +247,7 @@ export default async function CardCalendarPage() {
                       </div>
                       <Link
                         href={`/cards/${event.cardId}/edit`}
-                        className="tensegrity-btn-secondary hidden !min-h-8 !px-3 !py-1 !text-xs sm:inline-flex"
+                        className="btn-secondary hidden !min-h-8 !px-3 !py-1 !text-xs sm:inline-flex"
                       >
                         Edit
                       </Link>

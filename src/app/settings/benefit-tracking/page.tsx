@@ -72,7 +72,7 @@ export default async function BenefitTrackingSettingsPage() {
         title="Benefit Tracking"
         description="Benefits you have set to claim automatically or ignore entirely."
       >
-        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+        <Link href="/settings" className="btn-secondary min-h-9 px-3.5 text-xs">
           Back to Settings
         </Link>
       </PageHeader>

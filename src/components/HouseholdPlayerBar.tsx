@@ -38,7 +38,7 @@ export default function HouseholdPlayerBar({
     return (
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground',
+          'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/60 px-4 py-2.5 text-xs text-muted-foreground',
           className
         )}
       >
@@ -48,7 +48,7 @@ export default function HouseholdPlayerBar({
         </span>
         <Link
           href={manageHref}
-          className="font-semibold text-foreground underline decoration-border hover:decoration-stamp"
+          className="font-medium text-brand underline decoration-brand/30 transition-colors hover:decoration-brand"
         >
           Set P1 / P2
         </Link>
@@ -63,21 +63,21 @@ export default function HouseholdPlayerBar({
       role="group"
       aria-label="Filter by cardholder"
       className={cn(
-        'tensegrity-panel flex flex-wrap items-center gap-1.5 px-3 py-2',
+        'surface-card flex flex-wrap items-center gap-2 px-3.5 py-2.5',
         className
       )}
     >
-      <span className="mr-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+      <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <UserGroupIcon className="h-3.5 w-3.5" aria-hidden="true" />
         Cardholder
       </span>
       {orderedLabels.map((item) => {
         const isActive = activePlayer.toLowerCase() === item.value.toLowerCase();
         const pillClasses = cn(
-          'inline-flex min-h-8 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-semibold transition-colors',
+          'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
           isActive
             ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
+            : 'border-border/70 bg-secondary/70 text-foreground hover:bg-accent'
         );
 
         const resolvedHref =
@@ -100,7 +100,7 @@ export default function HouseholdPlayerBar({
               className={pillClasses}
             >
               <span>{item.label}</span>
-              <span className="font-mono text-[11px] tabular-nums opacity-75">{item.count}</span>
+              <span className="text-[11px] tabular-nums opacity-70">{item.count}</span>
             </Link>
           );
         }
@@ -114,7 +114,7 @@ export default function HouseholdPlayerBar({
             className={pillClasses}
           >
             <span>{item.label}</span>
-            <span className="font-mono text-[11px] tabular-nums opacity-75">{item.count}</span>
+            <span className="text-[11px] tabular-nums opacity-70">{item.count}</span>
           </button>
         );
       })}

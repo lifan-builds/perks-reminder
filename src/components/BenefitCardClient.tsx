@@ -233,19 +233,19 @@ export default function BenefitCardClient({
     : [];
 
   return (
-    <div className="px-4 py-3 transition-colors hover:bg-muted/25 sm:px-5">
+    <div className="px-4 py-3.5 transition-colors hover:bg-secondary/45 sm:px-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                 isScheduled || isIgnoredView
-                  ? 'border-border bg-muted text-muted-foreground'
+                  ? 'bg-secondary text-muted-foreground'
                   : isCompleted
-                    ? 'border-visa/35 bg-visa-wash text-visa'
+                    ? 'bg-visa-wash text-visa'
                     : hasPartialProgress
-                      ? 'border-foil/40 bg-foil/10 text-amber-800 dark:text-amber-300'
-                      : 'border-border bg-background text-foreground'
+                      ? 'bg-foil-wash text-foil'
+                      : 'bg-secondary text-foreground'
               }`}
             >
               {statusLabel}
@@ -254,7 +254,7 @@ export default function BenefitCardClient({
               {status.benefit.category}
             </span>
             <span className="text-border" aria-hidden="true">·</span>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            <span className="text-xs tabular-nums text-muted-foreground">
               {isScheduled
                 ? `Starts ${formatDate(status.cycleStartDate)}`
                 : `Due ${formatDate(status.cycleEndDate)}`}
@@ -264,7 +264,7 @@ export default function BenefitCardClient({
           <h3 className="mt-1.5 text-sm font-semibold leading-snug text-foreground sm:text-[0.9375rem]">
             {status.benefit.description}
             {status.benefit.occurrencesInCycle && status.benefit.occurrencesInCycle > 1 && (
-              <span className="ml-1.5 font-mono text-xs font-normal tabular-nums text-muted-foreground">
+              <span className="ml-1.5 text-xs font-normal tabular-nums text-muted-foreground">
                 ({(status.occurrenceIndex || 0) + 1} of {status.benefit.occurrencesInCycle})
               </span>
             )}
@@ -277,12 +277,12 @@ export default function BenefitCardClient({
                   {card.displayName}
                 </span>
                 {cardPlayerLabel && (
-                  <span className="inline-flex items-center rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                  <span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground">
                     {cardPlayerLabel}
                   </span>
                 )}
                 {cardIdentityDetails.length > 0 && (
-                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                  <span className="text-xs tabular-nums text-muted-foreground">
                     {cardIdentityDetails.join(' · ')}
                   </span>
                 )}
@@ -293,14 +293,14 @@ export default function BenefitCardClient({
           </div>
 
           {hasPartialProgress && (
-            <div className="mt-2 max-w-xs">
-              <div className="flex justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
+            <div className="mt-2.5 max-w-xs">
+              <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
                 <span>{formatMoney(usedAmount)} used</span>
                 <span>{formatMoney(remainingAmount)} left</span>
               </div>
-              <div className="mt-1 h-1 w-full overflow-hidden bg-muted">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                 <div
-                  className="h-full bg-foreground transition-all duration-200"
+                  className="h-full rounded-full bg-brand transition-all duration-200"
                   style={{ width: `${completionPercent}%` }}
                 />
               </div>
@@ -309,7 +309,7 @@ export default function BenefitCardClient({
 
           {actionError && (
             <div
-              className="mt-2.5 rounded-[2px] border border-stamp/40 bg-stamp-wash px-3 py-2 text-xs text-stamp"
+              className="mt-2.5 rounded-xl border border-stamp/20 bg-stamp-wash px-3 py-2 text-xs text-stamp-text"
               role="alert"
             >
               {actionError}
@@ -321,14 +321,14 @@ export default function BenefitCardClient({
           {benefitAmount > 0 && (
             <div className="text-left sm:mr-2 sm:text-right">
               <p
-                className={`font-mono text-sm font-bold tabular-nums sm:text-base ${
+                className={`text-sm font-semibold tabular-nums sm:text-base ${
                   isCompleted ? 'text-visa' : 'text-foreground'
                 }`}
               >
                 {hasPartialProgress ? formatMoney(remainingAmount) : formatMoney(benefitAmount)}
               </p>
               {hasPartialProgress && (
-                <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                <p className="text-xs tabular-nums text-muted-foreground">
                   of {formatMoney(benefitAmount)}
                 </p>
               )}
@@ -345,7 +345,7 @@ export default function BenefitCardClient({
                     <button
                       type="submit"
                       disabled={isPending}
-                      className="tensegrity-btn-secondary !min-h-8 !gap-1.5 !px-3 !py-1 !text-xs"
+                      className="btn-secondary !min-h-8 !gap-1.5 !px-3 !py-1 !text-xs"
                     >
                       <ArrowPathIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {isPending ? 'Updating...' : 'Mark Pending'}
@@ -357,7 +357,7 @@ export default function BenefitCardClient({
                       type="button"
                       onClick={handleFullCompletion}
                       disabled={isPending}
-                      className="tensegrity-btn-primary !min-h-8 !gap-1.5 !px-3 !py-1 !text-xs"
+                      className="btn-primary !min-h-8 !gap-1.5 !px-3 !py-1 !text-xs"
                     >
                       <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {isPending ? 'Updating...' : 'Mark Complete'}
@@ -367,7 +367,7 @@ export default function BenefitCardClient({
                         type="button"
                         onClick={() => setShowPartialModal(true)}
                         disabled={isPending}
-                        className="tensegrity-btn-secondary !min-h-8 !gap-1 !px-2.5 !py-1 !text-xs"
+                        className="btn-secondary !min-h-8 !gap-1 !px-2.5 !py-1 !text-xs"
                       >
                         <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         Add Amount
@@ -385,10 +385,10 @@ export default function BenefitCardClient({
               aria-expanded={showTrackingMenu}
               aria-controls={trackingPanelId}
               aria-label={`Tracking mode: ${trackingModeLabel}. ${showTrackingMenu ? 'Close' : 'Choose'} tracking mode`}
-              className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[2px] border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 showTrackingMenu || trackingMode !== 'TRACK'
-                  ? 'border-foreground/50 bg-accent text-foreground'
-                  : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:bg-muted hover:text-foreground'
+                  ? 'border-brand/25 bg-brand-wash text-brand'
+                  : 'border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
               <Cog6ToothIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -406,7 +406,7 @@ export default function BenefitCardClient({
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
                 disabled={isPending || isDeleting}
-                className="inline-flex min-h-8 items-center justify-center gap-1 rounded-[2px] border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/40 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-[9px] border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/30 hover:bg-stamp-wash hover:text-stamp-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Delete
@@ -419,10 +419,10 @@ export default function BenefitCardClient({
       {showTrackingMenu && (
         <div
           id={trackingPanelId}
-          className="mt-3 rounded-[2px] border border-border bg-muted/40 p-2.5"
+          className="mt-3 rounded-xl border border-border bg-secondary/70 p-3"
         >
-          <p className="field-label px-2 pb-1.5">How should this benefit be tracked?</p>
-          <div className="grid gap-1.5 sm:grid-cols-3">
+          <p className="field-label px-2 pb-2">How should this benefit be tracked?</p>
+          <div className="grid gap-2 sm:grid-cols-3">
             {TRACKING_MODE_OPTIONS.map((option) => {
               const isActive = option.mode === trackingMode;
               return (
@@ -432,21 +432,21 @@ export default function BenefitCardClient({
                   disabled={isPending}
                   aria-pressed={isActive}
                   onClick={() => handleTrackingModeChange(option.mode)}
-                  className={`rounded-[2px] border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                     isActive
-                      ? 'border-foreground/60 bg-card'
+                      ? 'border-brand/40 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
                       : 'border-transparent hover:border-border hover:bg-card/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
                     <span>{option.label}</span>
                     {isActive && (
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-foreground">
+                      <span className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand">
                         Current
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{option.description}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{option.description}</p>
                 </button>
               );
             })}
@@ -455,8 +455,8 @@ export default function BenefitCardClient({
       )}
 
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="tensegrity-panel w-full max-w-md p-6 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+          <div className="surface-card w-full max-w-md p-6 shadow-xl">
             <h3 className="font-display text-lg font-semibold text-foreground">Delete Custom Benefit</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Are you sure you want to delete <strong className="text-foreground">&quot;{status.benefit.description}&quot;</strong>? This action cannot be undone.
@@ -466,7 +466,7 @@ export default function BenefitCardClient({
                 type="button"
                 onClick={() => setShowDeleteConfirm(false)}
                 disabled={isDeleting}
-                className="tensegrity-btn-secondary min-h-10 px-4"
+                className="btn-secondary min-h-10 px-4"
               >
                 Cancel
               </button>
@@ -474,7 +474,7 @@ export default function BenefitCardClient({
                 type="button"
                 onClick={handleDeleteCustomBenefit}
                 disabled={isDeleting}
-                className="inline-flex min-h-10 items-center rounded-[2px] border border-stamp bg-stamp px-4 text-sm font-semibold text-stamp-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[9px] bg-stamp px-4 text-sm font-medium text-stamp-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}
               </button>
@@ -484,19 +484,19 @@ export default function BenefitCardClient({
       )}
 
       {showPartialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="tensegrity-panel w-full max-w-md p-6 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+          <div className="surface-card w-full max-w-md p-6 shadow-xl">
             <h3 className="font-display text-lg font-semibold text-foreground">Add Partial Amount</h3>
             <p className="mt-1 text-sm text-muted-foreground">{status.benefit.description}</p>
 
             <div className="mt-4">
-              <div className="flex justify-between font-mono text-xs tabular-nums text-muted-foreground">
+              <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
                 <span>Used: {formatMoney(usedAmount)}</span>
                 <span>Remaining: {formatMoney(remainingAmount)}</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden bg-muted">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                 <div
-                  className="h-full bg-foreground transition-all duration-200"
+                  className="h-full rounded-full bg-brand transition-all duration-200"
                   style={{ width: `${completionPercent}%` }}
                 />
               </div>
@@ -507,7 +507,7 @@ export default function BenefitCardClient({
                 Amount to add
               </label>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">$</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                 <input
                   type="number"
                   id="partialAmount"
@@ -517,12 +517,12 @@ export default function BenefitCardClient({
                   step="0.01"
                   min="0.01"
                   max={remainingAmount}
-                  className="min-h-11 w-full rounded-[2px] border border-input bg-background pl-8 pr-4 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                  className="min-h-11 w-full rounded-lg border border-input bg-background pl-8 pr-4 text-base tabular-nums text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
                   autoFocus
                 />
               </div>
               {parseFloat(partialAmount) > remainingAmount && (
-                <p className="mt-1.5 text-xs text-stamp">
+                <p className="mt-1.5 text-xs text-stamp-text">
                   Amount exceeds remaining balance of {formatMoney(remainingAmount)}
                 </p>
               )}
@@ -535,14 +535,14 @@ export default function BenefitCardClient({
                     setPartialAmount('');
                   }}
                   disabled={isPending}
-                  className="tensegrity-btn-secondary min-h-10 px-4"
+                  className="btn-secondary min-h-10 px-4"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending || !partialAmount || parseFloat(partialAmount) <= 0 || parseFloat(partialAmount) > remainingAmount}
-                  className="tensegrity-btn-primary min-h-10 px-4"
+                  className="btn-brand min-h-10 px-4"
                 >
                   {isPending ? 'Adding...' : 'Add Amount'}
                 </button>

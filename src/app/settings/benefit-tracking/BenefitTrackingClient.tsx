@@ -56,14 +56,14 @@ export default function BenefitTrackingClient({
 
   if (preferences.length === 0) {
     return (
-      <div className="tensegrity-panel p-8 text-center">
+      <div className="surface-card p-8 text-center">
         <p className="mx-auto max-w-md text-sm leading-6 text-muted-foreground">
           Every benefit is tracked normally. Use the tracking menu on any benefit to claim it
           automatically or ignore it.
         </p>
         <Link
           href="/benefits"
-          className="tensegrity-btn-secondary mt-5 min-h-9 px-4 text-xs"
+          className="btn-secondary mt-5 min-h-9 px-4 text-xs"
         >
           Go to benefits
         </Link>
@@ -76,17 +76,17 @@ export default function BenefitTrackingClient({
       {error && (
         <p
           role="alert"
-          className="rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+          className="rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp"
         >
           {error}
         </p>
       )}
 
-      <div className="tensegrity-panel divide-y divide-border overflow-hidden">
+      <div className="surface-card divide-y divide-border overflow-hidden">
         {preferences.map((preference) => (
           <div
             key={preference.id}
-            className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-secondary/45 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -94,16 +94,16 @@ export default function BenefitTrackingClient({
                   {preference.description}
                 </span>
                 <span
-                  className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                     preference.mode === 'AUTO_CLAIM'
-                      ? 'border-visa/35 bg-visa-wash text-visa'
-                      : 'border-border bg-muted text-muted-foreground'
+                      ? 'bg-visa-wash text-visa'
+                      : 'bg-secondary text-muted-foreground'
                   }`}
                 >
                   {MODE_COPY[preference.mode].label}
                 </span>
               </div>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
+              <p className="mt-1 text-xs font-medium text-muted-foreground">
                 {preference.cardLabel} · {preference.category}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -115,7 +115,7 @@ export default function BenefitTrackingClient({
               type="button"
               onClick={() => handleReset(preference.id)}
               disabled={isPending && pendingId === preference.id}
-              className="tensegrity-btn-secondary !min-h-8 shrink-0 !px-3.5 !py-1 !text-xs"
+              className="btn-secondary !min-h-8 shrink-0 cursor-pointer !px-3.5 !py-1 !text-xs"
             >
               {isPending && pendingId === preference.id ? 'Resetting…' : 'Track normally'}
             </button>

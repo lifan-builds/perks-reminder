@@ -14,13 +14,12 @@ import { cn } from '@/lib/utils';
 interface NavItem {
   name: string;
   href: string;
-  staticFile?: boolean;
 }
 
 const SIGNED_OUT_NAV: NavItem[] = [
-  { name: '14 Tools', href: '/#tools' },
+  { name: 'Setup', href: '/#setup' },
+  { name: 'Supported cards', href: '/#catalog' },
   { name: 'Local & Web', href: '/#modes' },
-  { name: '/onboarding.md', href: '/onboarding.md', staticFile: true },
 ];
 
 const SIGNED_IN_NAV: NavItem[] = [
@@ -31,7 +30,7 @@ const SIGNED_IN_NAV: NavItem[] = [
 ];
 
 function isNavItemActive(pathname: string, href: string): boolean {
-  if (href.startsWith('/#') || href.endsWith('.md')) return false;
+  if (href.startsWith('/#')) return false;
   if (href === '/settings') {
     return (
       pathname === '/settings' ||
@@ -41,30 +40,42 @@ function isNavItemActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function TensegrityMark() {
+function BrandMark() {
   return (
     <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
+      width="26"
+      height="26"
+      viewBox="0 0 26 26"
       fill="none"
       aria-hidden="true"
-      className="h-6 w-6 shrink-0 text-foreground"
+      className="h-6 w-6 shrink-0"
     >
-      <path
-        d="M5 11V20M19 4V13M5 11L19 13"
+      <rect width="26" height="26" rx="7" className="fill-primary" />
+      <rect
+        x="5.5"
+        y="7.5"
+        width="15"
+        height="11"
+        rx="2.5"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="square"
-        strokeOpacity="0.35"
+        strokeWidth="1.6"
+        className="text-primary-foreground"
       />
       <path
-        d="M5 11L19 4M5 20L19 13"
+        d="M5.5 11.25H20.5"
         stroke="currentColor"
         strokeWidth="1.5"
-        strokeLinecap="square"
+        strokeOpacity="0.45"
+        className="text-primary-foreground"
       />
-      <circle cx="12" cy="12" r="2.2" fill="var(--stamp)" />
+      <path
+        d="M14.2 14.9L15.6 16.2L18.1 13.7"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="text-primary-foreground"
+      />
     </svg>
   );
 }
@@ -119,59 +130,41 @@ const Navbar = () => {
   };
 
   return (
-    <header role="banner" className="sticky top-0 z-40 border-b border-border bg-background">
+    <header
+      role="banner"
+      className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md"
+    >
       <nav role="navigation" aria-label="Main navigation">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center justify-between gap-2 sm:gap-4">
-            <div className="flex min-w-0 items-center gap-4 lg:gap-6">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-6">
               <Link
                 href="/"
                 onClick={handleReturnToHumanLanding}
-                className="flex min-w-0 items-center gap-2 text-foreground transition-opacity hover:opacity-85 sm:gap-2.5"
+                className="flex min-w-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-80"
               >
-                <TensegrityMark />
-                <span className="font-display truncate text-[0.9375rem] font-semibold tracking-tight sm:text-[1.02rem]">
+                <BrandMark />
+                <span className="truncate text-[0.95rem] font-semibold tracking-[-0.015em]">
                   Perks Reminder
                 </span>
               </Link>
 
-              <div className="hidden h-5 w-px bg-hairline lg:block" aria-hidden="true" />
-
               <div className="hidden lg:flex lg:items-center lg:gap-1">
                 {navigation.map((item) => {
                   const isActive = isNavItemActive(pathname, item.href);
-                  const linkClass = cn(
-                    'inline-flex items-center gap-2 px-3 py-1.5 text-sm transition-colors',
-                    item.staticFile && 'font-mono text-[0.8125rem]',
-                    isActive
-                      ? 'font-semibold text-foreground'
-                      : 'font-medium text-muted-foreground hover:text-foreground'
-                  );
-
-                  if (item.staticFile) {
-                    return (
-                      <a
-                        key={item.name}
-                        href={item.href}
-                        className={linkClass}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        {item.name}
-                      </a>
-                    );
-                  }
-
                   return (
                     <Link
                       key={item.name}
                       href={item.href}
                       aria-current={isActive ? 'page' : undefined}
-                      className={linkClass}
+                      className={cn(
+                        'inline-flex items-center rounded-lg px-3 py-1.5 text-sm transition-colors',
+                        isActive
+                          ? 'bg-secondary font-medium text-foreground'
+                          : 'font-normal text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                      )}
                       onClick={handleReturnToHumanLanding}
                     >
-                      {isActive && (
-                        <span className="tensegrity-node tensegrity-node-active" aria-hidden="true" />
-                      )}
                       {item.name}
                     </Link>
                   );
@@ -179,51 +172,37 @@ const Navbar = () => {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <div className="flex shrink-0 items-center gap-2">
               {showLandingModeToggle && (
                 <div
                   role="group"
                   aria-label="Page representation mode"
-                  className="inline-flex h-9 items-center rounded-[2px] border border-border bg-card p-0.5"
+                  className="inline-flex h-8 items-center rounded-lg bg-secondary p-0.5"
                 >
                   <button
                     type="button"
                     aria-pressed={landingViewMode === 'human'}
                     onClick={() => setLandingViewMode('human')}
                     className={cn(
-                      'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[1px] px-2 text-[0.72rem] font-semibold transition-colors sm:px-2.5 sm:text-xs',
+                      'inline-flex h-full cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium transition-colors',
                       landingViewMode === 'human'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    <span
-                      className={cn(
-                        'tensegrity-node hidden sm:inline-block',
-                        landingViewMode === 'human' && 'tensegrity-node-active',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span>Human</span>
+                    Human
                   </button>
                   <button
                     type="button"
                     aria-pressed={landingViewMode === 'agent'}
                     onClick={() => setLandingViewMode('agent')}
                     className={cn(
-                      'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-[1px] px-2 font-mono text-[0.72rem] font-semibold transition-colors sm:px-2.5 sm:text-xs',
+                      'inline-flex h-full cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium transition-colors',
                       landingViewMode === 'agent'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    <span
-                      className={cn(
-                        'tensegrity-node hidden sm:inline-block',
-                        landingViewMode === 'agent' && 'tensegrity-node-active',
-                      )}
-                      aria-hidden="true"
-                    />
                     <span>
                       <span className="sr-only sm:not-sr-only">Agent&nbsp;</span>.md
                     </span>
@@ -235,32 +214,37 @@ const Navbar = () => {
                 <ThemeToggle />
               </div>
 
-              <div className="hidden lg:flex lg:items-center">
+              <div className="hidden lg:flex lg:items-center lg:gap-2">
                 {session ? (
                   <button
                     type="button"
                     onClick={handleSignOut}
                     disabled={isSigningOut}
-                    className="tensegrity-btn-secondary h-9 px-3.5 py-0 text-sm font-medium"
+                    className="btn-secondary h-8.5 px-3 py-0 text-sm"
                   >
                     Sign out
                   </button>
                 ) : (
-                  <Link
-                    href="/auth/signin"
-                    className="tensegrity-btn-secondary h-9 px-3.5 py-0 text-sm font-medium"
-                  >
-                    Sign in
-                  </Link>
+                  <>
+                    <Link
+                      href="/auth/signin"
+                      className="inline-flex h-8.5 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    >
+                      Sign in
+                    </Link>
+                    <Link href="/#setup" className="btn-primary h-8.5 px-3.5 py-0 text-sm">
+                      Get started
+                    </Link>
+                  </>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 lg:hidden">
+              <div className="flex items-center gap-1 lg:hidden">
                 <ThemeToggle />
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   aria-expanded={isMobileMenuOpen}
                   aria-controls="mobile-menu"
                 >
@@ -278,72 +262,61 @@ const Navbar = () => {
 
         {isMobileMenuOpen && (
           <div
-            className="border-t border-border bg-card lg:hidden"
+            className="border-t border-border bg-background lg:hidden"
             id="mobile-menu"
             role="menu"
             aria-label="Mobile navigation menu"
           >
-            <div className="divide-y divide-hairline px-4 py-2">
+            <div className="space-y-1 px-4 py-3">
               {navigation.map((item) => {
                 const isActive = isNavItemActive(pathname, item.href);
-                const mobileClass = cn(
-                  'flex items-center gap-2 py-2.5 text-sm transition-colors',
-                  item.staticFile && 'font-mono text-[0.8125rem]',
-                  isActive
-                    ? 'font-semibold text-foreground'
-                    : 'font-medium text-muted-foreground hover:text-foreground'
-                );
-
-                if (item.staticFile) {
-                  return (
-                    <a
-                      key={item.name}
-                      href={item.href}
-                      className={mobileClass}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      role="menuitem"
-                    >
-                      {item.name}
-                    </a>
-                  );
-                }
-
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={mobileClass}
+                    className={cn(
+                      'flex items-center rounded-lg px-3 py-2 text-sm transition-colors',
+                      isActive
+                        ? 'bg-secondary font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                    )}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={handleReturnToHumanLanding}
                     role="menuitem"
                   >
-                    {isActive && (
-                      <span className="tensegrity-node tensegrity-node-active" aria-hidden="true" />
-                    )}
                     {item.name}
                   </Link>
                 );
               })}
             </div>
 
-            <div className="border-t border-border px-4 py-3">
+            <div className="flex flex-col gap-2 border-t border-border px-4 py-3">
               {session ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
                   disabled={isSigningOut}
-                  className="tensegrity-btn-secondary w-full py-2 text-center text-sm font-medium"
+                  className="btn-secondary w-full py-2 text-center text-sm"
                 >
                   Sign out
                 </button>
               ) : (
-                <Link
-                  href="/auth/signin"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="tensegrity-btn-secondary w-full py-2 text-center text-sm font-medium"
-                >
-                  Sign in
-                </Link>
+                <>
+                  <Link
+                    href="/auth/signin"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="btn-secondary w-full py-2 text-center text-sm"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/#setup"
+                    onClick={handleReturnToHumanLanding}
+                    className="btn-primary w-full py-2 text-center text-sm"
+                  >
+                    Get started
+                  </Link>
+                </>
               )}
             </div>
           </div>

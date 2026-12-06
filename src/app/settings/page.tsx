@@ -39,9 +39,9 @@ function SettingsRow({ href, icon, title, description, badge }: SettingsRowProps
   return (
     <Link
       href={href}
-      className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/35"
+      className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-secondary/50"
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-border bg-muted/60 text-foreground transition-colors group-hover:border-foreground/50">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground transition-colors group-hover:bg-accent">
         {icon}
       </div>
       <div className="min-w-0 flex-1">
@@ -50,7 +50,7 @@ function SettingsRow({ href, icon, title, description, badge }: SettingsRowProps
             {title}
           </h3>
           {badge && (
-            <span className="rounded-[2px] border border-visa/35 bg-visa-wash px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-visa">
+            <span className="rounded-full bg-visa-wash px-2.5 py-0.5 text-xs font-medium text-visa">
               {badge}
             </span>
           )}
@@ -123,7 +123,7 @@ export default async function SettingsPage() {
             <Link
               key={action.href}
               href={action.href}
-              className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs"
+              className="btn-secondary min-h-9 px-3.5 text-xs"
             >
               {action.icon}
               {action.label}
@@ -132,8 +132,8 @@ export default async function SettingsPage() {
         </div>
       </PageHeader>
 
-      <div className="tensegrity-panel mb-6 overflow-hidden">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <div className="surface-card mb-6 overflow-hidden">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
           <div className="shrink-0">
             {session.user.image ? (
               <Image
@@ -141,43 +141,43 @@ export default async function SettingsPage() {
                 alt={session.user.name || 'User'}
                 width={56}
                 height={56}
-                className="h-14 w-14 rounded-[2px] border border-border object-cover"
+                className="h-14 w-14 rounded-full border border-border object-cover"
               />
             ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-[2px] border border-border bg-muted text-muted-foreground">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-muted-foreground">
                 <UserCircleIcon className="h-8 w-8" aria-hidden="true" />
               </div>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-semibold text-foreground">
+            <h2 className="truncate text-lg font-semibold tracking-[-0.01em] text-foreground">
               {session.user.name || 'User'}
             </h2>
-            <p className="truncate font-mono text-xs text-muted-foreground">
+            <p className="truncate text-sm text-muted-foreground">
               {session.user.email}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-visa/35 bg-visa-wash px-2.5 py-1 font-mono text-[11px] font-semibold text-visa">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-visa-wash px-3 py-1 text-xs font-medium text-visa">
               <ShieldCheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Verified
             </span>
-            <span className="inline-flex items-center rounded-[2px] border border-border bg-muted px-2.5 py-1 font-mono text-[11px] font-medium text-foreground">
+            <span className="inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground">
               Free Access
             </span>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-px border-t border-border bg-border text-sm sm:grid-cols-3">
-          <div className="bg-card px-5 py-3.5">
-            <p className="field-label">Access</p>
+        <div className="grid grid-cols-1 divide-y divide-border border-t border-border bg-secondary/45 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Access</p>
             <p className="mt-1 text-sm font-medium text-foreground">Free</p>
           </div>
-          <div className="bg-card px-5 py-3.5">
-            <p className="field-label">Included</p>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Included</p>
             <p className="mt-1 text-sm text-muted-foreground">Unlimited cards, reminders, and exports.</p>
           </div>
-          <div className="bg-card px-5 py-3.5">
-            <p className="field-label">Billing</p>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-muted-foreground">Billing</p>
             <p className="mt-1 text-sm text-muted-foreground">No paid subscription.</p>
           </div>
         </div>
@@ -185,23 +185,23 @@ export default async function SettingsPage() {
 
       <section className="mb-6">
         <h2 className="mb-3 text-sm font-semibold text-foreground">
-          Control Plane &amp; Preferences
+          Preferences
         </h2>
-        <div className="tensegrity-panel divide-y divide-border overflow-hidden">
+        <div className="surface-card divide-y divide-border overflow-hidden">
           {settingsItems.map((item) => (
             <SettingsRow key={item.href} {...item} />
           ))}
         </div>
       </section>
 
-      <div className="rounded-[2px] border border-border bg-card px-4 py-3.5">
+      <div className="surface-subtle px-5 py-4">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <p className="text-xs leading-5 text-muted-foreground">
             Your data is stored securely and never shared with third parties. Read our{' '}
             <Link
               href="/privacy"
-              className="font-medium text-foreground underline decoration-border hover:decoration-stamp"
+              className="font-medium text-brand hover:underline"
             >
               Privacy Policy
             </Link>{' '}

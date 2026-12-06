@@ -206,7 +206,7 @@ export default async function Home({
           icon={<BanknotesIcon className="h-4 w-4" aria-hidden="true" />}
           label="Net annual fee ROI"
           value={`${netRoi >= 0 ? '+' : '−'}${formatMoney(netRoi)}`}
-          valueTone={netRoi >= 0 ? 'text-visa' : 'text-stamp'}
+          valueTone={netRoi >= 0 ? 'text-visa' : 'text-stamp-text'}
           detail={`${formatMoney(totalAnnualFees)} in annual fees tracked.`}
         />
         <DashboardMetric
@@ -216,7 +216,7 @@ export default async function Home({
           value={String(show30DaySummary ? expiringWithin30DaysCount : expiringSoonBenefits.length)}
           valueTone={
             expiringSoonBenefits.length > 0 || show30DaySummary
-              ? 'text-stamp'
+              ? 'text-stamp-text'
               : 'text-foreground'
           }
           detail={
@@ -231,24 +231,28 @@ export default async function Home({
         <section className="mt-10">
           <div className="mb-3.5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-stamp/30 bg-stamp-wash px-2.5 py-0.5 text-xs font-semibold text-stamp">
-                <BellAlertIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                Action needed
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  Expiring in 7 days
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-stamp-wash px-2.5 py-0.5 text-xs font-medium text-stamp-text">
+                  <BellAlertIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  Action needed
+                </span>
               </div>
-              <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">Expiring in 7 days</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Charge these before their current window closes.
               </p>
             </div>
             <Link
               href={benefitsHref}
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+              className="btn-secondary min-h-9 px-3.5 text-sm"
             >
               View all
               <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
-          <div className="overflow-hidden rounded-xl border border-stamp/30 bg-card shadow-xs">
+          <div className="overflow-hidden rounded-2xl border border-stamp/25 bg-card">
             <ul role="list" className="divide-y divide-border">
               {expiringSoonBenefits.map((status) => (
                 <DashboardBenefitRow

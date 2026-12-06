@@ -59,7 +59,7 @@ export default function AddCustomBenefitPage() {
         title="Add Custom Benefit"
         description="Track your own recurring coupons, discounts, or subscriptions."
       >
-        <Link href="/benefits" className="tensegrity-btn-secondary min-h-10 px-3.5 text-sm">
+        <Link href="/benefits" className="btn-secondary min-h-10 px-3.5 text-sm">
           <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
           Back to Benefits
         </Link>
@@ -68,14 +68,14 @@ export default function AddCustomBenefitPage() {
       {error && (
         <div
           role="alert"
-          className="mb-5 rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+          className="mb-5 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp"
         >
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="tensegrity-panel space-y-6 p-5 sm:p-6">
+        <div className="surface-card space-y-6 p-5 sm:p-6">
           <div>
             <label
               htmlFor="description"
@@ -90,7 +90,7 @@ export default function AddCustomBenefitPage() {
               required
               maxLength={200}
               placeholder="e.g., Walmart+ Monthly Delivery Credit, Starbucks Stars Reward"
-              className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              className="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             />
             <p className="mt-1.5 text-xs text-muted-foreground">
               Enter a descriptive name for your benefit.
@@ -110,10 +110,10 @@ export default function AddCustomBenefitPage() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedCategory(cat.value)}
-                    className={`flex flex-col items-center rounded-[2px] border p-3 transition-colors ${
+                    className={`flex cursor-pointer flex-col items-center rounded-xl border p-3 transition-colors ${
                       isSelected
-                        ? 'border-foreground bg-accent text-foreground'
-                        : 'border-border bg-background text-muted-foreground hover:border-foreground/50 hover:text-foreground'
+                        ? 'border-brand bg-brand-wash text-brand'
+                        : 'border-border bg-card text-muted-foreground hover:border-foreground/25 hover:bg-secondary/50 hover:text-foreground'
                     }`}
                   >
                     <CategoryIcon category={cat.value} className="mb-1.5 h-5 w-5" />
@@ -134,7 +134,7 @@ export default function AddCustomBenefitPage() {
                 Value ($) *
               </label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                   $
                 </span>
                 <input
@@ -145,7 +145,7 @@ export default function AddCustomBenefitPage() {
                   min="0"
                   step="0.01"
                   placeholder="0.00"
-                  className="min-h-11 w-full rounded-[2px] border border-input bg-background pl-8 pr-4 font-mono text-base tabular-nums text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                  className="min-h-11 w-full rounded-lg border border-input bg-background pl-8 pr-4 text-base tabular-nums text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                 />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
@@ -165,7 +165,7 @@ export default function AddCustomBenefitPage() {
                 id="startDate"
                 name="startDate"
                 defaultValue={getDefaultStartDate()}
-                className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3.5 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                className="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base tabular-nums text-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
               />
               <p className="mt-1.5 text-xs text-muted-foreground">
                 When this cycle starts (defaults to today).
@@ -177,14 +177,14 @@ export default function AddCustomBenefitPage() {
             <label className="mb-1.5 block text-sm font-medium text-foreground">
               Frequency *
             </label>
-            <div className="divide-y divide-border overflow-hidden rounded-[2px] border border-border">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {frequencies.map((freq) => {
                 const isSelected = selectedFrequency === freq.value;
                 return (
                   <label
                     key={freq.value}
-                    className={`flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 transition-colors ${
-                      isSelected ? 'bg-accent/70' : 'bg-background hover:bg-muted/40'
+                    className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors ${
+                      isSelected ? 'bg-brand-wash/45' : 'bg-card hover:bg-secondary/45'
                     }`}
                   >
                     <input
@@ -200,9 +200,13 @@ export default function AddCustomBenefitPage() {
                       <span className="ml-2 text-xs text-muted-foreground">— {freq.description}</span>
                     </div>
                     <span
-                      className={`tensegrity-node ${isSelected ? 'tensegrity-node-active' : ''}`}
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        isSelected ? 'border-brand bg-brand' : 'border-input bg-background'
+                      }`}
                       aria-hidden="true"
-                    />
+                    >
+                      {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                    </span>
                   </label>
                 );
               })}
@@ -213,14 +217,14 @@ export default function AddCustomBenefitPage() {
         <div className="flex flex-col-reverse justify-end gap-2.5 sm:flex-row">
           <Link
             href="/benefits"
-            className="tensegrity-btn-secondary min-h-10 px-5 text-center"
+            className="btn-secondary min-h-10 px-5 text-center"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={isPending || !selectedCategory}
-            className="tensegrity-btn-primary min-h-10 px-5"
+            className="btn-brand min-h-10 cursor-pointer px-5"
           >
             {isPending ? (
               'Creating...'
@@ -234,9 +238,9 @@ export default function AddCustomBenefitPage() {
         </div>
       </form>
 
-      <div className="mt-6 rounded-[2px] border border-border bg-card p-4">
-        <h2 className="field-label mb-2">What are custom benefits?</h2>
-        <p className="text-sm text-muted-foreground">
+      <div className="surface-subtle mt-6 p-5">
+        <h2 className="text-xs font-semibold text-foreground">What are custom benefits?</h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">
           Custom benefits let you track recurring discounts, coupons, or subscriptions that aren&apos;t
           tied to a specific credit card:
         </p>

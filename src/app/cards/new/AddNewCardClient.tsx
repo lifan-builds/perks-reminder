@@ -130,25 +130,25 @@ function PredefinedCardForm({
   return (
     <form onSubmit={handleSubmit} className="h-full">
       <input type="hidden" name="predefinedCardId" value={card.id} />
-      <div className="tensegrity-panel group flex h-full flex-col overflow-hidden transition-colors hover:border-foreground/50">
+      <div className="surface-card group flex h-full flex-col overflow-hidden transition-colors hover:border-foreground/25">
         <CardImageWell
           imageUrl={card.imageUrl}
           alt={card.name}
           issuer={card.issuer}
           priority={priority}
-          className="h-36 rounded-none border-x-0 border-t-0"
+          className="aspect-auto h-36 rounded-none border-b border-border/60"
           sizes="240px"
         />
 
         <div className="flex flex-1 flex-col p-4">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-base font-semibold leading-snug text-foreground">
+            <h2 className="text-base font-semibold leading-snug tracking-[-0.01em] text-foreground">
               {card.name}
             </h2>
             {matchedFields && matchedFields.length > 0 && (
               <div className="flex shrink-0 flex-wrap gap-1">
                 {matchedFields.slice(0, 2).map((field) => (
-                  <span key={field} className="rounded-[2px] border border-border bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-foreground">
+                  <span key={field} className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand">
                     {field}
                   </span>
                 ))}
@@ -158,7 +158,7 @@ function PredefinedCardForm({
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{card.issuer}</span>
-            <span className="rounded-[2px] border border-border bg-muted px-2 py-0.5 font-mono font-semibold tabular-nums text-foreground">
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 font-medium tabular-nums text-foreground">
               ${card.annualFee.toLocaleString('en-US')}/yr
             </span>
           </div>
@@ -168,9 +168,9 @@ function PredefinedCardForm({
               <button
                 type="button"
                 onClick={() => setShowBenefits(!showBenefits)}
-                className="flex w-full items-center justify-between text-left text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                className="flex w-full cursor-pointer items-center justify-between text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                <span className="inline-flex items-center rounded-[2px] border border-visa/35 bg-visa-wash px-2 py-0.5 font-mono text-[11px] tabular-nums text-visa">
+                <span className="inline-flex items-center rounded-full bg-visa-wash px-2.5 py-0.5 text-xs font-medium tabular-nums text-visa">
                   {card.benefits.length} {card.benefits.length === 1 ? 'benefit' : 'benefits'}
                 </span>
                 <span className="inline-flex items-center gap-1">
@@ -185,7 +185,7 @@ function PredefinedCardForm({
                     <li key={index} className="leading-5">
                       • {benefit.description}{' '}
                       {benefit.maxAmount ? (
-                        <span className="font-mono tabular-nums text-foreground">(${benefit.maxAmount})</span>
+                        <span className="font-medium tabular-nums text-foreground">(${benefit.maxAmount})</span>
                       ) : null}
                     </li>
                   ))}
@@ -199,7 +199,7 @@ function PredefinedCardForm({
               type="button"
               onClick={() => setShowDetails(!showDetails)}
               aria-expanded={showDetails}
-              className="flex w-full items-center justify-between text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="flex w-full cursor-pointer items-center justify-between text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <span className="inline-flex items-center gap-1.5">
                 <AdjustmentsHorizontalIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -224,10 +224,10 @@ function PredefinedCardForm({
                           type="button"
                           aria-pressed={selected}
                           onClick={() => setPlayerLabel(selected ? '' : preset)}
-                          className={`min-h-11 rounded-[2px] border px-2.5 font-mono text-xs font-semibold transition-colors ${
+                          className={`min-h-11 cursor-pointer rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                             selected
                               ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted'
+                              : 'border-border bg-background text-foreground hover:border-foreground/25 hover:bg-secondary'
                           }`}
                         >
                           {preset}
@@ -242,7 +242,7 @@ function PredefinedCardForm({
                       value={playerLabel}
                       onChange={(e) => setPlayerLabel(e.target.value)}
                       placeholder="P1, P2, Alex..."
-                      className="min-h-11 min-w-0 flex-1 rounded-[2px] border border-input bg-background px-2.5 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                     />
                   </div>
                 </div>
@@ -258,7 +258,7 @@ function PredefinedCardForm({
                     name="nickname"
                     maxLength={50}
                     placeholder="My Travel Card, Work Card..."
-                    className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                    className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                   />
                 </div>
 
@@ -275,7 +275,7 @@ function PredefinedCardForm({
                       maxLength={maxLength}
                       pattern={pattern}
                       placeholder={placeholder}
-                      className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                      className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base tabular-nums text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                       onInput={(e) => {
                         const target = e.target as HTMLInputElement;
                         target.value = target.value.replace(/[^0-9]/g, '').slice(0, maxLength);
@@ -292,7 +292,7 @@ function PredefinedCardForm({
                         id={`openedMonth-${card.id}`}
                         name="openedMonth"
                         aria-label="Opened month"
-                        className="min-h-11 w-1/2 rounded-[2px] border border-input bg-background px-1.5 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-xs"
+                        className="min-h-11 w-1/2 rounded-lg border border-input bg-background px-2 text-base text-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-xs"
                         defaultValue=""
                       >
                         <option value="" disabled>Mo</option>
@@ -304,7 +304,7 @@ function PredefinedCardForm({
                         id={`openedYear-${card.id}`}
                         name="openedYear"
                         aria-label="Opened year"
-                        className="min-h-11 w-1/2 rounded-[2px] border border-input bg-background px-1.5 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-xs"
+                        className="min-h-11 w-1/2 rounded-lg border border-input bg-background px-2 text-base tabular-nums text-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-xs"
                         defaultValue=""
                       >
                         <option value="" disabled>Yr</option>
@@ -323,7 +323,7 @@ function PredefinedCardForm({
             <button
               type="submit"
               disabled={isPending}
-              className="tensegrity-btn-primary min-h-10 w-full"
+              className="btn-primary min-h-10 w-full cursor-pointer"
             >
               <PlusIcon className="h-4 w-4" aria-hidden="true" />
               {isPending ? 'Adding...' : 'Add Card'}
@@ -417,26 +417,30 @@ export default function AddNewCardClient({
           type="button"
           onClick={() => setShowBulkAdd((open) => !open)}
           aria-expanded={showBulkAdd}
-          className="tensegrity-btn-secondary min-h-10 px-4"
+          className="btn-secondary min-h-10 cursor-pointer px-4"
         >
           {showBulkAdd ? 'Hide bulk add' : 'Bulk add wallet'}
         </button>
       </PageHeader>
 
       {showBulkAdd && (
-        <div className="tensegrity-panel mb-6 p-5">
+        <div className="surface-card mb-6 p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="text-base font-semibold text-foreground">Bulk add cards</h2>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                Paste shorthand like <span className="font-mono text-foreground">plat x2, gold, csr, aspire x3</span>, review matches, and confirm all at once.
+                Paste shorthand like{' '}
+                <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  plat x2, gold, csr, aspire x3
+                </code>
+                , review matches, and confirm all at once.
               </p>
             </div>
             <button
               type="button"
               onClick={parseBulkInput}
               disabled={bulkInput.trim().length === 0}
-              className="tensegrity-btn-primary min-h-10 shrink-0 px-4"
+              className="btn-brand min-h-10 shrink-0 cursor-pointer px-4"
             >
               Parse wallet
             </button>
@@ -445,15 +449,15 @@ export default function AddNewCardClient({
             value={bulkInput}
             onChange={(event) => setBulkInput(event.target.value)}
             rows={2}
-            className="mt-3 w-full rounded-[2px] border border-input bg-background p-3 font-mono text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+            className="mt-3 w-full rounded-xl border border-input bg-background p-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             placeholder="plat x2, gold, csr, aspire x3"
           />
 
           {bulkRows.length > 0 && (
             <form action={bulkAddCardsAction} className="mt-4 space-y-3" autoComplete="off">
               <input type="hidden" name="bulkCards" value={bulkPayload} />
-              <div className="overflow-hidden rounded-[2px] border border-border bg-background">
-                <div className="grid grid-cols-12 gap-2 border-b border-border bg-muted/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="grid grid-cols-12 gap-2 border-b border-border bg-secondary/60 px-3.5 py-2.5 text-xs font-medium text-muted-foreground">
                   <div className="col-span-12 sm:col-span-4">Matched card</div>
                   <div className="col-span-4 sm:col-span-2">Owner</div>
                   <div className="col-span-4 sm:col-span-3">Nickname</div>
@@ -468,14 +472,14 @@ export default function AddNewCardClient({
                     const pattern = selectedCard && isAmexCard(selectedCard.issuer) ? '[0-9]{4,5}' : '[0-9]{4}';
 
                     return (
-                      <div key={row.rowId} className="grid grid-cols-12 gap-2 px-3 py-3">
+                      <div key={row.rowId} className="grid grid-cols-12 gap-2 px-3.5 py-3">
                         <div className="col-span-12 sm:col-span-4">
                           <label className="sr-only" htmlFor={`bulk-card-${row.rowId}`}>Matched card for {row.input}</label>
                           <select
                             id={`bulk-card-${row.rowId}`}
                             value={row.cardId}
                             onChange={(event) => updateBulkRow(row.rowId, { cardId: event.target.value, error: undefined })}
-                            className="min-h-11 w-full rounded-[2px] border border-input bg-card px-2 text-base text-foreground focus:border-stamp focus:outline-none sm:text-sm"
+                            className="min-h-11 w-full rounded-lg border border-input bg-background px-2.5 text-base text-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                             required
                           >
                             <option value="">Choose match for &ldquo;{row.input}&rdquo;</option>
@@ -493,7 +497,7 @@ export default function AddNewCardClient({
                             maxLength={50}
                             placeholder="P1"
                             autoComplete="off"
-                            className="min-h-11 w-full rounded-[2px] border border-input bg-card px-2 text-base text-foreground focus:border-stamp focus:outline-none sm:text-sm"
+                            className="min-h-11 w-full rounded-lg border border-input bg-background px-2.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                           />
                         </div>
                         <div className="col-span-4 sm:col-span-3">
@@ -505,7 +509,7 @@ export default function AddNewCardClient({
                             maxLength={50}
                             placeholder="Travel, sock drawer..."
                             autoComplete="off"
-                            className="min-h-11 w-full rounded-[2px] border border-input bg-card px-2 text-base text-foreground focus:border-stamp focus:outline-none sm:text-sm"
+                            className="min-h-11 w-full rounded-lg border border-input bg-background px-2.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                           />
                         </div>
                         <div className="col-span-4 sm:col-span-2">
@@ -522,14 +526,14 @@ export default function AddNewCardClient({
                             pattern={pattern}
                             placeholder={maxLength === 5 ? '12345' : '1234'}
                             autoComplete="off"
-                            className="min-h-11 w-full rounded-[2px] border border-input bg-card px-2 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none sm:text-sm"
+                            className="min-h-11 w-full rounded-lg border border-input bg-background px-2.5 text-base tabular-nums text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
                           />
                         </div>
                         <div className="col-span-12 sm:col-span-1 sm:flex sm:items-center">
                           {row.error ? (
-                            <span className="font-mono text-xs font-semibold text-stamp">Review</span>
+                            <span className="inline-flex rounded-full bg-stamp-wash px-2 py-0.5 text-xs font-medium text-stamp">Review</span>
                           ) : (
-                            <span className="font-mono text-xs font-semibold text-visa">Ready</span>
+                            <span className="inline-flex rounded-full bg-visa-wash px-2 py-0.5 text-xs font-medium text-visa">Ready</span>
                           )}
                         </div>
                       </div>
@@ -538,13 +542,13 @@ export default function AddNewCardClient({
                 </div>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                <p className="text-xs tabular-nums text-muted-foreground">
                   {bulkRows.filter((row) => row.cardId).length} card{bulkRows.filter((row) => row.cardId).length === 1 ? '' : 's'} ready.
                 </p>
                 <button
                   type="submit"
                   disabled={bulkRows.length === 0 || bulkRows.some((row) => !row.cardId)}
-                  className="tensegrity-btn-primary min-h-10 px-4"
+                  className="btn-brand min-h-10 cursor-pointer px-4"
                 >
                   Add reviewed cards
                 </button>
@@ -554,7 +558,7 @@ export default function AddNewCardClient({
         </div>
       )}
 
-      <div className="tensegrity-panel mb-6 space-y-3 p-4">
+      <div className="surface-card mb-6 space-y-3 p-4 sm:p-5">
         <div className="relative">
           <MagnifyingGlassIcon
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -563,7 +567,7 @@ export default function AddNewCardClient({
           <input
             type="text"
             placeholder="Search by card name, issuer, benefits, or try 'amex', 'travel', 'dining', 'uber'..."
-            className="min-h-11 w-full rounded-[2px] border border-input bg-background pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+            className="min-h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -571,7 +575,7 @@ export default function AddNewCardClient({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           {searchTerm ? (
-            <p className="font-mono text-xs tabular-nums text-muted-foreground">
+            <p className="text-xs tabular-nums text-muted-foreground">
               Found {filteredCards.length} card{filteredCards.length !== 1 ? 's' : ''} matching &ldquo;{searchTerm}&rdquo;
             </p>
           ) : (
@@ -582,7 +586,7 @@ export default function AddNewCardClient({
                   key={example}
                   type="button"
                   onClick={() => setSearchTerm(example)}
-                  className="rounded-[2px] border border-border bg-background px-2 py-0.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:border-foreground/50 hover:bg-muted"
+                  className="cursor-pointer rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-secondary"
                 >
                   {example}
                 </button>
@@ -596,7 +600,7 @@ export default function AddNewCardClient({
               id="groupByIssuer"
               checked={groupByIssuer}
               onChange={(e) => setGroupByIssuer(e.target.checked)}
-              className="h-4 w-4 rounded-[2px] border-input accent-primary"
+              className="h-4 w-4 rounded-sm border-input accent-brand"
             />
             Group by issuer
           </label>
@@ -608,8 +612,8 @@ export default function AddNewCardClient({
           <section key={issuer} className="space-y-4">
             {groupByIssuer && issuer !== 'All Cards' && (
               <div className="flex items-baseline justify-between border-b border-border pb-2">
-                <h2 className="text-base font-semibold text-foreground">{issuer}</h2>
-                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground">{issuer}</h2>
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {cards.length} {cards.length === 1 ? 'card' : 'cards'}
                 </span>
               </div>
@@ -632,12 +636,12 @@ export default function AddNewCardClient({
         ))}
 
         {Object.keys(groupedCards).length === 0 && (
-          <div className="tensegrity-panel py-12 text-center">
+          <div className="surface-card py-12 text-center">
             <p className="text-sm font-medium text-foreground">No cards found matching &ldquo;{searchTerm}&rdquo;</p>
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="tensegrity-btn-secondary mt-3 min-h-9 px-4 text-xs"
+              className="btn-secondary mt-3 min-h-9 cursor-pointer px-4 text-xs"
             >
               Clear search
             </button>

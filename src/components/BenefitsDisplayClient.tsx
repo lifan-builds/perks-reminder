@@ -547,7 +547,7 @@ export default function BenefitsDisplayClient({
   const renderScheduledBenefitsList = (benefits: DisplayBenefitStatus[]) => {
     if (benefits.length === 0) {
       return (
-        <div className="tensegrity-panel px-6 py-10 text-center">
+        <div className="surface-card px-6 py-10 text-center">
           <p className="text-sm text-muted-foreground">No scheduled benefits.</p>
         </div>
       );
@@ -559,7 +559,7 @@ export default function BenefitsDisplayClient({
     );
 
     return (
-      <div className="tensegrity-panel divide-y divide-border overflow-hidden">
+      <div className="surface-card divide-y divide-border/80 overflow-hidden">
         {sortedBenefits.map(status => (
           <BenefitCardClient 
             key={status.id} 
@@ -578,8 +578,8 @@ export default function BenefitsDisplayClient({
   const renderEmptyBenefitsState = () => {
     if (activeTab === 'upcoming' && cardCount === 0) {
       return (
-        <div className="tensegrity-panel overflow-hidden">
-          <div className="border-b border-border px-5 py-4">
+        <div className="surface-card overflow-hidden p-6">
+          <div className="mb-5">
             <h2 className="font-display text-lg font-semibold text-foreground">
               Add your first card
             </h2>
@@ -587,11 +587,11 @@ export default function BenefitsDisplayClient({
               Connect an AI agent to import statements and manage perks automatically, or add cards manually.
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
-            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="surface-subtle flex flex-col justify-between gap-4 p-5">
               <div>
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <CommandLineIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <CommandLineIcon className="h-4 w-4 text-brand" aria-hidden="true" />
                   <span>Connect an AI agent</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
@@ -601,13 +601,13 @@ export default function BenefitsDisplayClient({
               <div>
                 <Link
                   href="/settings/agents"
-                  className="tensegrity-btn-primary min-h-9 px-4 text-xs"
+                  className="btn-brand min-h-9 px-4 text-xs"
                 >
                   Connect an AI agent
                 </Link>
               </div>
             </div>
-            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+            <div className="surface-subtle flex flex-col justify-between gap-4 p-5">
               <div>
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <CreditCardIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -620,7 +620,7 @@ export default function BenefitsDisplayClient({
               <div>
                 <Link
                   href="/cards/new"
-                  className="tensegrity-btn-secondary min-h-9 px-4 text-xs"
+                  className="btn-secondary min-h-9 px-4 text-xs"
                 >
                   Add your first card
                 </Link>
@@ -649,14 +649,14 @@ export default function BenefitsDisplayClient({
     const copy = copyByTab[activeTab] || copyByTab.upcoming;
 
     return (
-      <div className="tensegrity-panel px-6 py-10 text-center">
+      <div className="surface-card px-6 py-12 text-center">
         <h3 className="text-base font-semibold text-foreground">{copy.title}</h3>
         <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
           {copy.description}
         </p>
         {copy.showAddAction && (
           <div className="mt-5">
-            <Link href="/cards/new" className="tensegrity-btn-primary min-h-9 px-4 text-xs">
+            <Link href="/cards/new" className="btn-brand min-h-9 px-4 text-xs">
               Add Credit Card
             </Link>
           </div>
@@ -724,14 +724,14 @@ export default function BenefitsDisplayClient({
       >
         <Link
           href="/settings/agents"
-          className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground"
+          className="btn-secondary min-h-10 px-3.5 text-xs"
         >
           <CommandLineIcon className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Agent Sync &amp; CLI</span>
         </Link>
         <Link
           href="/benefits/custom"
-          className="tensegrity-btn-primary min-h-10 px-4"
+          className="btn-brand min-h-10 px-4"
         >
           Add custom
         </Link>
@@ -744,13 +744,13 @@ export default function BenefitsDisplayClient({
           setPlayerFilter(next);
           setFilterCardId('');
         }}
-        className="mb-4"
+        className="mb-5"
       />
 
       {shouldShowReminderPrompt && (
-        <div className="mb-4 rounded-[2px] border border-stamp/40 bg-stamp-wash/50 p-4">
+        <div className="mb-5 rounded-2xl border border-stamp/20 bg-stamp-wash/60 p-4 sm:p-5">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[2px] border border-stamp/35 bg-card text-stamp">
+            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-card text-stamp-text">
               <BellAlertIcon className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
@@ -758,19 +758,19 @@ export default function BenefitsDisplayClient({
                 Turn on benefit expiration reminders
               </h2>
               <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                You have <span className="font-mono font-semibold text-stamp-text tabular-nums">{expiringReminderBenefitCount}</span> benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next <span className="font-mono tabular-nums">{reminderWindowDays}</span> day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
+                You have <span className="font-semibold text-stamp-text tabular-nums">{expiringReminderBenefitCount}</span> benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next <span className="font-medium text-foreground tabular-nums">{reminderWindowDays}</span> day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   href="/settings/notifications#notifyBenefitExpiration"
-                  className="tensegrity-btn-primary !min-h-8 !px-3.5 !py-1 !text-xs"
+                  className="btn-primary !min-h-8 !px-3.5 !py-1 !text-xs"
                 >
                   Enable reminders
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsReminderPromptDismissed(true)}
-                  className="tensegrity-btn-secondary !min-h-8 !px-3.5 !py-1 !text-xs"
+                  className="btn-secondary !min-h-8 !px-3.5 !py-1 !text-xs"
                 >
                   Dismiss
                 </button>
@@ -779,7 +779,7 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setIsReminderPromptDismissed(true)}
-              className="rounded-[2px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="cursor-pointer rounded-lg p-1 text-muted-foreground transition-colors hover:bg-card/80 hover:text-foreground"
               aria-label="Dismiss reminder prompt"
             >
               <XMarkIcon className="h-4 w-4" aria-hidden="true" />
@@ -788,60 +788,58 @@ export default function BenefitsDisplayClient({
         </div>
       )}
 
-      {/* Equilibrium Verdict Strip */}
-      <div className="mb-4 overflow-hidden rounded-[2px] border border-border bg-border">
-        <div className="grid grid-cols-2 gap-px lg:grid-cols-4">
-          {(() => {
-            const fmt = (n: number) =>
-              `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-            const netRoi = displayedUsedValue - displayedAnnualFees;
-            return [
-              {
-                label: 'Claimed YTD',
-                value: fmt(displayedUsedValue),
-                detail: 'Recorded as used this year',
-                tone: 'text-visa',
-              },
-              {
-                label: 'Remaining',
-                value: fmt(displayedUnusedValue),
-                detail: 'Open in current cycles',
-                tone: 'text-foreground',
-              },
-              {
-                label: 'Annual Fees',
-                value: fmt(displayedAnnualFees),
-                detail: 'Tracked annual card load',
-                tone: 'text-foreground',
-              },
-              {
-                label: 'Net ROI',
-                value: `${netRoi >= 0 ? '+' : '\u2212'}${fmt(netRoi)}`,
-                detail: `${fmt(displayedUsedValue)} claimed vs ${fmt(displayedAnnualFees)} fees`,
-                tone: netRoi > 0 ? 'text-visa' : 'text-foreground',
-              },
-            ].map((metric) => (
-              <div key={metric.label} className="bg-card px-4 py-3.5">
-                <p className="field-label">{metric.label}</p>
-                <p className={`font-display mt-1 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${metric.tone}`}>
-                  {metric.value}
-                </p>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {metric.detail}
-                </p>
-              </div>
-            ));
-          })()}
-        </div>
+      {/* KPI Summary Strip */}
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(() => {
+          const fmt = (n: number) =>
+            `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          const netRoi = displayedUsedValue - displayedAnnualFees;
+          return [
+            {
+              label: 'Claimed YTD',
+              value: fmt(displayedUsedValue),
+              detail: 'Recorded as used this year',
+              tone: 'text-visa',
+            },
+            {
+              label: 'Remaining',
+              value: fmt(displayedUnusedValue),
+              detail: 'Open in current cycles',
+              tone: 'text-foreground',
+            },
+            {
+              label: 'Annual Fees',
+              value: fmt(displayedAnnualFees),
+              detail: 'Tracked annual card load',
+              tone: 'text-foreground',
+            },
+            {
+              label: 'Net ROI',
+              value: `${netRoi >= 0 ? '+' : '\u2212'}${fmt(netRoi)}`,
+              detail: `${fmt(displayedUsedValue)} claimed vs ${fmt(displayedAnnualFees)} fees`,
+              tone: netRoi > 0 ? 'text-visa' : 'text-foreground',
+            },
+          ].map((metric) => (
+            <div key={metric.label} className="surface-card px-4 py-4 sm:px-5">
+              <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
+              <p className={`mt-1.5 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${metric.tone}`}>
+                {metric.value}
+              </p>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                {metric.detail}
+              </p>
+            </div>
+          ));
+        })()}
       </div>
 
       {/* Card-level ROI breakdown (collapsible) */}
       {cardLevelRoiLive.length > 0 && (
-        <div className="tensegrity-panel mb-4 overflow-hidden">
+        <div className="surface-card mb-5 overflow-hidden">
           <button
             type="button"
             onClick={() => setShowRoiBreakdown(prev => !prev)}
-            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-secondary/50 sm:px-5"
             aria-expanded={showRoiBreakdown}
             aria-controls="roi-by-card-list"
           >
@@ -854,11 +852,11 @@ export default function BenefitsDisplayClient({
             />
           </button>
           {showRoiBreakdown && (
-            <ul id="roi-by-card-list" className="divide-y divide-border border-t border-border" role="region" aria-label="ROI by card breakdown">
+            <ul id="roi-by-card-list" className="divide-y divide-border/80 border-t border-border" role="region" aria-label="ROI by card breakdown">
               {cardLevelRoiLive.map((row) => (
-                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm sm:px-5">
                   <span className="truncate font-medium text-foreground">{row.cardDisplayName}</span>
-                  <div className="flex items-center gap-4 font-mono text-xs tabular-nums sm:text-[13px]">
+                  <div className="flex items-center gap-4 text-xs tabular-nums sm:text-[13px]">
                     <span className="text-muted-foreground">
                       ${row.claimedValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} claimed
                     </span>
@@ -887,9 +885,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('upcoming')}
-              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
                 activeTab === 'upcoming'
-                  ? 'border-foreground text-foreground'
+                  ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -898,9 +896,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('completed')}
-              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
                 activeTab === 'completed'
-                  ? 'border-foreground text-foreground'
+                  ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -910,9 +908,9 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={() => setActiveTab('scheduled')}
-                className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
+                className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
                   activeTab === 'scheduled'
-                    ? 'border-foreground text-foreground'
+                    ? 'border-foreground font-semibold text-foreground'
                     : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
                 }`}
               >
@@ -922,9 +920,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('ignored')}
-              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
                 activeTab === 'ignored'
-                  ? 'border-foreground text-foreground'
+                  ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -933,14 +931,14 @@ export default function BenefitsDisplayClient({
           </nav>
         </div>
 
-        <div className="mb-2 inline-flex self-start rounded-[2px] border border-border bg-muted p-0.5 sm:mb-1.5 sm:self-auto" role="group" aria-label="Group benefits">
+        <div className="mb-2 inline-flex self-start items-center gap-1 rounded-xl bg-secondary p-1 sm:mb-1.5 sm:self-auto" role="group" aria-label="Group benefits">
           <button
             type="button"
             aria-pressed={viewMode === 'card'}
             onClick={setCardView}
-            className={`rounded-[2px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               viewMode === 'card'
-                ? 'bg-card text-foreground'
+                ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -950,9 +948,9 @@ export default function BenefitsDisplayClient({
             type="button"
             aria-pressed={viewMode === 'category'}
             onClick={setCategoryView}
-            className={`rounded-[2px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               viewMode === 'category'
-                ? 'bg-card text-foreground'
+                ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -962,7 +960,7 @@ export default function BenefitsDisplayClient({
       </div>
 
       {/* Search & Filters */}
-      <div className="tensegrity-panel mb-5 space-y-3 p-3">
+      <div className="surface-card mb-5 space-y-3 p-3.5">
         <div className="flex flex-col gap-2 lg:flex-row">
           <div className="relative flex-1">
             <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -971,7 +969,7 @@ export default function BenefitsDisplayClient({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search benefits, cards, categories..."
-              className="h-10 w-full rounded-[2px] border border-input bg-background pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-background pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -981,7 +979,7 @@ export default function BenefitsDisplayClient({
               aria-label="Sort benefits"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as typeof sortMode)}
-              className="h-10 rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              className="h-10 rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
             >
               <option value="expires">Expires soon</option>
               <option value="value">Highest value</option>
@@ -993,7 +991,7 @@ export default function BenefitsDisplayClient({
               aria-label="Filter by frequency"
               value={filterFrequency}
               onChange={(e) => setFilterFrequency(e.target.value as BenefitDashboardFrequency)}
-              className="h-10 rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              className="h-10 rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
             >
               <option value="ALL">All cycles</option>
               <option value="WEEKLY">Weekly</option>
@@ -1005,10 +1003,10 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setFreeNightOnly((value) => !value)}
-              className={`inline-flex h-10 items-center justify-center rounded-[2px] border px-3 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
                 freeNightOnly
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
+                  ? 'border-brand/30 bg-brand-wash text-brand'
+                  : 'border-border bg-card text-foreground hover:bg-secondary'
               }`}
               aria-pressed={freeNightOnly}
             >
@@ -1017,17 +1015,17 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[2px] border px-3.5 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
                 showFilters || hasActiveFilters
-                  ? 'border-foreground/60 bg-accent text-foreground'
-                  : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
+                  ? 'border-brand/30 bg-brand-wash text-brand'
+                  : 'border-border bg-card text-foreground hover:bg-secondary'
               }`}
             >
               <FunnelIcon className="h-4 w-4" />
               Filters
               {hasActiveFilters && (
-                <span className="inline-flex items-center justify-center rounded-[2px] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary-foreground">
-                  on
+                <span className="inline-flex items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-brand-foreground">
+                  On
                 </span>
               )}
             </button>
@@ -1035,7 +1033,7 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex h-10 items-center justify-center rounded-[2px] border border-transparent px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
+                className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 title="Clear filters"
               >
                 <XMarkIcon className="h-4 w-4" />
@@ -1044,7 +1042,7 @@ export default function BenefitsDisplayClient({
           </div>
         </div>
         {showFilters && (
-          <div className="grid gap-3 rounded-[2px] border border-border bg-muted/40 p-3 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-xl border border-border bg-secondary/60 p-3.5 sm:grid-cols-2">
             <div>
               <label htmlFor="filter-category" className="field-label mb-1.5 block">
                 Category
@@ -1053,7 +1051,7 @@ export default function BenefitsDisplayClient({
                 id="filter-category"
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
-                className="block h-10 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
               >
                 <option value="">All categories</option>
                 {uniqueCategories.map((cat) => (
@@ -1071,7 +1069,7 @@ export default function BenefitsDisplayClient({
                 id="filter-card"
                 value={filterCardId}
                 onChange={(e) => setFilterCardId(e.target.value)}
-                className="block h-10 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
               >
                 <option value="">All cards</option>
                 {uniqueCards.map((card) => (
@@ -1099,7 +1097,7 @@ export default function BenefitsDisplayClient({
         )}
         {activeTab === 'scheduled' && (
           <section>
-            <div className="mb-4 rounded-[2px] border border-border bg-card px-4 py-3">
+            <div className="mb-4 rounded-xl border border-border bg-secondary/60 px-4 py-3">
               <p className="text-sm text-muted-foreground">
                 These benefits are scheduled to start in the future. They will appear in &quot;Upcoming&quot; once their start date arrives.
               </p>
@@ -1109,7 +1107,7 @@ export default function BenefitsDisplayClient({
         )}
         {activeTab === 'ignored' && (
           <section>
-            <div className="mb-4 rounded-[2px] border border-border bg-card px-4 py-3">
+            <div className="mb-4 rounded-xl border border-border bg-secondary/60 px-4 py-3">
               <p className="text-sm text-muted-foreground">
                 These benefits are excluded from tracking and totals. Choose a different tracking mode on a benefit to restore it.
               </p>

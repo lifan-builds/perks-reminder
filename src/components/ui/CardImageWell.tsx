@@ -14,87 +14,53 @@ interface CardImageWellProps {
   unoptimized?: boolean;
 }
 
-interface IssuerPlateTheme {
-  plateBg: string;
-  monogram: string;
-  code: string;
+interface IssuerCardTheme {
+  surface: string;
+  label: string;
 }
 
-function getIssuerPlateTheme(issuer?: string | null): IssuerPlateTheme {
+function getIssuerCardTheme(issuer?: string | null, cardName?: string): IssuerCardTheme {
   const normalized = (issuer ?? "").trim().toLowerCase();
+  const normalizedName = (cardName ?? "").trim().toLowerCase();
   if (normalized.includes("american express") || normalized.includes("amex")) {
-    return {
-      plateBg: "bg-[#15171b]",
-      monogram: "AMEX",
-      code: "AXP",
-    };
+    if (normalizedName.includes("gold")) {
+      return { surface: "bg-[#8E7138]", label: "American Express" };
+    }
+    if (normalizedName.includes("platinum")) {
+      return { surface: "bg-[#4A5568]", label: "American Express" };
+    }
+    if (normalizedName.includes("green")) {
+      return { surface: "bg-[#2E6B52]", label: "American Express" };
+    }
+    return { surface: "bg-[#2C4A7C]", label: "American Express" };
   }
   if (normalized.includes("chase")) {
-    return {
-      plateBg: "bg-[#14161a]",
-      monogram: "CHASE",
-      code: "JPM",
-    };
+    return { surface: "bg-[#1D3557]", label: "Chase" };
   }
   if (normalized.includes("capital one")) {
-    return {
-      plateBg: "bg-[#191618]",
-      monogram: "C1",
-      code: "COF",
-    };
+    return { surface: "bg-[#2E3440]", label: "Capital One" };
   }
   if (normalized.includes("citi")) {
-    return {
-      plateBg: "bg-[#14181b]",
-      monogram: "CITI",
-      code: "CTI",
-    };
+    return { surface: "bg-[#1B5E8A]", label: "Citi" };
   }
   if (normalized.includes("bilt")) {
-    return {
-      plateBg: "bg-[#101012]",
-      monogram: "BILT",
-      code: "BLT",
-    };
+    return { surface: "bg-[#1E1E22]", label: "Bilt" };
   }
   if (normalized.includes("bank of america")) {
-    return {
-      plateBg: "bg-[#1a1516]",
-      monogram: "BOFA",
-      code: "BAC",
-    };
+    return { surface: "bg-[#7A2E3A]", label: "Bank of America" };
   }
   if (normalized.includes("wells fargo")) {
-    return {
-      plateBg: "bg-[#1b1715]",
-      monogram: "WF",
-      code: "WFC",
-    };
+    return { surface: "bg-[#6E3B2B]", label: "Wells Fargo" };
   }
   if (normalized.includes("u.s. bank") || normalized.includes("us bank")) {
-    return {
-      plateBg: "bg-[#15161c]",
-      monogram: "USB",
-      code: "USB",
-    };
+    return { surface: "bg-[#243B6B]", label: "U.S. Bank" };
   }
   if (normalized.includes("barclays")) {
-    return {
-      plateBg: "bg-[#14191a]",
-      monogram: "BARC",
-      code: "BCS",
-    };
+    return { surface: "bg-[#1F5673]", label: "Barclays" };
   }
-  const fallbackMonogram = (issuer ?? "CARD")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "CR";
   return {
-    plateBg: "bg-[#1c1c20]",
-    monogram: fallbackMonogram,
-    code: fallbackMonogram.slice(0, 3),
+    surface: "bg-[#37352F]",
+    label: issuer?.trim() || "Card",
   };
 }
 
@@ -104,55 +70,43 @@ export default function CardImageWell({
   lastFourDigits,
   className,
 }: CardImageWellProps) {
-  const plate = getIssuerPlateTheme(issuer);
+  const theme = getIssuerCardTheme(issuer, alt);
 
   return (
     <div
       role="img"
       aria-label={alt}
       className={cn(
-        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-[2px] border border-border bg-muted/60 p-3",
-        className
+        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl bg-secondary p-3",
+        className,
       )}
     >
       <div
         className={cn(
-          "relative flex h-full w-full max-w-[232px] flex-col justify-between overflow-hidden rounded-[2px] border border-white/15 p-3 text-[#f2f1ed] transition-colors duration-150 group-hover:border-white/30",
-          plate.plateBg
+          "relative flex h-full w-full max-w-[232px] flex-col justify-between overflow-hidden rounded-[10px] p-3.5 text-white",
+          theme.surface,
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-          <span className="inline-flex items-center rounded-[2px] border border-white/20 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-[#f2f1ed]">
-            {plate.monogram}
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[11px] font-medium text-white/80">
+            {theme.label}
           </span>
-          <div className="flex items-center gap-2">
-            {lastFourDigits ? (
-              <span className="font-mono text-[10px] font-medium tracking-[0.12em] tabular-nums text-white/75">
-                ••••{lastFourDigits}
-              </span>
-            ) : (
-              <span className="font-mono text-[10px] tracking-[0.16em] text-white/45">
-                {plate.code}
+          <div className="flex shrink-0 items-center gap-2">
+            {lastFourDigits && (
+              <span className="text-[11px] font-medium tabular-nums text-white/85">
+                •••• {lastFourDigits}
               </span>
             )}
             <span
-              className="flex h-3.5 w-5 flex-col justify-center rounded-[2px] border border-white/25 bg-white/[0.05] px-0.5"
+              className="h-3.5 w-5 rounded-[3px] border border-white/30 bg-white/15"
               aria-hidden="true"
-            >
-              <span className="h-px w-full bg-white/25" />
-            </span>
+            />
           </div>
         </div>
-        <div className="min-w-0 pt-2">
-          {issuer && (
-            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-white/55">
-              {issuer}
-            </p>
-          )}
-          <p className="mt-0.5 truncate text-xs font-semibold leading-tight text-[#f2f1ed]">
-            {alt}
-          </p>
-        </div>
+
+        <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-white">
+          {alt}
+        </p>
       </div>
     </div>
   );
