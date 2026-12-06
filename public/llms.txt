@@ -1,17 +1,32 @@
 # Perks Reminder
 
-> Open-source credit card benefits ledger built for AI agents and humans. Tracks recurring statement credits, reset windows, P1/P2 household wallets, and annual-fee ROI across Local (`ledger.json` + stdio MCP/CLI) and Web — with zero bank logins.
+> Open-source credit card benefits memory built for AI agents and humans. Tracks recurring statement credits, reset windows, P1/P2 household wallets, and annual-fee ROI across Remote Streamable HTTP MCP (OAuth 2.1 + Bearer PAT) and Local (`ledger.json` + stdio MCP/CLI) — with zero bank logins.
 
 ## Primary Agent Docs
 
-- [Agent Onboarding Runbook](https://www.perks-reminder.com/onboarding.md): Step-by-step setup flow for installing `perks-reminder`, browser-approved Web sign-in/sign-up (`perks-reminder auth login`), and one-shot wallet ingestion (`ingest_benefit_status`).
-- [Static Card & Benefit Catalog JSON](https://www.perks-reminder.com/catalog.json): Full ETag-cacheable catalog of supported credit cards, benefits, lifecycle metadata (`sunsetAfter`, `upcomingChanges`), and usage guides (Apache-2.0, zero auth).
+- [Agent Onboarding Runbook](https://www.perks-reminder.com/onboarding.md): Step-by-step setup flow for cloud personal agents (Remote MCP via OAuth 2.1) and local agents (`perks-reminder` CLI/MCP, browser-approved Web sync, and one-shot `ingest_benefit_status`).
+- [Remote MCP Server Card](https://www.perks-reminder.com/.well-known/mcp/server-card.json): Machine-readable capability manifest covering both Streamable HTTP (`/mcp`) and stdio (`npx -y perks-reminder mcp`) transports.
+- [OpenAPI 3.1 Spec](https://www.perks-reminder.com/openapi.json): REST API specification for Consumer Muse Custom Connectors and ChatGPT Actions (`/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`, `/api/ledger/export`, `/api/ledger/import`).
+- [Static Card & Benefit Catalog JSON](https://www.perks-reminder.com/catalog.json): Full ETag-cacheable catalog of 45 U.S. credit cards, 166 statement credits, lifecycle metadata (`sunsetAfter`, `upcomingChanges`), and 34 usage guides (Apache-2.0, zero auth).
 - [Agent Skill Specification (SKILL.md)](https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/SKILL.md): Portable skill covering all 14 MCP tools, single-call write discipline, statement reconciliation, and `.ics` calendar export.
 - [Tool & CLI Cheatsheet](https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/references/tool-cheatsheet.md): Exact parameter schemas, error codes, and CLI subcommands.
 
+## Remote Streamable HTTP MCP (Cloud Personal Agents)
+
+Works natively with **ChatGPT / OpenAI Dots**, **Meta Muse**, **Google Tasks in Gemini**, **Claude.ai**, **Codex**, and **Cursor** — every change stays live-synced with the user's Perks Reminder Web account:
+
+- MCP Endpoint (Streamable HTTP, stateless, all 14 tools): `https://www.perks-reminder.com/mcp`
+- OAuth 2.1 Protected Resource Metadata (RFC 9728): `https://www.perks-reminder.com/.well-known/oauth-protected-resource`
+- OAuth 2.1 Authorization Server Metadata (RFC 8414): `https://www.perks-reminder.com/.well-known/oauth-authorization-server`
+- Dynamic Client Registration (RFC 7591): `POST https://www.perks-reminder.com/api/oauth/register`
+- Browser Login / Sign-Up & Consent (PKCE S256): `https://www.perks-reminder.com/oauth/authorize`
+- Token Exchange & Refresh Rotation: `POST https://www.perks-reminder.com/api/oauth/token`
+- Token Revocation (RFC 7009): `POST https://www.perks-reminder.com/api/oauth/revoke`
+- Alternative Auth (Custom Connectors): `Authorization: Bearer pr_pat_...` created at `https://www.perks-reminder.com/settings/agents`
+
 ## Local CLI & Stdio MCP
 
-- Package: `perks-reminder` (npm, Apache-2.0) backed by `@perks-reminder/core`
+- Package: `perks-reminder` (npm, Apache-2.0, self-contained bundle)
 - Start stdio MCP server: `npx -y perks-reminder mcp`
 - Core CLI commands:
   - `perks-reminder auth login` — Browser-approved sign-in or sign-up (issues scoped Personal Access Token, never asks for passwords in chat)
@@ -23,10 +38,11 @@
   - `perks-reminder ics` — Export RFC 5545 calendar reminders with posting-lag buffers
   - `perks-reminder catalog refresh` — Refresh ETag-cached local catalog from `/catalog.json`
 
-## Web Sync & Token Endpoints
+## Web Sync, REST API & Token Endpoints
 
-- Device-browser auth: `POST /api/auth/cli/start`, `POST /api/auth/cli/poll`, `GET /api/auth/cli/me`, `POST /api/auth/cli/logout`
+- Consumer REST API (OAuth 2.1 Bearer or PAT): `GET /api/v1/wallet`, `POST /api/v1/ingest`, `POST /api/v1/undo`
+- Lossless ledger v2.0 sync (Bearer OAuth/PAT or browser session): `GET /api/ledger/export`, `POST /api/ledger/import`
+- Device-browser CLI auth: `POST /api/auth/cli/start`, `POST /api/auth/cli/poll`, `GET /api/auth/cli/me`, `POST /api/auth/cli/logout`
 - Browser approval page: `https://www.perks-reminder.com/auth/cli`
-- Lossless ledger v2.0 sync (Bearer PAT `Authorization: Bearer pr_pat_...` or browser session): `GET /api/ledger/export`, `POST /api/ledger/import`
-- Web Agent Settings & Token Revocation: `https://www.perks-reminder.com/settings/agents`
+- Web Agent Settings & Revocation: `https://www.perks-reminder.com/settings/agents`
 - Source repository: `https://github.com/lifan-builds/perks-reminder`

@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { resolveRequestUser } from '@/lib/cli-auth';
+import { resolveRemoteMcpAuth } from '@/lib/oauth';
 import { prisma } from '@/lib/prisma';
 import {
   importUserLedgerV2,
@@ -41,7 +42,10 @@ function isBlobLike(value: unknown): value is Blob & { name?: string } {
 }
 
 export async function POST(request: Request) {
-  const authUser = await resolveRequestUser(request, { requiredScope: 'ledger:write' });
+  const hasBearer = Boolean(request.headers.get('authorization')?.trim());
+  const authUser = hasBearer
+    ? await resolveRemoteMcpAuth(request, { requiredScope: 'ledger:write' })
+    : await resolveRequestUser(request, { requiredScope: 'ledger:write' });
 
   if (!authUser) {
     return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });

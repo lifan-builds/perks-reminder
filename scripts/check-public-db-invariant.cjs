@@ -19,6 +19,7 @@ const publicSurfaceFiles = [
   'src/lib/agent-onboarding-prompt.ts',
   'public/onboarding.md',
   'public/llms.txt',
+  'public/openapi.json',
   'public/.well-known/mcp/server-card.json',
   'src/app/privacy/page.tsx',
   'src/app/terms/page.tsx',

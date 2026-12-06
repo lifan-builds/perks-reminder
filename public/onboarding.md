@@ -11,7 +11,21 @@
 
 ---
 
-## Step 1 — Check or Install `perks-reminder` (Local MCP / CLI)
+## Step 1 — Connect Remote MCP (Cloud Agents) or Local MCP/CLI
+
+### Path A — Cloud Personal Agents (ChatGPT / OpenAI Dots, Meta Muse, Google Tasks in Gemini, Claude.ai)
+
+If you are running in the cloud without a local filesystem:
+
+1. **Remote Streamable HTTP MCP (recommended — all 14 tools, live-synced with Web):**
+   - Connect to `https://www.perks-reminder.com/mcp`.
+   - On first call, `/mcp` returns `401` with RFC 9728 `WWW-Authenticate` pointing to `https://www.perks-reminder.com/.well-known/oauth-protected-resource` (with RFC 8414 metadata, RFC 7591 Dynamic Client Registration, and PKCE `S256`).
+   - Guide the user through the browser login/sign-up consent screen at `https://www.perks-reminder.com/oauth/authorize` (supports Google, GitHub, or Email sign-in/sign-up). Once approved, every MCP read and write is immediately live-synced with their Perks Reminder Web account — skip straight to **Step 3**!
+2. **Custom Connectors / REST + OpenAPI (e.g., Consumer Muse Custom Connector or ChatGPT Actions):**
+   - Load `https://www.perks-reminder.com/openapi.json` (`GET /api/v1/wallet`, `POST /api/v1/ingest`, `POST /api/v1/undo`).
+   - Authenticate via OAuth 2.1 **or** ask the user to generate a Personal Access Token (`pr_pat_...`) at `https://www.perks-reminder.com/settings/agents` and store it in their agent's Secure Credentials Store (`Authorization: Bearer pr_pat_...`). Never ask for their account password in chat.
+
+### Path B — Local Agents & Coding Harnesses (Claude Code, Codex, Gemini CLI, Antigravity, Devin, Cursor, OpenClaw)
 
 1. Check if Perks Reminder MCP tools (`get_wallet_summary`, `ingest_benefit_status`) are already connected in this session, **or** check if the CLI is installed locally:
    ```bash

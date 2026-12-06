@@ -49,6 +49,9 @@ model User {
   globalBenefitCategoryRepairOccurrences GlobalBenefitCategoryRepairOccurrence[] @relation("CategoryRepairOccurrenceOwner")
   personalAccessTokens                   PersonalAccessToken[]
   cliAuthSessions                        CliAuthSession[]
+  ledgerState                            UserLedgerState?
+  oauthAuthorizationCodes                OAuthAuthorizationCode[]
+  oauthTokens                            OAuthToken[]
 }
 
 model Account {
@@ -640,6 +643,75 @@ model CliAuthSession {
 
   @@index([status, expiresAt])
   @@index([userId, createdAt])
+}
+
+model UserLedgerState {
+  userId    String   @id
+  revision  Int      @default(0)
+  auditLog  Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OAuthClient {
+  id                      String                   @id @default(cuid())
+  clientId                String                   @unique
+  clientName              String
+  clientSecretHash        String?
+  redirectUris            String[]
+  grantTypes              String[]                 @default(["authorization_code", "refresh_token"])
+  responseTypes           String[]                 @default(["code"])
+  tokenEndpointAuthMethod String                   @default("none")
+  scope                   String                   @default("mcp:tools ledger:read ledger:write")
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  authorizationCodes      OAuthAuthorizationCode[]
+  tokens                  OAuthToken[]
+
+  @@index([createdAt])
+}
+
+model OAuthAuthorizationCode {
+  id                  String      @id @default(cuid())
+  codeHash            String      @unique
+  clientId            String
+  userId              String
+  redirectUri         String
+  codeChallenge       String
+  codeChallengeMethod String      @default("S256")
+  scope               String
+  resource            String?
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime    @default(now())
+  client              OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, expiresAt])
+  @@index([userId, createdAt])
+}
+
+model OAuthToken {
+  id               String      @id @default(cuid())
+  clientId         String
+  userId           String
+  accessTokenHash  String      @unique
+  accessTokenPrefix String
+  refreshTokenHash String?     @unique
+  scope            String
+  resource         String?
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime?
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime    @default(now())
+  client           OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([userId, createdAt])
+  @@index([clientId, userId])
 }
 
 enum CliAuthStatus {

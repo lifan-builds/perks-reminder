@@ -16,7 +16,7 @@ Track credit card perks, recurring statement credits, P1/P2 household cards, and
 Both modes share the exact same 14 MCP tools and `ledger.json` v2.0 format:
 
 - **Perks Reminder Local**: Headless stdio MCP (`perks-reminder mcp`) and CLI (`perks-reminder ...`) backed by a local JSON ledger (default `~/.perks-reminder/ledger.json`; override via `--ledger <path>` or `PERKS_REMINDER_LEDGER`). Uses a bundled card catalog refreshed via ETag from `https://www.perks-reminder.com/catalog.json`.
-- **Perks Reminder Web**: Remote MCP over Streamable HTTP (`https://www.perks-reminder.com/mcp`) or CLI browser-approved sync (`perks-reminder auth login`, `pull`, `push`), synced with the web dashboard, Audit Log + 1-click Undo, and optional email/`.ics` reminders.
+- **Perks Reminder Web (Remote MCP & REST Sync)**: Remote Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` secured with OAuth 2.1 PKCE (`/.well-known/oauth-protected-resource`, dynamic client registration, browser login/sign-up at `/oauth/authorize`) or a Personal Access Token (`Authorization: Bearer pr_pat_...` from `/settings/agents`), plus REST/OpenAPI at `https://www.perks-reminder.com/openapi.json` (`/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`) for Consumer Muse Custom Connectors and ChatGPT/Dots, and CLI sync (`perks-reminder auth login`, `pull`, `push`). Every change stays live-synced with the Web dashboard, Audit Log + 1-click Undo, and email/`.ics` reminders.
 
 Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw):
 

@@ -1,0 +1,793 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Perks Reminder API",
+    "version": "0.1.0",
+    "summary": "Credit card perks, statement credits, and annual-fee ROI ledger API for Claude Custom Connectors and ChatGPT Actions.",
+    "description": "Cloud-agent REST API and ledger portability endpoints for Perks Reminder. Supports OAuth 2.1 (Authorization Code + PKCE S256) and Bearer Personal Access Tokens. For native MCP clients, connect via Streamable HTTP at https://www.perks-reminder.com/mcp. Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder).",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.en.html"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://www.perks-reminder.com",
+      "description": "Perks Reminder Production"
+    }
+  ],
+  "paths": {
+    "/api/v1/wallet": {
+      "get": {
+        "operationId": "getWalletSummary",
+        "summary": "Get wallet summary, active credits, annual-fee ROI, and expiring queue",
+        "description": "Returns materialized current-cycle benefits, claimed vs remaining USD totals, annual-fee ROI, household P1/P2 summary, and expiring deadlines. Returns onboarding guidance if the wallet is empty.",
+        "security": [
+          { "OAuth2": ["ledger:read"] },
+          { "BearerAuth": [] }
+        ],
+        "parameters": [
+          {
+            "name": "expiringWithinDays",
+            "in": "query",
+            "required": false,
+            "description": "Filter open credits expiring within this many UTC days (non-negative integer, e.g. 7, 14, 30).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "playerLabel",
+            "in": "query",
+            "required": false,
+            "description": "Filter by household player label (e.g. P1, P2).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cardId",
+            "in": "query",
+            "required": false,
+            "description": "Filter to a single physical wallet card ID.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Which active benefit statuses to return (default open).",
+            "schema": {
+              "type": "string",
+              "enum": ["open", "completed", "ignored", "all"],
+              "default": "open"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Materialized wallet summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token (includes RFC 9728 WWW-Authenticate header).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested cardId was not found in the user's wallet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingest": {
+      "post": {
+        "operationId": "ingestBenefitStatus",
+        "summary": "Ingest structured cards, benefit usage, tracking modes, and statement credits in one atomic write",
+        "description": "Deterministic, idempotent, single-auditId batch write that matches existing wallet cards without duplicating (optionally creating missing cards), updates benefit usage or tracking modes, reconciles statement lines/text via SHA-256 dedupe, and flags ambiguous or unresolved entries without aborting valid updates.",
+        "security": [
+          { "OAuth2": ["ledger:write"] },
+          { "BearerAuth": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestBenefitStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ingestion receipt with created/matched cards, updated benefits, reconciliation results, disambiguation items, and updated wallet totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestBenefitStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error in request payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token with ledger:write scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Optimistic concurrency revision conflict (CONFLICT_REVISION) or ambiguity error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload exceeds the 2 MiB limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/undo": {
+      "post": {
+        "operationId": "undoOrListAuditEntries",
+        "summary": "List recent audit entries or undo a previous write by auditId",
+        "description": "When auditId is provided, atomically reverts that mutation by restoring its pre-mutation snapshot and recording a compensating audit entry. When auditId is omitted, returns the most recent audit log entries.",
+        "security": [
+          { "OAuth2": ["ledger:write"] },
+          { "BearerAuth": [] }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoAuditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Undo receipt (when auditId was provided) or list of recent audit entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/UndoAuditResponse" },
+                    { "$ref": "#/components/schemas/AuditLogListResponse" }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token with ledger:write scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Audit entry not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrent revision conflict while applying undo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/export": {
+      "get": {
+        "operationId": "exportLedgerV2",
+        "summary": "Export full canonical ledger.json v2.0 snapshot",
+        "description": "Losslessly exports all wallet cards, timeline events, custom benefits, materialized benefit statuses, tracking preferences, and statement credit claims in canonical LedgerDocumentV2 format.",
+        "security": [
+          { "OAuth2": ["ledger:read"] },
+          { "BearerAuth": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical LedgerDocumentV2 JSON document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerDocumentV2"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/import": {
+      "post": {
+        "operationId": "importLedgerV2",
+        "summary": "Import a canonical ledger.json v2.0 document (merge or replace)",
+        "description": "Imports a LedgerDocumentV2 JSON document into the authenticated user's Web wallet using either merge (default) or replace mode.",
+        "security": [
+          { "OAuth2": ["ledger:write"] },
+          { "BearerAuth": [] }
+        ],
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "Import strategy: merge (default) preserves existing records; replace atomically replaces the wallet.",
+            "schema": {
+              "type": "string",
+              "enum": ["merge", "replace"],
+              "default": "merge"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  { "$ref": "#/components/schemas/LedgerDocumentV2" },
+                  {
+                    "type": "object",
+                    "required": ["document"],
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": ["merge", "replace"]
+                      },
+                      "document": {
+                        "$ref": "#/components/schemas/LedgerDocumentV2"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import summary counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string" },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "mode": { "type": "string", "enum": ["merge", "replace"] },
+                        "cardsCreated": { "type": "integer" },
+                        "cardsUpdated": { "type": "integer" },
+                        "eventsCreated": { "type": "integer" },
+                        "customBenefitsUpserted": { "type": "integer" },
+                        "benefitStatusesUpserted": { "type": "integer" },
+                        "trackingPreferencesUpserted": { "type": "integer" },
+                        "statementClaimsUpserted": { "type": "integer" },
+                        "skippedUnknownCatalogKeys": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ledger.json v2.0 payload or mode.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload exceeds the 5 MiB upload limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog.json": {
+      "get": {
+        "operationId": "getPublicCatalog",
+        "summary": "Fetch the public static credit card and benefit catalog",
+        "description": "Unauthenticated static JSON catalog of supported credit cards, immutable cardCatalogKey and benefitCatalogKey identifiers, benefit amounts, frequencies, usage guides, and lifecycle metadata.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public Perks Reminder card and benefit catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": { "type": "string" },
+                    "catalogVersion": { "type": "string" },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "catalogKey": { "type": "string" },
+                          "name": { "type": "string" },
+                          "issuer": { "type": "string" },
+                          "annualFee": { "type": "number" },
+                          "benefits": {
+                            "type": "array",
+                            "items": { "type": "object" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "description": "OAuth 2.1 Authorization Code + PKCE S256 for Claude Custom Connectors and ChatGPT Actions.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://www.perks-reminder.com/oauth/authorize",
+            "tokenUrl": "https://www.perks-reminder.com/api/oauth/token",
+            "refreshUrl": "https://www.perks-reminder.com/api/oauth/token",
+            "scopes": {
+              "mcp:tools": "Invoke Remote MCP tools",
+              "ledger:read": "Read wallet summary and export ledger v2.0",
+              "ledger:write": "Ingest updates, undo audit entries, and import ledger v2.0"
+            }
+          }
+        }
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "OAuth 2.1 access token (pr_oat_...) or Personal Access Token (pr_pat_...)",
+        "description": "Pass a Bearer OAuth access token or a Personal Access Token created in /settings/agents."
+      }
+    },
+    "schemas": {
+      "OAuthErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" },
+          "error_description": { "type": "string" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "expectedRevision": { "type": "integer" },
+              "actualRevision": { "type": "integer" },
+              "details": { "type": "object" }
+            }
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "WalletSummaryResponse": {
+        "type": "object",
+        "required": ["revision", "generatedAt", "isEmpty", "totals", "players", "cards", "benefitStatuses", "expiringQueue"],
+        "properties": {
+          "revision": { "type": "integer", "minimum": 0 },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "isEmpty": { "type": "boolean" },
+          "onboarding": {
+            "type": "object",
+            "properties": {
+              "message": { "type": "string" },
+              "recommendedTool": { "type": "string" },
+              "shorthandExamples": { "type": "array", "items": { "type": "string" } },
+              "tip": { "type": "string" }
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "claimedUsd": { "type": "number" },
+              "remainingUsd": { "type": "number" },
+              "annualFeesUsd": { "type": "number" },
+              "netRoiUsd": { "type": "number" }
+            }
+          },
+          "players": { "type": "object" },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "cardCatalogKey": { "type": "string" },
+                "name": { "type": "string" },
+                "displayName": { "type": "string" },
+                "issuer": { "type": "string" },
+                "nickname": { "type": ["string", "null"] },
+                "playerLabel": { "type": ["string", "null"] },
+                "lastFourDigits": { "type": ["string", "null"] },
+                "openedDate": { "type": ["string", "null"] },
+                "lifecycleStatus": { "type": "string", "enum": ["ACTIVE", "CLOSED", "PRODUCT_CHANGED"] },
+                "annualFeeAmount": { "type": "number" },
+                "annualFeeDueDate": { "type": ["string", "null"] },
+                "needsOpenedDate": { "type": "boolean" }
+              }
+            }
+          },
+          "benefitStatuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "creditCardId": { "type": ["string", "null"] },
+                "cardDisplayName": { "type": ["string", "null"] },
+                "benefitCatalogKey": { "type": ["string", "null"] },
+                "customBenefitId": { "type": ["string", "null"] },
+                "description": { "type": "string" },
+                "category": { "type": "string" },
+                "frequency": { "type": "string", "enum": ["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "ONE_TIME"] },
+                "maxAmount": { "type": "number" },
+                "usedAmount": { "type": "number" },
+                "remainingAmount": { "type": "number" },
+                "isCompleted": { "type": "boolean" },
+                "isNotUsable": { "type": "boolean" },
+                "trackingMode": { "type": "string", "enum": ["TRACK", "AUTO_CLAIM", "IGNORE"] },
+                "cycleStartDate": { "type": "string", "format": "date-time" },
+                "cycleEndDate": { "type": "string", "format": "date-time" },
+                "daysUntilCycleEnd": { "type": "integer" },
+                "safeByDate": { "type": "string" }
+              }
+            }
+          },
+          "expiringQueue": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "creditCardId": { "type": ["string", "null"] },
+                "cardDisplayName": { "type": ["string", "null"] },
+                "description": { "type": "string" },
+                "remainingAmount": { "type": "number" },
+                "daysUntilCycleEnd": { "type": "integer" },
+                "safeByDate": { "type": "string" },
+                "slowPosting": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      },
+      "IngestBenefitItem": {
+        "type": "object",
+        "properties": {
+          "benefitStatusId": { "type": "string", "description": "Exact materialized benefit status ID." },
+          "benefit": { "type": "string", "description": "Natural benefit name or query (e.g. Uber Cash, Saks, Annual Travel Credit)." },
+          "benefitCatalogKey": { "type": "string", "description": "Immutable catalog benefit key (benefit:...)." },
+          "status": {
+            "type": "string",
+            "enum": ["completed", "unused", "not_usable"],
+            "description": "Direct cycle status."
+          },
+          "usedAmount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Absolute used USD amount in the current cycle."
+          },
+          "trackingMode": {
+            "type": "string",
+            "enum": ["TRACK", "AUTO_CLAIM", "IGNORE"],
+            "description": "Cycle-independent tracking preference."
+          }
+        }
+      },
+      "IngestCardItem": {
+        "type": "object",
+        "properties": {
+          "cardId": { "type": "string", "description": "Optional existing wallet card ID." },
+          "card": { "type": "string", "description": "Shorthand, card name, nickname, or digits (e.g. Amex Plat, vx, 10001)." },
+          "cardCatalogKey": { "type": "string", "description": "Optional immutable catalog key (e.g. card:venture-x)." },
+          "nickname": { "type": "string" },
+          "playerLabel": { "type": "string", "description": "Household player label (e.g. P1, P2)." },
+          "lastFourDigits": { "type": "string", "description": "Card last 4 digits (or 4-5 digits for Amex)." },
+          "openedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Card opened date (YYYY-MM-DD)." },
+          "benefits": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IngestBenefitItem" }
+          }
+        }
+      },
+      "IngestStatementLineInput": {
+        "type": "object",
+        "required": ["description", "amount"],
+        "properties": {
+          "postedDate": { "type": ["string", "null"], "description": "Optional UTC posting date (YYYY-MM-DD)." },
+          "description": { "type": "string", "minLength": 1 },
+          "amount": { "type": "number", "exclusiveMinimum": 0, "description": "Positive USD credit amount." },
+          "cardDigitsHint": { "type": ["string", "null"] },
+          "cardMemberHint": { "type": ["string", "null"] },
+          "cardProductHint": { "type": ["string", "null"] }
+        }
+      },
+      "IngestBenefitStatusRequest": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IngestCardItem" }
+          },
+          "statementText": {
+            "type": "string",
+            "description": "Optional raw CSV, TSV, or statement text to reconcile."
+          },
+          "statementLines": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/IngestStatementLineInput" }
+          },
+          "createMissingCards": {
+            "type": "boolean",
+            "default": true
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "IngestBenefitStatusResponse": {
+        "type": "object",
+        "required": [
+          "applied",
+          "replayed",
+          "auditId",
+          "revision",
+          "cardsCreated",
+          "cardsMatched",
+          "benefitsUpdated",
+          "trackingModesUpdated",
+          "needsDisambiguation",
+          "unresolved",
+          "walletTotals"
+        ],
+        "properties": {
+          "applied": { "type": "boolean" },
+          "replayed": { "type": "boolean" },
+          "auditId": { "type": ["string", "null"] },
+          "revision": { "type": "integer" },
+          "cardsCreated": { "type": "array", "items": { "type": "object" } },
+          "cardsMatched": { "type": "array", "items": { "type": "object" } },
+          "benefitsUpdated": { "type": "array", "items": { "type": "object" } },
+          "trackingModesUpdated": { "type": "array", "items": { "type": "object" } },
+          "statementReconciliation": { "type": "object" },
+          "needsDisambiguation": { "type": "array", "items": { "type": "object" } },
+          "unresolved": { "type": "array", "items": { "type": "object" } },
+          "walletTotals": {
+            "type": "object",
+            "properties": {
+              "cardCount": { "type": "integer" },
+              "claimedUsd": { "type": "number" },
+              "remainingUsd": { "type": "number" },
+              "annualFeesUsd": { "type": "number" },
+              "netRoiUsd": { "type": "number" },
+              "expiringWithin30DaysCount": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "UndoAuditRequest": {
+        "type": "object",
+        "properties": {
+          "auditId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Audit entry ID (aud_...) to revert. Omit to list recent audit entries."
+          },
+          "listRecentLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 10,
+            "description": "Number of recent audit entries to return when auditId is omitted."
+          }
+        }
+      },
+      "UndoAuditResponse": {
+        "type": "object",
+        "required": ["undoneAuditId", "compensatingAuditId", "revision", "alreadyUndone", "restoredSummary"],
+        "properties": {
+          "undoneAuditId": { "type": "string" },
+          "compensatingAuditId": { "type": "string" },
+          "revision": { "type": "integer" },
+          "alreadyUndone": { "type": "boolean" },
+          "restoredSummary": { "type": "string" }
+        }
+      },
+      "AuditLogListResponse": {
+        "type": "object",
+        "required": ["entries"],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "createdAt": { "type": "string", "format": "date-time" },
+                "actor": { "type": "string", "enum": ["human", "agent", "cron"] },
+                "clientName": { "type": "string" },
+                "toolName": { "type": "string" },
+                "summary": { "type": "string" },
+                "targetType": { "type": "string" },
+                "targetIds": { "type": "array", "items": { "type": "string" } },
+                "undoneByAuditId": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      },
+      "LedgerDocumentV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "revision",
+          "updatedAt",
+          "catalogVersion",
+          "cards",
+          "customBenefits",
+          "benefitStatuses",
+          "trackingPreferences",
+          "statementClaims",
+          "auditLog"
+        ],
+        "properties": {
+          "schemaVersion": { "type": "string", "const": "2.0" },
+          "revision": { "type": "integer", "minimum": 0 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "catalogVersion": { "type": "string" },
+          "cards": { "type": "array", "items": { "type": "object" } },
+          "customBenefits": { "type": "array", "items": { "type": "object" } },
+          "benefitStatuses": { "type": "array", "items": { "type": "object" } },
+          "trackingPreferences": { "type": "array", "items": { "type": "object" } },
+          "statementClaims": { "type": "array", "items": { "type": "object" } },
+          "auditLog": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    }
+  }
+}

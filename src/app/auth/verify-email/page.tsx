@@ -14,6 +14,7 @@ function VerifyEmailContent() {
   const signInHref = buildAuthPathWithCallback('/auth/signin', callbackUrl);
   const signUpHref = buildAuthPathWithCallback('/auth/signup', callbackUrl);
   const returningToCliAuth = callbackUrl.startsWith('/auth/cli');
+  const returningToOAuth = callbackUrl.startsWith('/oauth/authorize');
   const [verification, setVerification] = useState<{
     token: string;
     status: 'success' | 'error';
@@ -83,13 +84,19 @@ function VerifyEmailContent() {
               {message}
               {returningToCliAuth
                 ? ' Sign in below to return and approve CLI access.'
-                : ''}
+                : returningToOAuth
+                  ? ' Sign in below to finish connecting your AI assistant.'
+                  : ''}
             </p>
             <Link
               href={signInHref}
-              className="inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
+              className="btn-brand px-6 py-3"
             >
-              {returningToCliAuth ? 'Sign In & Continue to CLI Approval' : 'Sign In'}
+              {returningToCliAuth
+                ? 'Sign In & Continue to CLI Approval'
+                : returningToOAuth
+                  ? 'Sign In & Continue to Agent Authorization'
+                  : 'Sign In'}
             </Link>
           </div>
         )}

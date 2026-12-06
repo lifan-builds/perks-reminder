@@ -5,7 +5,7 @@
     "name": "perks-reminder",
     "title": "Perks Reminder",
     "version": "0.1.0",
-    "description": "Open-source credit card perks ledger for AI agents and humans. Tracks recurring statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Local (ledger.json + stdio MCP/CLI) and optional Web sync — without bank logins.",
+    "description": "Open-source credit card perks memory for AI agents and humans. Tracks recurring statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Remote Streamable HTTP MCP (OAuth 2.1 + Bearer PAT) and Local stdio MCP/CLI — without bank logins.",
     "attribution": "Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)"
   },
   "homepage": "https://www.perks-reminder.com",
@@ -28,9 +28,35 @@
       "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json"
     }
   },
+  "remoteTransport": {
+    "type": "streamable-http",
+    "url": "https://www.perks-reminder.com/mcp",
+    "stateless": true,
+    "authentication": {
+      "types": ["oauth2_pkce", "bearer_pat"],
+      "protectedResourceMetadata": "https://www.perks-reminder.com/.well-known/oauth-protected-resource",
+      "authorizationServerMetadata": "https://www.perks-reminder.com/.well-known/oauth-authorization-server",
+      "authorizationEndpoint": "https://www.perks-reminder.com/oauth/authorize",
+      "tokenEndpoint": "https://www.perks-reminder.com/api/oauth/token",
+      "registrationEndpoint": "https://www.perks-reminder.com/api/oauth/register",
+      "scopes": ["mcp:tools", "ledger:read", "ledger:write"]
+    },
+    "supportedCloudAgents": [
+      "ChatGPT / OpenAI Dots",
+      "Meta Muse",
+      "Google Tasks in Gemini",
+      "Claude.ai"
+    ]
+  },
   "authentication": {
     "localMode": "none",
     "bankCredentialsRequired": false,
+    "remoteOAuth": {
+      "type": "oauth2_pkce",
+      "authorizationEndpoint": "https://www.perks-reminder.com/oauth/authorize",
+      "protectedResourceMetadata": "https://www.perks-reminder.com/.well-known/oauth-protected-resource",
+      "revocationUrl": "https://www.perks-reminder.com/settings/agents"
+    },
     "webSync": {
       "type": "device_code_pat",
       "cliCommand": "perks-reminder auth login",
@@ -49,6 +75,7 @@
     "onboarding": "/onboarding.md",
     "llmsTxt": "/llms.txt",
     "catalog": "/catalog.json",
+    "openapi": "/openapi.json",
     "skill": "https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/SKILL.md",
     "toolCheatsheet": "https://github.com/lifan-builds/perks-reminder/blob/main/skills/perks-reminder/references/tool-cheatsheet.md"
   },
@@ -65,6 +92,11 @@
     },
     {
       "rel": "service-desc",
+      "type": "application/json",
+      "href": "/openapi.json"
+    },
+    {
+      "rel": "catalog",
       "type": "application/json",
       "href": "/catalog.json"
     }

@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useSearchParams } from 'next/navigation';
 import { PERKS_TOOL_NAMES } from '@perks-reminder/core';
 import CliAuthApprovalClient from '@/app/auth/cli/CliAuthApprovalClient';
+import OAuthAuthorizeClient from '@/app/oauth/authorize/OAuthAuthorizeClient';
 import VerifyEmailPage from '@/app/auth/verify-email/page';
 import Navbar from '@/components/Navbar';
 import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
@@ -104,6 +105,66 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
         body: JSON.stringify({ userCode: 'K7MP-4WQX' }),
       }),
     );
+  });
+
+  it('preserves OAuth /oauth/authorize callback URL for cloud agents when signed out and authorizes when signed in', async () => {
+    const callbackUrl =
+      '/oauth/authorize?response_type=code&client_id=pr_cli_dots&redirect_uri=https%3A%2F%2Fchatgpt.com%2Fcb&code_challenge=abc123&code_challenge_method=S256';
+    const consentView = {
+      kind: 'consent' as const,
+      clientId: 'pr_cli_dots',
+      clientName: 'ChatGPT Dots',
+      redirectUri: 'https://chatgpt.com/cb',
+      redirectHost: 'chatgpt.com',
+      codeChallenge: 'abc123',
+      state: 'st_99',
+      scope: 'mcp:tools ledger:read ledger:write',
+      resource: 'https://www.perks-reminder.com/mcp',
+    };
+
+    const { unmount } = render(
+      <OAuthAuthorizeClient
+        view={consentView}
+        signedInUser={null}
+        currentCallbackUrl={callbackUrl}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: /connect chatgpt dots/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sign in to existing account/i })).toHaveAttribute(
+      'href',
+      `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`,
+    );
+    expect(screen.getByRole('link', { name: /create a new account/i })).toHaveAttribute(
+      'href',
+      `/auth/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`,
+    );
+    unmount();
+
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ redirectTo: 'https://chatgpt.com/cb?code=pr_ac_1&state=st_99' }),
+    });
+
+    render(
+      <OAuthAuthorizeClient
+        view={consentView}
+        signedInUser={{ email: 'alice@example.com', name: 'Alice' }}
+        currentCallbackUrl={callbackUrl}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /authorize chatgpt dots/i }));
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/oauth/authorize',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('"clientId":"pr_cli_dots"'),
+        }),
+      );
+    });
   });
 
   it('preserves safe /auth/cli callbackUrl on /auth/verify-email and strips external open redirects', async () => {

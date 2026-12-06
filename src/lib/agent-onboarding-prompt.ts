@@ -6,9 +6,11 @@ export const ONBOARDING_DOC_URL = `${PRIMARY_SITE_URL}/onboarding.md`;
 export const LLMS_TXT_URL = `${PRIMARY_SITE_URL}/llms.txt`;
 export const CATALOG_JSON_URL = `${PRIMARY_SITE_URL}/catalog.json`;
 export const SERVER_CARD_URL = `${PRIMARY_SITE_URL}/.well-known/mcp/server-card.json`;
+export const REMOTE_MCP_URL = `${PRIMARY_SITE_URL}/mcp`;
+export const OPENAPI_SPEC_URL = `${PRIMARY_SITE_URL}/openapi.json`;
 
 export const AGENT_ONBOARDING_PROMPT = `Set up Perks Reminder for me by following ${ONBOARDING_DOC_URL}.
-Install or verify the \`perks-reminder\` Local MCP/CLI, ask whether I want Local-only, Sign in to an existing Perks Reminder Web account, or Sign up for a new Web account (via browser approval — never ask for my password), then ask me for my credit cards and perk statuses and log everything in one step.`;
+Connect the Remote MCP server (${REMOTE_MCP_URL} via browser OAuth sign-in/sign-up) if you're a cloud agent (ChatGPT/Dots, Muse, Gemini Tasks, Claude.ai), or install/verify the \`perks-reminder\` Local MCP/CLI and ask whether I want Local-only, Sign in to an existing Perks Reminder Web account, or Sign up for a new Web account (via browser approval — never ask for my password), then ask me for my credit cards and perk statuses and log everything in one step.`;
 
 export const LOCAL_MCP_SNIPPET = `{
   "mcpServers": {
@@ -37,8 +39,8 @@ claude mcp add perks-reminder -- npx -y perks-reminder mcp
 # Optional: connect Perks Reminder Web via browser approval
 npx -y perks-reminder auth login`;
 
-export const CHATGPT_ONBOARDING_PROMPT = `Read ${ONBOARDING_DOC_URL} and ${CATALOG_JSON_URL}.
-Help me track my credit card statement credits with Perks Reminder. Never ask for bank logins or passwords. Ask me which cards I carry (including any P1/P2 labels or last 4-5 digits) and which credits I already used this cycle, then prepare one structured ingest_benefit_status payload I can apply via \`perks-reminder ingest - --json\` or sync after browser-approved \`npx -y perks-reminder auth login\`.`;
+export const CHATGPT_ONBOARDING_PROMPT = `Connect to Perks Reminder Remote MCP at ${REMOTE_MCP_URL} (OAuth 2.1 sign-in/sign-up, or OpenAPI at ${OPENAPI_SPEC_URL}) and read ${ONBOARDING_DOC_URL}.
+Help me track my credit card statement credits with Perks Reminder. Never ask for bank logins or passwords. Once signed in to my Perks Reminder account, inspect my existing cards with get_wallet_summary, ask which cards or used credits to add or update, and apply everything in one ingest_benefit_status call so my Web dashboard stays synced.`;
 
 export const CODEX_SETUP_SNIPPET = `# Register the 14-tool stdio MCP server in Codex
 codex mcp add perks-reminder -- npx -y perks-reminder mcp

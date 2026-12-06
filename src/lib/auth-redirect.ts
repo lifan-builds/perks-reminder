@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
-const MAX_CALLBACK_URL_LENGTH = 512;
+const MAX_CALLBACK_URL_LENGTH = 2048;
 const DUMMY_ORIGIN = 'https://perks-reminder.invalid';
 
 /**

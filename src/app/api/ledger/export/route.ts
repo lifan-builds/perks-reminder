@@ -3,13 +3,17 @@
 
 import { NextResponse } from 'next/server';
 import { resolveRequestUser } from '@/lib/cli-auth';
+import { resolveRemoteMcpAuth } from '@/lib/oauth';
 import { prisma } from '@/lib/prisma';
 import { exportUserLedgerV2 } from '@/lib/ledger-portability';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  const authUser = await resolveRequestUser(request, { requiredScope: 'ledger:read' });
+  const hasBearer = Boolean(request.headers.get('authorization')?.trim());
+  const authUser = hasBearer
+    ? await resolveRemoteMcpAuth(request, { requiredScope: 'ledger:read' })
+    : await resolveRequestUser(request, { requiredScope: 'ledger:read' });
 
   if (!authUser) {
     return NextResponse.json({ message: 'Not authenticated' }, { status: 401 });

@@ -170,19 +170,19 @@ export const config = {
     { source: '/landing' },
     {
       source:
-        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/).*)',
+        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/|mcp|\\.well-known/).*)',
       has: [{ type: 'cookie', key: '__Secure-next-auth.session-token' }],
       missing: [{ type: 'cookie', key: 'pr_has_session', value: '1' }],
     },
     {
       source:
-        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/).*)',
+        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/|mcp|\\.well-known/).*)',
       has: [{ type: 'cookie', key: 'next-auth.session-token' }],
       missing: [{ type: 'cookie', key: 'pr_has_session', value: '1' }],
     },
     {
       source:
-        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/).*)',
+        '/((?!_next/static|_next/image|favicon\\.png|favicon\\.ico|robots\\.txt|images/|icons/|api/|mcp|\\.well-known/).*)',
       has: [{ type: 'cookie', key: 'pr_has_session' }],
       missing: [
         { type: 'cookie', key: '__Secure-next-auth.session-token' },

@@ -8,8 +8,10 @@ import {
   ArrowPathIcon,
   CheckIcon,
   ClipboardDocumentIcon,
+  CloudIcon,
   CommandLineIcon,
   KeyIcon,
+  PlusIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import PageHeader from '@/components/ui/PageHeader';
@@ -17,6 +19,8 @@ import AgentOnboardingCard from '@/components/home/AgentOnboardingCard';
 import {
   CLI_WEB_SYNC_SNIPPET,
   LOCAL_MCP_SNIPPET,
+  REMOTE_MCP_URL,
+  OPENAPI_SPEC_URL,
 } from '@/lib/agent-onboarding-prompt';
 
 export interface SerializedPersonalAccessToken {
@@ -26,6 +30,18 @@ export interface SerializedPersonalAccessToken {
   scopes: string[];
   lastUsedAt: string | null;
   expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface SerializedOAuthConnection {
+  id: string;
+  clientId: string;
+  clientName: string;
+  tokenPrefix: string;
+  scopes: string[];
+  lastUsedAt: string | null;
+  accessExpiresAt: string;
   revokedAt: string | null;
   createdAt: string;
 }
@@ -100,33 +116,85 @@ function CopyableCodeBlock({
 
 export default function AgentsSettingsClient({
   initialTokens,
+  initialConnections = [],
 }: {
   initialTokens: SerializedPersonalAccessToken[];
+  initialConnections?: SerializedOAuthConnection[];
 }) {
   const [tokens, setTokens] = useState<SerializedPersonalAccessToken[]>(initialTokens);
+  const [connections, setConnections] =
+    useState<SerializedOAuthConnection[]>(initialConnections);
   const [refreshing, setRefreshing] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revokingConnId, setRevokingConnId] = useState<string | null>(null);
+  const [newTokenName, setNewTokenName] = useState('');
+  const [creatingToken, setCreatingToken] = useState(false);
+  const [freshRawToken, setFreshRawToken] = useState<string | null>(null);
+  const [copiedFreshToken, setCopiedFreshToken] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const activeTokens = tokens.filter((t) => !t.revokedAt);
   const revokedTokens = tokens.filter((t) => Boolean(t.revokedAt));
+  const activeConnections = connections.filter((c) => !c.revokedAt);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     setErrorMessage(null);
     try {
-      const res = await fetch('/api/tokens', { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(data.error || 'Could not refresh tokens.');
+      const [patRes, oauthRes] = await Promise.all([
+        fetch('/api/tokens', { cache: 'no-store' }),
+        fetch('/api/oauth/connections', { cache: 'no-store' }),
+      ]);
+      const patData = await patRes.json();
+      const oauthData = await oauthRes.json();
+      if (!patRes.ok) {
+        setErrorMessage(patData.error || 'Could not refresh tokens.');
         return;
       }
-      setTokens(Array.isArray(data.tokens) ? data.tokens : []);
+      setTokens(Array.isArray(patData.tokens) ? patData.tokens : []);
+      if (oauthRes.ok && Array.isArray(oauthData.connections)) {
+        setConnections(oauthData.connections);
+      }
     } catch {
-      setErrorMessage('Network error while refreshing tokens.');
+      setErrorMessage('Network error while refreshing connections.');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleCreateToken = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setCreatingToken(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setFreshRawToken(null);
+    try {
+      const res = await fetch('/api/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newTokenName.trim() || 'Cloud Agent Token' }),
+      });
+      const data = (await res.json()) as {
+        token?: string;
+        record?: SerializedPersonalAccessToken;
+        error?: string;
+      };
+      if (!res.ok || !data.token || !data.record) {
+        setErrorMessage(data.error || 'Could not create token.');
+        return;
+      }
+      setFreshRawToken(data.token);
+      setCopiedFreshToken(false);
+      setTokens((prev) => [data.record!, ...prev]);
+      setNewTokenName('');
+      setStatusMessage(
+        `Created "${data.record.name}". Copy your token now — it will not be shown again.`,
+      );
+    } catch {
+      setErrorMessage('Network error while creating token.');
+    } finally {
+      setCreatingToken(false);
     }
   };
 
@@ -155,16 +223,40 @@ export default function AgentsSettingsClient({
     }
   };
 
+  const handleRevokeConnection = async (connection: SerializedOAuthConnection) => {
+    setRevokingConnId(connection.id);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const res = await fetch(`/api/oauth/connections/${encodeURIComponent(connection.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMessage(data.error || 'Could not revoke cloud agent connection.');
+        return;
+      }
+      const revokedAtIso = new Date().toISOString();
+      setConnections((prev) =>
+        prev.map((item) =>
+          item.id === connection.id ? { ...item, revokedAt: revokedAtIso } : item,
+        ),
+      );
+      setStatusMessage(`Disconnected "${connection.clientName}" (${connection.tokenPrefix}…).`);
+    } catch {
+      setErrorMessage('Network error while disconnecting cloud agent.');
+    } finally {
+      setRevokingConnId(null);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Agents & CLI"
-        description="Connect AI assistants and the local CLI via browser approval, and revoke Personal Access Tokens anytime."
+        description="Connect cloud AI agents via Remote MCP (OAuth 2.1) or local CLI tools via browser approval, and revoke access anytime."
       >
-        <Link
-          href="/settings"
-          className="btn-secondary min-h-9 px-3.5 text-xs"
-        >
+        <Link href="/settings" className="btn-secondary min-h-9 px-3.5 text-xs">
           Back to Settings
         </Link>
       </PageHeader>
@@ -175,6 +267,16 @@ export default function AgentsSettingsClient({
         </section>
 
         <section className="grid gap-4 md:grid-cols-2">
+          <CopyableCodeBlock
+            title="Remote MCP Server (Cloud Agents)"
+            description="Paste into ChatGPT / Dots, Claude.ai, Meta Muse, or Google Tasks in Gemini. Signs you in with OAuth 2.1 automatically."
+            code={REMOTE_MCP_URL}
+          />
+          <CopyableCodeBlock
+            title="OpenAPI Spec (Custom Connectors)"
+            description="Use with Consumer Muse Custom Connectors or ChatGPT Actions using OAuth 2.1 or a Personal Access Token below."
+            code={OPENAPI_SPEC_URL}
+          />
           <CopyableCodeBlock
             title="CLI Web Sync"
             description="Sign in via browser approval, then pull or push your lossless ledger v2.0."
@@ -187,22 +289,23 @@ export default function AgentsSettingsClient({
           />
         </section>
 
+        {/* Connected Cloud Agents (OAuth 2.1) */}
         <section className="surface-card p-5 sm:p-6">
           <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-                <KeyIcon className="h-4 w-4" aria-hidden="true" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-wash text-brand">
+                <CloudIcon className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
-                  Personal Access Tokens
+                  Connected Cloud Agents (OAuth 2.1)
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  Tokens issued through{' '}
+                  Cloud assistants authorized via{' '}
                   <code className="whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
-                    perks-reminder auth login
+                    {REMOTE_MCP_URL}
                   </code>
-                  . Revoking a token immediately blocks CLI sync access.
+                  . Every update stays live-synced with your dashboard.
                 </p>
               </div>
             </div>
@@ -220,6 +323,143 @@ export default function AgentsSettingsClient({
               Refresh
             </button>
           </div>
+
+          <div className="mt-4">
+            {activeConnections.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-secondary/35 px-4 py-5 text-center text-xs leading-5 text-muted-foreground">
+                No cloud agents connected yet. Add{' '}
+                <code className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
+                  {REMOTE_MCP_URL}
+                </code>{' '}
+                in ChatGPT / Dots, Claude, Muse, or Gemini to connect with one-click OAuth login.
+              </p>
+            ) : (
+              <ul
+                role="list"
+                className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+              >
+                {activeConnections.map((conn) => (
+                  <li
+                    key={conn.id}
+                    className="flex flex-col gap-3 p-4 transition-colors hover:bg-secondary/35 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{conn.clientName}</span>
+                        <code className="rounded-md bg-secondary px-2 py-0.5 font-mono text-xs tabular-nums text-foreground">
+                          {conn.tokenPrefix}…
+                        </code>
+                        {conn.scopes.map((scope) => (
+                          <span
+                            key={scope}
+                            className="rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground"
+                          >
+                            {scope}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
+                        Connected {formatDate(conn.createdAt)} · Last used{' '}
+                        {formatDate(conn.lastUsedAt)}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={revokingConnId === conn.id}
+                      onClick={() => handleRevokeConnection(conn)}
+                      className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {revokingConnId === conn.id ? 'Disconnecting...' : 'Disconnect'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* Personal Access Tokens (CLI + Muse Custom Connectors) */}
+        <section className="surface-card p-5 sm:p-6">
+          <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                <KeyIcon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">
+                  Personal Access Tokens
+                </h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Works with{' '}
+                  <code className="whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+                    perks-reminder auth login
+                  </code>
+                  , Remote MCP, and Consumer Muse Custom Connectors (Bearer auth).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleCreateToken}
+            className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
+          >
+            <input
+              type="text"
+              value={newTokenName}
+              onChange={(e) => setNewTokenName(e.target.value)}
+              placeholder="Token name (e.g., Meta Muse, ChatGPT Dot, Laptop CLI)"
+              maxLength={80}
+              className="h-10 flex-1 rounded-xl border border-input bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
+            />
+            <button
+              type="submit"
+              disabled={creatingToken}
+              className="btn-brand h-10 shrink-0 cursor-pointer px-4 text-sm"
+            >
+              <PlusIcon className="h-4 w-4" aria-hidden="true" />
+              {creatingToken ? 'Creating...' : 'Create token'}
+            </button>
+          </form>
+
+          {freshRawToken && (
+            <div className="mt-4 rounded-xl border border-visa/35 bg-visa-wash p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-visa">
+                  Copy your new Personal Access Token (shown once):
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(freshRawToken);
+                      setCopiedFreshToken(true);
+                    } catch {
+                      setCopiedFreshToken(false);
+                    }
+                  }}
+                  className="btn-secondary !min-h-7 cursor-pointer !gap-1.5 !px-2.5 !py-0.5 !text-xs"
+                >
+                  {copiedFreshToken ? (
+                    <>
+                      <CheckIcon className="h-3.5 w-3.5 text-visa" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <ClipboardDocumentIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy token
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre className="mt-2 overflow-x-auto rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground">
+                {freshRawToken}
+              </pre>
+            </div>
+          )}
 
           {statusMessage && (
             <div
@@ -246,22 +486,25 @@ export default function AgentsSettingsClient({
 
             {activeTokens.length === 0 ? (
               <div className="mt-3 rounded-xl border border-dashed border-border bg-secondary/35 p-7 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-card text-muted-foreground border border-border">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground">
                   <CommandLineIcon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <p className="mt-3 text-sm font-medium text-foreground">
                   No active CLI or agent tokens yet
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Run{' '}
+                  Create a token above for cloud custom connectors, or run{' '}
                   <code className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-foreground">
                     npx -y perks-reminder auth login
                   </code>{' '}
-                  in your terminal and approve the browser link to issue a scoped token.
+                  in your terminal.
                 </p>
               </div>
             ) : (
-              <ul role="list" className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              <ul
+                role="list"
+                className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+              >
                 {activeTokens.map((token) => (
                   <li
                     key={token.id}
