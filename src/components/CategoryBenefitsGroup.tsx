@@ -64,8 +64,8 @@ export default function CategoryBenefitsGroup({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-      <div className="flex flex-col gap-3 border-b border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div className="tensegrity-panel overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
@@ -76,20 +76,39 @@ export default function CategoryBenefitsGroup({
             className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}`}
             aria-hidden="true"
           />
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground">
             <CategoryIcon category={iconCategory ?? category} className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-foreground sm:text-base">
+            <h3 className="truncate text-sm font-semibold text-foreground sm:text-[0.95rem]">
               {category}
             </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground tabular">
-              {benefits.length} {benefits.length === 1 ? 'benefit' : 'benefits'}
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              <span className="font-mono tabular-nums">{benefits.length}</span>{' '}
+              {benefits.length === 1 ? 'benefit' : 'benefits'}
               {' · '}
-              <span className="font-medium text-foreground">{formatMoney(groupSummary.remainingValue)} remaining</span>
-              {groupSummary.claimedValue > 0 && ` · ${formatMoney(groupSummary.claimedValue)} claimed`}
+              <span className="font-mono font-medium text-foreground tabular-nums">
+                {formatMoney(groupSummary.remainingValue)}
+              </span>{' '}
+              remaining
+              {groupSummary.claimedValue > 0 && (
+                <>
+                  {' · '}
+                  <span className="font-mono tabular-nums text-visa">
+                    {formatMoney(groupSummary.claimedValue)}
+                  </span>{' '}
+                  claimed
+                </>
+              )}
               {groupSummary.partialCount > 0 && ` · ${groupSummary.partialCount} partial`}
-              {groupSummary.soonestDueDate && ` · due ${formatDate(groupSummary.soonestDueDate)}`}
+              {groupSummary.soonestDueDate && (
+                <>
+                  {' · due '}
+                  <span className="font-mono tabular-nums">
+                    {formatDate(groupSummary.soonestDueDate)}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </button>
@@ -99,10 +118,10 @@ export default function CategoryBenefitsGroup({
             type="button"
             onClick={handleBatchComplete}
             disabled={isPending}
-            className={`inline-flex min-h-9 w-full shrink-0 items-center justify-center rounded-lg border px-3.5 text-xs font-semibold transition-colors sm:w-auto ${
+            className={`inline-flex min-h-8 w-full shrink-0 items-center justify-center rounded-[2px] border px-3 text-xs font-semibold transition-colors sm:w-auto ${
               isPending
                 ? 'cursor-not-allowed border-border bg-muted text-muted-foreground'
-                : 'border-visa/30 bg-visa-wash text-visa hover:bg-visa hover:text-white dark:hover:text-background'
+                : 'border-visa/40 bg-visa-wash text-visa hover:bg-visa hover:text-white dark:hover:text-background'
             }`}
           >
             {isPending ? 'Completing...' : `Complete All (${completableBenefits.length})`}

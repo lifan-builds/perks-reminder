@@ -169,8 +169,10 @@ describe('BenefitsDisplayClient', () => {
       />
     );
 
-    expect(screen.getByText('Claimed Benefits')).toBeInTheDocument();
-    expect(screen.getByText('Annual Fee ROI')).toBeInTheDocument();
+    expect(screen.getByText('Claimed YTD')).toBeInTheDocument();
+    expect(screen.getByText('Remaining')).toBeInTheDocument();
+    expect(screen.getByText('Annual Fees')).toBeInTheDocument();
+    expect(screen.getByText('Net ROI')).toBeInTheDocument();
     expect(screen.queryByText('Not Usable')).not.toBeInTheDocument();
     expect(screen.getByText(/\$50\.00 claimed vs \$95\.00 fees/)).toBeInTheDocument();
   });
@@ -358,7 +360,7 @@ describe('BenefitsDisplayClient', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auto claim' }));
 
     expect(screen.getByRole('button', { name: /Claimed \(1\)/i })).toBeInTheDocument();
-    expect(screen.getByText('Claimed Benefits')).toBeInTheDocument();
+    expect(screen.getByText('Claimed YTD')).toBeInTheDocument();
     expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Upcoming \(0\)/i })).toBeInTheDocument();
   });
@@ -376,7 +378,7 @@ describe('BenefitsDisplayClient', () => {
 
     expect(screen.queryByText('Ignore me')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Upcoming \(0\)/i })).toBeInTheDocument();
-    expect(screen.getByText('Upcoming Benefits')).toBeInTheDocument();
+    expect(screen.getByText('Remaining')).toBeInTheDocument();
     expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
   });
 

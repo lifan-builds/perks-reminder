@@ -3,8 +3,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import Link from 'next/link';
 import PageHeader from '@/components/ui/PageHeader';
 
 export default function DataManagementClient() {
@@ -129,148 +128,211 @@ export default function DataManagementClient() {
     }
   };
 
+  const fileInputClass =
+    'block min-h-11 w-full rounded-[2px] border border-input bg-background text-base text-foreground file:mr-4 file:h-full file:cursor-pointer file:border-0 file:border-r file:border-border file:bg-muted file:px-3.5 file:py-2.5 file:font-mono file:text-xs file:font-semibold file:text-foreground hover:file:bg-accent focus:border-stamp focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Data Management"
         description="Export a lossless ledger.json v2.0 for Perks Reminder Local (MCP/CLI), or restore a backup."
-      />
+      >
+        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+          Back to Settings
+        </Link>
+      </PageHeader>
 
-      <div className="mb-6 rounded-lg border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-800/70 dark:bg-gray-800">
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-            Full Ledger v2.0 (Local MCP &amp; Lossless Backup)
+      <div className="space-y-5">
+        <section className="tensegrity-panel p-5 sm:p-6">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-foreground sm:text-lg">
+              Full Ledger v2.0 (Local MCP &amp; Lossless Backup)
+            </h2>
+            <span className="rounded-[2px] border border-visa/35 bg-visa-wash px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-visa">
+              Recommended
+            </span>
+          </div>
+          <p className="mb-4 text-sm leading-6 text-muted-foreground">
+            Exports every card, timeline event, benefit cycle usage status, tracking preference (
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">AUTO_CLAIM</code>{' '}
+            /{' '}
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">IGNORE</code>
+            ), custom benefit, and statement claim in portable{' '}
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
+            v2.0 format — compatible with{' '}
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">perks-reminder import</code>{' '}
+            and Local MCP.
+          </p>
+
+          <div className="mb-6">
+            <a
+              href="/api/ledger/export"
+              download
+              className="tensegrity-btn-primary min-h-10 px-4"
+            >
+              Download Full Ledger (v2.0)
+            </a>
+          </div>
+
+          <div className="border-t border-border pt-5">
+            <h3 className="mb-1.5 text-sm font-semibold text-foreground sm:text-base">
+              Import Full Ledger (v2.0)
+            </h3>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Upload a{' '}
+              <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">ledger.json</code>{' '}
+              v2.0 exported from Perks Reminder Local or Web.
+            </p>
+            <div className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-[2px] border px-3.5 py-2.5 text-sm transition-colors ${
+                    ledgerMode === 'merge'
+                      ? 'border-foreground bg-accent/60 text-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:border-foreground/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ledgerImportMode"
+                    value="merge"
+                    checked={ledgerMode === 'merge'}
+                    onChange={() => setLedgerMode('merge')}
+                    disabled={isImportingLedger || isLedgerPending}
+                    className="accent-primary"
+                  />
+                  <span>Merge into account (preserves existing data)</span>
+                </label>
+                <label
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-[2px] border px-3.5 py-2.5 text-sm transition-colors ${
+                    ledgerMode === 'replace'
+                      ? 'border-stamp bg-stamp-wash/50 text-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:border-foreground/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ledgerImportMode"
+                    value="replace"
+                    checked={ledgerMode === 'replace'}
+                    onChange={() => setLedgerMode('replace')}
+                    disabled={isImportingLedger || isLedgerPending}
+                    className="accent-stamp"
+                  />
+                  <span>Replace entire account</span>
+                </label>
+              </div>
+
+              <input
+                id="ledger-v2-file-input"
+                type="file"
+                accept=".json"
+                onChange={handleLedgerFileChange}
+                disabled={isImportingLedger || isLedgerPending}
+                className={fileInputClass}
+                key={ledgerFile ? 'ledger-selected' : 'no-ledger'}
+              />
+
+              <button
+                type="button"
+                onClick={() => startLedgerTransition(() => handleLedgerImport())}
+                disabled={!ledgerFile || isImportingLedger || isLedgerPending}
+                className={
+                  ledgerMode === 'replace'
+                    ? 'inline-flex min-h-10 items-center justify-center rounded-[2px] border border-stamp bg-stamp px-4 text-sm font-semibold text-stamp-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+                    : 'tensegrity-btn-primary min-h-10 px-4'
+                }
+              >
+                {isLedgerPending || isImportingLedger ? 'Importing...' : `Import Ledger (${ledgerMode})`}
+              </button>
+
+              {ledgerMessage && (
+                <p
+                  role={ledgerError ? 'alert' : 'status'}
+                  className={`rounded-[2px] border px-3.5 py-2.5 text-sm ${
+                    ledgerError
+                      ? 'border-stamp/40 bg-stamp-wash text-stamp'
+                      : 'border-visa/35 bg-visa-wash text-visa'
+                  }`}
+                >
+                  {ledgerMessage}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="tensegrity-panel p-5 sm:p-6">
+          <h2 className="mb-1.5 text-base font-semibold text-foreground">
+            Cards-Only Export (Legacy v1.1)
           </h2>
-          <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
-            Recommended
-          </span>
-        </div>
-        <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
-          Exports every card, timeline event, benefit cycle usage status, tracking preference
-          (<code className="font-mono text-xs">AUTO_CLAIM</code> / <code className="font-mono text-xs">IGNORE</code>),
-          custom benefit, and statement claim in portable <code className="font-mono text-xs">ledger.json</code> v2.0 format — compatible
-          with <code className="font-mono text-xs">perks-reminder import</code> and Local MCP.
-        </p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Download a JSON file containing only your added credit cards and opening dates (excludes benefit usage history and tracking preferences).
+          </p>
+          <a
+            href="/api/user-cards/export"
+            download
+            className="tensegrity-btn-secondary min-h-10 px-4"
+          >
+            Download Cards Only (v1.1)
+          </a>
+        </section>
 
-        <div className="mb-6">
-          <Button asChild>
-            <a href="/api/ledger/export" download>Download Full Ledger (v2.0)</a>
-          </Button>
-        </div>
-
-        <div className="border-t border-gray-200 pt-5 dark:border-gray-700">
-          <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-gray-100">
-            Import Full Ledger (v2.0)
-          </h3>
-          <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
-            Upload a <code className="font-mono text-xs">ledger.json</code> v2.0 exported from Perks Reminder Local or Web.
+        <section className="tensegrity-panel p-5 sm:p-6">
+          <h2 className="mb-1.5 text-base font-semibold text-foreground">
+            Import Cards-Only File (Legacy v1.0 / v1.1)
+          </h2>
+          <p className="mb-4 text-sm leading-6 text-muted-foreground">
+            Upload a previously exported legacy JSON file (
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">perks_reminder_data_*.json</code>{' '}
+            or{' '}
+            <code className="rounded-[2px] border border-border bg-background px-1 py-0.5 font-mono text-xs text-foreground">couponcycle_data_*.json</code>
+            ) to add cards to your account. Existing cards with the same name, issuer, and opening date will be skipped.
           </p>
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-200">
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="ledgerImportMode"
-                  value="merge"
-                  checked={ledgerMode === 'merge'}
-                  onChange={() => setLedgerMode('merge')}
-                  disabled={isImportingLedger || isLedgerPending}
-                />
-                <span>Merge into account (preserves existing data)</span>
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="ledgerImportMode"
-                  value="replace"
-                  checked={ledgerMode === 'replace'}
-                  onChange={() => setLedgerMode('replace')}
-                  disabled={isImportingLedger || isLedgerPending}
-                />
-                <span>Replace entire account</span>
-              </label>
-            </div>
-
-            <Input
-              id="ledger-v2-file-input"
+            <input
+              id="import-file-input"
               type="file"
               accept=".json"
-              onChange={handleLedgerFileChange}
-              disabled={isImportingLedger || isLedgerPending}
-              className="dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900/20 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-900/30"
-              key={ledgerFile ? 'ledger-selected' : 'no-ledger'}
+              onChange={handleFileChange}
+              disabled={isImporting || isPending}
+              className={fileInputClass}
+              key={file ? 'file-selected' : 'no-file'}
             />
-
-            <Button
-              onClick={() => startLedgerTransition(() => handleLedgerImport())}
-              disabled={!ledgerFile || isImportingLedger || isLedgerPending}
+            <button
+              type="button"
+              onClick={() => startTransition(() => handleImport())}
+              disabled={!file || isImporting || isPending}
+              className="tensegrity-btn-secondary min-h-10 px-4"
             >
-              {isLedgerPending || isImportingLedger ? 'Importing...' : `Import Ledger (${ledgerMode})`}
-            </Button>
-
-            {ledgerMessage && (
-              <p className={`text-sm ${ledgerError ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-                {ledgerMessage}
+              {isPending ? 'Processing...' : isImporting ? 'Importing...' : 'Import Legacy File'}
+            </button>
+            {importMessage && (
+              <p
+                role={importErrors.length > 0 || importMessage.toLowerCase().includes('fail') ? 'alert' : 'status'}
+                className={`rounded-[2px] border px-3.5 py-2.5 text-sm ${
+                  importErrors.length > 0 || importMessage.toLowerCase().includes('fail')
+                    ? 'border-stamp/40 bg-stamp-wash text-stamp'
+                    : 'border-visa/35 bg-visa-wash text-visa'
+                }`}
+              >
+                {importMessage}
               </p>
             )}
+            {importErrors.length > 0 && (
+              <div className="rounded-[2px] border border-stamp/40 bg-stamp-wash/60 p-3.5">
+                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-stamp">
+                  Import Errors
+                </h3>
+                <ul className="list-inside list-disc space-y-1 text-sm text-stamp">
+                  {importErrors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
-
-      <div className="mb-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-gray-100">
-          Cards-Only Export (Legacy v1.1)
-        </h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
-          Download a JSON file containing only your added credit cards and opening dates (excludes benefit usage history and tracking preferences).
-        </p>
-        <Button variant="outline" asChild>
-          <a href="/api/user-cards/export" download>Download Cards Only (v1.1)</a>
-        </Button>
-      </div>
-
-      <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-gray-100">
-          Import Cards-Only File (Legacy v1.0 / v1.1)
-        </h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
-          Upload a previously exported legacy JSON file (<code className="font-mono text-xs">perks_reminder_data_*.json</code> or{' '}
-          <code className="font-mono text-xs">couponcycle_data_*.json</code>) to add cards to your account.
-          Existing cards with the same name, issuer, and opening date will be skipped.
-        </p>
-        <div className="space-y-4">
-          <Input
-            id="import-file-input"
-            type="file"
-            accept=".json"
-            onChange={handleFileChange}
-            disabled={isImporting || isPending}
-            className="dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900/20 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-900/30"
-            key={file ? 'file-selected' : 'no-file'}
-          />
-          <Button
-            variant="outline"
-            onClick={() => startTransition(() => handleImport())}
-            disabled={!file || isImporting || isPending}
-          >
-            {isPending ? 'Processing...' : isImporting ? 'Importing...' : 'Import Legacy File'}
-          </Button>
-          {importMessage && (
-            <p className={`text-sm ${importErrors.length > 0 || importMessage.toLowerCase().includes('fail') ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-              {importMessage}
-            </p>
-          )}
-          {importErrors.length > 0 && (
-            <div className="mt-2 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700/50 rounded-md">
-              <h3 className="text-sm font-medium text-red-800 dark:text-red-300 mb-1">Import Errors:</h3>
-              <ul className="list-disc list-inside text-sm text-red-700 dark:text-red-400 space-y-1">
-                {importErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        </section>
       </div>
     </div>
   );

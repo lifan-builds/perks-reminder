@@ -108,20 +108,20 @@ export default function DashboardBenefitRow({
   return (
     <>
       <li
-        className={`group px-4 py-3.5 transition-colors hover:bg-muted/35 sm:px-5 ${
-          isExpiringSoon ? 'bg-stamp-wash/50' : ''
+        className={`group px-4 py-3 transition-colors hover:bg-muted/35 sm:px-5 ${
+          isExpiringSoon ? 'bg-stamp-wash/45' : ''
         }`}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <div
-              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border ${
                 isExpiringSoon
-                  ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                  ? 'border-stamp/40 bg-stamp-wash text-stamp'
                   : 'border-border bg-muted/60 text-muted-foreground'
               }`}
             >
-              <ClockIcon className="h-4 w-4" aria-hidden="true" />
+              <ClockIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold leading-snug text-foreground">
@@ -132,27 +132,28 @@ export default function DashboardBenefitRow({
                   <>
                     <span className="truncate font-medium text-foreground/85">{cardLabel}</span>
                     {card.lastFourDigits && !cardLabel?.includes(card.lastFourDigits) && (
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                         ••••{card.lastFourDigits}
                       </span>
                     )}
                     {resolveCardPlayerLabel(card) && (
-                      <span className="inline-flex shrink-0 items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                      <span className="inline-flex shrink-0 items-center rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
                         {resolveCardPlayerLabel(card)}
                       </span>
                     )}
                   </>
                 ) : (
-                  <span className="font-medium text-primary">Custom Benefit</span>
+                  <span className="font-medium text-foreground">Custom Benefit</span>
                 )}
                 {benefitAmount > 0 && (
                   <>
                     <span className="text-border" aria-hidden="true">·</span>
-                    <span className="font-semibold text-foreground tabular">
+                    <span className="font-mono font-semibold text-foreground tabular-nums">
                       {formatMoney(remainingAmount)}
                       {usedAmount > 0 && (
-                        <span className="font-normal text-muted-foreground">
-                          {' '}left of {formatMoney(benefitAmount)}
+                        <span className="font-sans font-normal text-muted-foreground">
+                          {' '}left of{' '}
+                          <span className="font-mono tabular-nums">{formatMoney(benefitAmount)}</span>
                         </span>
                       )}
                     </span>
@@ -163,12 +164,12 @@ export default function DashboardBenefitRow({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-            <div className="text-left sm:text-right tabular">
-              <p className="text-xs font-semibold text-foreground">
+            <div className="text-left sm:text-right">
+              <p className="font-mono text-xs font-medium text-foreground tabular-nums">
                 Due {formatDate(status.cycleEndDate)}
               </p>
               <p
-                className={`text-xs font-medium ${
+                className={`font-mono text-[11px] font-semibold tabular-nums ${
                   isExpiringSoon || daysLeft <= 7 ? 'text-stamp' : 'text-muted-foreground'
                 }`}
               >
@@ -181,7 +182,7 @@ export default function DashboardBenefitRow({
                 type="button"
                 onClick={handleFullCompletion}
                 disabled={isPending}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="tensegrity-btn-primary !min-h-8 !gap-1 !px-3 !py-1 !text-xs"
               >
                 <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Complete
@@ -191,14 +192,14 @@ export default function DashboardBenefitRow({
                   type="button"
                   onClick={() => setShowPartialModal(true)}
                   disabled={isPending}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="tensegrity-btn-secondary !min-h-8 !px-2.5 !py-1 !text-xs"
                 >
                   Partial
                 </button>
               )}
               <Link
                 href="/benefits"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
                 aria-label="View all benefits"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
@@ -209,11 +210,11 @@ export default function DashboardBenefitRow({
       </li>
 
       {showPartialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-foreground">Add Partial Amount</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="tensegrity-panel w-full max-w-md p-6 shadow-lg">
+            <h3 className="font-display text-lg font-semibold text-foreground">Add Partial Amount</h3>
             <p className="mt-1 text-sm text-muted-foreground">{status.benefit.description}</p>
-            <p className="mt-2 text-xs text-muted-foreground tabular">
+            <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
               Remaining: {formatMoney(remainingAmount)}
             </p>
             <form onSubmit={handlePartialSubmit} className="mt-4">
@@ -221,7 +222,7 @@ export default function DashboardBenefitRow({
                 Amount to add
               </label>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
                   $
                 </span>
                 <input
@@ -233,7 +234,7 @@ export default function DashboardBenefitRow({
                   step="0.01"
                   min="0.01"
                   max={remainingAmount}
-                  className="h-11 w-full rounded-lg border border-input bg-background pl-8 pr-4 text-base text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
+                  className="min-h-11 w-full rounded-[2px] border border-input bg-background pl-8 pr-4 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
                   autoFocus
                 />
               </div>
@@ -245,7 +246,7 @@ export default function DashboardBenefitRow({
                     setPartialAmount('');
                   }}
                   disabled={isPending}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-border bg-background px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                  className="tensegrity-btn-secondary min-h-10 px-4"
                 >
                   Cancel
                 </button>
@@ -257,7 +258,7 @@ export default function DashboardBenefitRow({
                     parseFloat(partialAmount) <= 0 ||
                     parseFloat(partialAmount) > remainingAmount
                   }
-                  className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="tensegrity-btn-primary min-h-10 px-4"
                 >
                   Add
                 </button>

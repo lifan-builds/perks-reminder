@@ -36,17 +36,17 @@ export default function HouseholdPlayerBar({
     return (
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs text-muted-foreground',
+          'flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-3.5 py-2 text-xs text-muted-foreground',
           className
         )}
       >
-        <span className="inline-flex items-center gap-1.5">
-          <UserGroupIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <span className="inline-flex items-center gap-2">
+          <UserGroupIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           <span>Tracking cards for two players? Tag cards as P1 or P2 to keep credits separate.</span>
         </span>
         <Link
           href={manageHref}
-          className="font-semibold text-primary underline-offset-4 hover:underline"
+          className="font-semibold text-foreground underline decoration-border hover:decoration-stamp"
         >
           Set P1 / P2
         </Link>
@@ -61,21 +61,21 @@ export default function HouseholdPlayerBar({
       role="group"
       aria-label="Filter by cardholder"
       className={cn(
-        'flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 shadow-sm shadow-black/[0.02]',
+        'tensegrity-panel flex flex-wrap items-center gap-1.5 px-3 py-2',
         className
       )}
     >
       <span className="mr-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-        <UserGroupIcon className="h-4 w-4" aria-hidden="true" />
+        <UserGroupIcon className="h-3.5 w-3.5" aria-hidden="true" />
         Cardholder
       </span>
       {orderedLabels.map((item) => {
         const isActive = activePlayer.toLowerCase() === item.value.toLowerCase();
         const pillClasses = cn(
-          'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+          'inline-flex min-h-8 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-xs font-semibold transition-colors',
           isActive
             ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-border bg-background text-foreground hover:bg-accent'
+            : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
         );
 
         if (buildHref && !onSelectPlayer) {
@@ -87,7 +87,7 @@ export default function HouseholdPlayerBar({
               className={pillClasses}
             >
               <span>{item.label}</span>
-              <span className="tabular opacity-65">{item.count}</span>
+              <span className="font-mono text-[11px] tabular-nums opacity-75">{item.count}</span>
             </Link>
           );
         }
@@ -101,7 +101,7 @@ export default function HouseholdPlayerBar({
             className={pillClasses}
           >
             <span>{item.label}</span>
-            <span className="tabular opacity-65">{item.count}</span>
+            <span className="font-mono text-[11px] tabular-nums opacity-75">{item.count}</span>
           </button>
         );
       })}

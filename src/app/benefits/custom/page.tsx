@@ -3,9 +3,10 @@
 'use client';
 
 import CategoryIcon from '@/components/ui/CategoryIcon';
+import PageHeader from '@/components/ui/PageHeader';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { ArrowLeftIcon, SparklesIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { createCustomBenefitAction } from '../actions';
 
 const categories = [
@@ -53,43 +54,32 @@ export default function AddCustomBenefitPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <div className="mb-8">
-        <Link 
-          href="/benefits" 
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mb-4"
-        >
-          <ArrowLeftIcon className="h-4 w-4 mr-1" />
+    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 lg:px-8">
+      <PageHeader
+        title="Add Custom Benefit"
+        description="Track your own recurring coupons, discounts, or subscriptions."
+      >
+        <Link href="/benefits" className="tensegrity-btn-secondary min-h-10 px-3.5 text-sm">
+          <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
           Back to Benefits
         </Link>
-        
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary text-primary-foreground rounded-lg">
-            <SparklesIcon className="h-6 w-6 text-white" />
-          </div>
-          <div>
-            <h1 className="font-display text-3xl text-foreground">
-              Add Custom Benefit
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Track your own recurring coupons, discounts, or subscriptions
-            </p>
-          </div>
-        </div>
-      </div>
+      </PageHeader>
 
       {error && (
-        <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <div
+          role="alert"
+          className="mb-5 rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+        >
+          {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="tensegrity-panel space-y-6 p-5 sm:p-6">
           <div>
-            <label 
-              htmlFor="description" 
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+            <label
+              htmlFor="description"
+              className="mb-1.5 block text-sm font-medium text-foreground"
             >
               Benefit Name *
             </label>
@@ -100,165 +90,143 @@ export default function AddCustomBenefitPage() {
               required
               maxLength={200}
               placeholder="e.g., Walmart+ Monthly Delivery Credit, Starbucks Stars Reward"
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
             />
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Enter a descriptive name for your benefit
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Enter a descriptive name for your benefit.
             </p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="mb-1.5 block text-sm font-medium text-foreground">
               Category *
             </label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {categories.map((cat) => (
-                <button
-                  key={cat.value}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.value)}
-                  className={`flex flex-col items-center p-3 rounded-lg border-2 transition-all ${
-                    selectedCategory === cat.value
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                      : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                  }`}
-                >
-                  <CategoryIcon category={cat.value} className="mb-1 h-6 w-6" />
-                  <span className={`text-xs font-medium ${
-                    selectedCategory === cat.value 
-                      ? 'text-blue-600 dark:text-blue-400' 
-                      : 'text-gray-600 dark:text-gray-400'
-                  }`}>
-                    {cat.label}
-                  </span>
-                </button>
-              ))}
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {categories.map((cat) => {
+                const isSelected = selectedCategory === cat.value;
+                return (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedCategory(cat.value)}
+                    className={`flex flex-col items-center rounded-[2px] border p-3 transition-colors ${
+                      isSelected
+                        ? 'border-foreground bg-accent text-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:border-foreground/50 hover:text-foreground'
+                    }`}
+                  >
+                    <CategoryIcon category={cat.value} className="mb-1.5 h-5 w-5" />
+                    <span className="text-xs font-medium">{cat.label}</span>
+                  </button>
+                );
+              })}
             </div>
             <input type="hidden" name="category" value={selectedCategory} required />
           </div>
 
-          <div>
-            <label 
-              htmlFor="maxAmount" 
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
-            >
-              Value ($) *
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
-                $
-              </span>
-              <input
-                type="number"
-                id="maxAmount"
-                name="maxAmount"
-                required
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                className="w-full pl-8 pr-4 py-2.5 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-              />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="maxAmount"
+                className="mb-1.5 block text-sm font-medium text-foreground"
+              >
+                Value ($) *
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+                  $
+                </span>
+                <input
+                  type="number"
+                  id="maxAmount"
+                  name="maxAmount"
+                  required
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  className="min-h-11 w-full rounded-[2px] border border-input bg-background pl-8 pr-4 font-mono text-base tabular-nums text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                The value of this benefit per cycle.
+              </p>
             </div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              The value of this benefit per cycle
-            </p>
+
+            <div>
+              <label
+                htmlFor="startDate"
+                className="mb-1.5 block text-sm font-medium text-foreground"
+              >
+                Start Date
+              </label>
+              <input
+                type="date"
+                id="startDate"
+                name="startDate"
+                defaultValue={getDefaultStartDate()}
+                className="min-h-11 w-full rounded-[2px] border border-input bg-background px-3.5 font-mono text-base tabular-nums text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
+              />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                When this cycle starts (defaults to today).
+              </p>
+            </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="mb-1.5 block text-sm font-medium text-foreground">
               Frequency *
             </label>
-            <div className="space-y-2">
-              {frequencies.map((freq) => (
-                <label
-                  key={freq.value}
-                  className={`flex items-center p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                    selectedFrequency === freq.value
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                      : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="frequency"
-                    value={freq.value}
-                    checked={selectedFrequency === freq.value}
-                    onChange={(e) => setSelectedFrequency(e.target.value)}
-                    className="sr-only"
-                  />
-                  <div className="flex-1">
-                    <span className={`font-medium ${
-                      selectedFrequency === freq.value 
-                        ? 'text-blue-600 dark:text-blue-400' 
-                        : 'text-gray-700 dark:text-gray-300'
-                    }`}>
-                      {freq.label}
-                    </span>
-                    <span className="ml-2 text-sm text-gray-500 dark:text-gray-400">
-                      — {freq.description}
-                    </span>
-                  </div>
-                  <div className={`w-4 h-4 rounded-full border-2 ${
-                    selectedFrequency === freq.value
-                      ? 'border-blue-500 bg-blue-500'
-                      : 'border-gray-300 dark:border-gray-500'
-                  }`}>
-                    {selectedFrequency === freq.value && (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <div className="w-1.5 h-1.5 bg-white rounded-full" />
-                      </div>
-                    )}
-                  </div>
-                </label>
-              ))}
+            <div className="divide-y divide-border overflow-hidden rounded-[2px] border border-border">
+              {frequencies.map((freq) => {
+                const isSelected = selectedFrequency === freq.value;
+                return (
+                  <label
+                    key={freq.value}
+                    className={`flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 transition-colors ${
+                      isSelected ? 'bg-accent/70' : 'bg-background hover:bg-muted/40'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frequency"
+                      value={freq.value}
+                      checked={isSelected}
+                      onChange={(e) => setSelectedFrequency(e.target.value)}
+                      className="sr-only"
+                    />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <span className="font-semibold text-foreground">{freq.label}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">— {freq.description}</span>
+                    </div>
+                    <span
+                      className={`tensegrity-node ${isSelected ? 'tensegrity-node-active' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </label>
+                );
+              })}
             </div>
-          </div>
-
-          <div>
-            <label 
-              htmlFor="startDate" 
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
-            >
-              Start Date
-            </label>
-            <input
-              type="date"
-              id="startDate"
-              name="startDate"
-              defaultValue={getDefaultStartDate()}
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-            />
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              When does this benefit start? Defaults to today.
-            </p>
           </div>
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-3">
+        <div className="flex flex-col-reverse justify-end gap-2.5 sm:flex-row">
           <Link
             href="/benefits"
-            className="px-6 py-2.5 text-center text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="tensegrity-btn-secondary min-h-10 px-5 text-center"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={isPending || !selectedCategory}
-            className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors ${
-              isPending || !selectedCategory ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
+            className="tensegrity-btn-primary min-h-10 px-5"
           >
             {isPending ? (
-              <>
-                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                Creating...
-              </>
+              'Creating...'
             ) : (
               <>
-                <PlusIcon className="h-4 w-4" />
+                <PlusIcon className="h-4 w-4" aria-hidden="true" />
                 Add Benefit
               </>
             )}
@@ -266,15 +234,13 @@ export default function AddCustomBenefitPage() {
         </div>
       </form>
 
-      <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
-        <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-          What are custom benefits?
-        </h3>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Custom benefits let you track recurring discounts, coupons, or subscriptions that aren&apos;t 
-          tied to a specific credit card. Examples include:
+      <div className="mt-6 rounded-[2px] border border-border bg-card p-4">
+        <h2 className="field-label mb-2">What are custom benefits?</h2>
+        <p className="text-sm text-muted-foreground">
+          Custom benefits let you track recurring discounts, coupons, or subscriptions that aren&apos;t
+          tied to a specific credit card:
         </p>
-        <ul className="mt-2 text-sm text-gray-600 dark:text-gray-400 space-y-1">
+        <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
           <li>• Weekly store coupons or loyalty rewards</li>
           <li>• Monthly subscription perks (Walmart+, Amazon Prime benefits)</li>
           <li>• Quarterly membership discounts</li>

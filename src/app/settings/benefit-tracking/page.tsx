@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { Metadata } from 'next';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -66,11 +67,15 @@ export default async function BenefitTrackingSettingsPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Benefit Tracking"
         description="Benefits you have set to claim automatically or ignore entirely."
-      />
+      >
+        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+          Back to Settings
+        </Link>
+      </PageHeader>
       <BenefitTrackingClient preferences={items} />
     </div>
   );

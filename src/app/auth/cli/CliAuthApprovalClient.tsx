@@ -96,17 +96,17 @@ export default function CliAuthApprovalClient({
 
   if (sessionView.kind === 'missing_code') {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-        <div className="document-frame rounded-2xl p-6 sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary">
-            <CommandLineIcon className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+        <div className="tensegrity-panel p-6 sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-border bg-muted/60 text-foreground">
+            <CommandLineIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-center text-2xl font-bold tracking-tight text-foreground">
             Connect CLI or AI Agent
           </h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Enter the 8-character code displayed by{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+            <code className="whitespace-nowrap rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
               perks-reminder auth login
             </code>
             .
@@ -127,12 +127,12 @@ export default function CliAuthApprovalClient({
                 placeholder="ABCD-EFGH"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value.toUpperCase())}
-                className="mt-1.5 block h-12 w-full rounded-lg border border-input bg-background px-3.5 text-center font-mono text-lg font-semibold uppercase tracking-[0.2em] text-foreground shadow-xs placeholder:tracking-normal placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
+                className="mt-1.5 block min-h-12 w-full rounded-[2px] border border-input bg-background px-3.5 text-center font-mono text-lg font-semibold uppercase tracking-[0.2em] text-foreground placeholder:tracking-normal placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30"
               />
             </div>
             <button
               type="submit"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              className="tensegrity-btn-primary min-h-11 w-full px-4"
             >
               Continue
             </button>
@@ -144,21 +144,21 @@ export default function CliAuthApprovalClient({
 
   if (sessionView.kind === 'not_found') {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-        <div className="document-frame rounded-2xl p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-stamp-wash text-stamp">
-            <ExclamationTriangleIcon className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+        <div className="tensegrity-panel p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-stamp/40 bg-stamp-wash text-stamp">
+            <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-foreground">
             Authorization code not found
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             We couldn&apos;t find an active CLI login for{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+            <code className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
               {sessionView.enteredCode}
             </code>
             . Re-run{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+            <code className="whitespace-nowrap rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
               perks-reminder auth login
             </code>{' '}
             in your terminal or check the code and try again.
@@ -166,7 +166,7 @@ export default function CliAuthApprovalClient({
           <div className="mt-6">
             <Link
               href="/auth/cli"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+              className="tensegrity-btn-secondary min-h-10 px-4"
             >
               Enter another code
             </Link>
@@ -184,10 +184,10 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'APPROVED' || effectiveStatus === 'CONSUMED') {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-        <div className="document-frame rounded-2xl p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-visa-wash text-visa">
-            <CheckCircleIcon className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+        <div className="tensegrity-panel p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-visa/35 bg-visa-wash text-visa">
+            <CheckCircleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-foreground">
             Access approved
@@ -196,7 +196,7 @@ export default function CliAuthApprovalClient({
             {approvedPrefix ? (
               <>
                 Issued token{' '}
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                <code className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs tabular-nums text-foreground">
                   {approvedPrefix}…
                 </code>{' '}
                 for <span className="font-semibold text-foreground">{sessionView.clientName}</span>.
@@ -211,16 +211,16 @@ export default function CliAuthApprovalClient({
               </>
             )}
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             <Link
               href="/settings/agents"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              className="tensegrity-btn-primary min-h-10 px-4"
             >
               Manage Agents &amp; Tokens
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+              className="tensegrity-btn-secondary min-h-10 px-4"
             >
               Go to Dashboard
             </Link>
@@ -232,10 +232,10 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'DENIED') {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-        <div className="document-frame rounded-2xl p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <XCircleIcon className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+        <div className="tensegrity-panel p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-stamp/40 bg-stamp-wash text-stamp">
+            <XCircleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-foreground">
             Authorization denied
@@ -252,21 +252,21 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'EXPIRED') {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-        <div className="document-frame rounded-2xl p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-stamp-wash text-stamp">
-            <ExclamationTriangleIcon className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+        <div className="tensegrity-panel p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-stamp/40 bg-stamp-wash text-stamp">
+            <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-foreground">
             Authorization code expired
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             The code{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+            <code className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs tabular-nums text-foreground">
               {sessionView.userCode}
             </code>{' '}
             expired after 10 minutes. Run{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+            <code className="whitespace-nowrap rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
               perks-reminder auth login
             </code>{' '}
             again to start a new login.
@@ -281,11 +281,11 @@ export default function CliAuthApprovalClient({
   const signUpHref = buildAuthPathWithCallback('/auth/signup', cliCallbackUrl);
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 sm:py-14">
-      <div className="document-frame rounded-2xl p-6 sm:p-8">
+    <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 sm:py-14">
+      <div className="tensegrity-panel p-6 sm:p-8">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-muted/60 text-primary">
-            <CommandLineIcon className="h-6 w-6" aria-hidden="true" />
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-border bg-muted/60 text-foreground">
+            <CommandLineIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-tight text-foreground">
             Authorize {sessionView.clientName}
@@ -295,7 +295,7 @@ export default function CliAuthApprovalClient({
           </p>
         </div>
 
-        <div className="mt-5 rounded-xl border border-border bg-muted/50 px-4 py-4 text-center">
+        <div className="mt-5 rounded-[2px] border border-border bg-background px-4 py-4 text-center">
           <p className="field-label">Verification Code</p>
           <p
             data-testid="cli-user-code"
@@ -308,27 +308,27 @@ export default function CliAuthApprovalClient({
         {error && (
           <div
             role="alert"
-            className="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="mt-5 rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-3 text-sm text-stamp"
           >
             {error}
           </div>
         )}
 
         {!signedInUser ? (
-          <div className="mt-6 space-y-3">
+          <div className="mt-6 space-y-2.5">
             <p className="text-center text-sm text-muted-foreground">
               Sign in or create a free Perks Reminder account in your browser — your password never
               enters chat or your terminal.
             </p>
             <Link
               href={signInHref}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              className="tensegrity-btn-primary min-h-11 w-full px-4"
             >
               Sign in to existing account
             </Link>
             <Link
               href={signUpHref}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+              className="tensegrity-btn-secondary min-h-11 w-full px-4"
             >
               Create a new account
             </Link>
@@ -339,25 +339,25 @@ export default function CliAuthApprovalClient({
           </div>
         ) : (
           <div className="mt-6 space-y-5">
-            <div className="rounded-xl border border-border bg-background p-4 text-sm">
+            <div className="rounded-[2px] border border-border bg-background p-4 text-sm">
               <div className="flex items-start gap-3">
                 <ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0 text-visa" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">
                     Signed in as{' '}
-                    <span className="font-semibold break-all">{signedInUser.email}</span>
+                    <span className="font-mono text-xs font-semibold break-all">{signedInUser.email}</span>
                   </p>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="field-label mt-2.5">
                     Requested permissions
                   </p>
-                  <ul className="mt-1.5 space-y-1 text-muted-foreground">
+                  <ul className="mt-1.5 space-y-1 text-xs leading-5 text-muted-foreground">
                     <li>• Read &amp; sync your cards, benefits, and tracking modes</li>
                     <li>
                       • Scopes:{' '}
-                      <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+                      <code className="rounded-[2px] border border-border bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
                         ledger:read
                       </code>{' '}
-                      <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+                      <code className="rounded-[2px] border border-border bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
                         ledger:write
                       </code>
                     </li>
@@ -374,7 +374,7 @@ export default function CliAuthApprovalClient({
                 type="button"
                 disabled={submitting !== null}
                 onClick={() => handleApprove(sessionView.userCode)}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="tensegrity-btn-primary min-h-11 w-full px-4"
               >
                 {submitting === 'approve' ? 'Approving...' : 'Approve Access'}
               </button>
@@ -382,7 +382,7 @@ export default function CliAuthApprovalClient({
                 type="button"
                 disabled={submitting !== null}
                 onClick={() => handleDeny(sessionView.userCode)}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-stamp/40 bg-stamp-wash/60 px-4 text-sm font-semibold text-stamp transition-colors hover:bg-stamp hover:text-stamp-foreground disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting === 'deny' ? 'Denying...' : 'Deny'}
               </button>

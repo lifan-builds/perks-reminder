@@ -55,75 +55,82 @@ export default function NotificationSettingsForm({
   return (
     <div>
       {saveStatus.type && (
-        <div className={`mb-4 p-3 rounded-md ${
-          saveStatus.type === 'success' 
-            ? 'bg-green-50 border border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400'
-            : 'bg-red-50 border border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400'
-        }`}>
-          <div className="flex items-center">
+        <div
+          role={saveStatus.type === 'error' ? 'alert' : 'status'}
+          className={`mb-4 rounded-[2px] border px-4 py-3 text-sm ${
+            saveStatus.type === 'success'
+              ? 'border-visa/35 bg-visa-wash text-visa'
+              : 'border-stamp/40 bg-stamp-wash text-stamp'
+          }`}
+        >
+          <div className="flex items-center gap-2">
             {saveStatus.type === 'success' ? (
-              <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             ) : (
-              <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             )}
-            {saveStatus.message}
+            <span>{saveStatus.message}</span>
           </div>
         </div>
       )}
 
-      <form 
+      <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+        className="tensegrity-panel divide-y divide-border overflow-hidden"
       >
-        <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-        <div className="flex items-start">
-          <div className="flex items-center h-5">
-            <input
-              id="notifyNewBenefit"
-              name="notifyNewBenefit"
-              type="checkbox"
-              defaultChecked={initialSettings.notifyNewBenefit}
-              className="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800"
-            />
+        <div className="p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-5 items-center">
+              <input
+                id="notifyNewBenefit"
+                name="notifyNewBenefit"
+                type="checkbox"
+                defaultChecked={initialSettings.notifyNewBenefit}
+                className="h-4 w-4 rounded-[2px] border-input accent-primary"
+              />
+            </div>
+            <div className="text-sm">
+              <label htmlFor="notifyNewBenefit" className="font-semibold text-foreground">
+                New Benefit Notifications
+              </label>
+              <p className="mt-0.5 text-muted-foreground">
+                Send an email when a new benefit cycle becomes available (e.g., start of month/quarter/year).
+              </p>
+            </div>
           </div>
-          <div className="ml-3 text-sm">
-            <label htmlFor="notifyNewBenefit" className="font-medium text-gray-700 dark:text-gray-100">
-              New Benefit Notifications
-            </label>
-            <p className="text-gray-500 dark:text-gray-400">Send an email when a new benefit cycle becomes available (e.g., start of month/quarter/year).</p>
-          </div>
-        </div>
         </div>
 
-        <div id="notifyBenefitExpiration" className="scroll-mt-24 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-        <div className="flex items-start">
-          <div className="flex items-center h-5">
-            <input
-              id="notifyBenefitExpirationInput"
-              name="notifyBenefitExpiration"
-              type="checkbox"
-              defaultChecked={initialSettings.notifyBenefitExpiration}
-              className="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800"
-            />
+        <div id="notifyBenefitExpiration" className="scroll-mt-24 p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-5 items-center">
+              <input
+                id="notifyBenefitExpirationInput"
+                name="notifyBenefitExpiration"
+                type="checkbox"
+                defaultChecked={initialSettings.notifyBenefitExpiration}
+                className="h-4 w-4 rounded-[2px] border-input accent-primary"
+              />
+            </div>
+            <div className="text-sm">
+              <label htmlFor="notifyBenefitExpirationInput" className="font-semibold text-foreground">
+                Benefit Expiration Reminder
+              </label>
+              <p className="mt-0.5 text-muted-foreground">
+                Send an email reminder before a benefit cycle is about to expire.
+              </p>
+            </div>
           </div>
-          <div className="ml-3 text-sm">
-            <label htmlFor="notifyBenefitExpirationInput" className="font-medium text-gray-700 dark:text-gray-100">
-              Benefit Expiration Reminder
-            </label>
-            <p className="text-gray-500 dark:text-gray-400">Send an email reminder before a benefit cycle is about to expire.</p>
-          </div>
-        </div>
         </div>
 
-        <div>
-          <label htmlFor="notifyExpirationDays" className="block text-sm font-medium text-gray-700 dark:text-gray-100">
+        <div className="p-5">
+          <label htmlFor="notifyExpirationDays" className="block text-sm font-semibold text-foreground">
             Days Before Benefit Expiration to Notify
           </label>
-          <div className="mt-1">
+          <div className="mt-2">
             <input
               type="number"
               id="notifyExpirationDays"
@@ -131,36 +138,21 @@ export default function NotificationSettingsForm({
               min="1"
               defaultValue={initialSettings.notifyExpirationDays}
               required
-              className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm max-w-xs dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-500 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+              className="block min-h-11 w-full max-w-xs rounded-[2px] border border-input bg-background px-3.5 font-mono text-base tabular-nums text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
             />
           </div>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Enter the number of days before the benefit cycle end date to receive the reminder.
           </p>
         </div>
 
-        <div>
+        <div className="bg-muted/25 px-5 py-4">
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex justify-center items-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-offset-gray-800 transition-all duration-200"
+            className="tensegrity-btn-primary min-h-10 px-5"
           >
-            {isPending ? (
-              <div className="flex items-center">
-                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Saving...
-              </div>
-            ) : (
-              <div className="flex items-center">
-                <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                </svg>
-                Save Settings
-              </div>
-            )}
+            {isPending ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </form>

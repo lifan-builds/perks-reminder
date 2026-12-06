@@ -6,6 +6,7 @@ interface CardImageWellProps {
   imageUrl?: string | null;
   alt: string;
   issuer?: string | null;
+  lastFourDigits?: string | null;
   className?: string;
   imageClassName?: string;
   priority?: boolean;
@@ -13,75 +14,75 @@ interface CardImageWellProps {
   unoptimized?: boolean;
 }
 
-interface IssuerTheme {
-  surface: string;
-  accent: string;
+interface IssuerPlateTheme {
+  plateBg: string;
   monogram: string;
+  code: string;
 }
 
-function getIssuerTheme(issuer?: string | null): IssuerTheme {
+function getIssuerPlateTheme(issuer?: string | null): IssuerPlateTheme {
   const normalized = (issuer ?? "").trim().toLowerCase();
   if (normalized.includes("american express") || normalized.includes("amex")) {
     return {
-      surface: "from-sky-900 via-blue-900 to-slate-900 text-white",
-      accent: "bg-sky-300/20 text-sky-100 border-sky-200/25",
+      plateBg: "bg-[#15171b]",
       monogram: "AMEX",
+      code: "AXP",
     };
   }
   if (normalized.includes("chase")) {
     return {
-      surface: "from-blue-900 via-indigo-900 to-slate-900 text-white",
-      accent: "bg-blue-300/20 text-blue-100 border-blue-200/25",
+      plateBg: "bg-[#14161a]",
       monogram: "CHASE",
+      code: "JPM",
     };
   }
   if (normalized.includes("capital one")) {
     return {
-      surface: "from-slate-900 via-zinc-900 to-rose-950 text-white",
-      accent: "bg-rose-400/20 text-rose-100 border-rose-300/25",
+      plateBg: "bg-[#191618]",
       monogram: "C1",
+      code: "COF",
     };
   }
   if (normalized.includes("citi")) {
     return {
-      surface: "from-cyan-900 via-sky-900 to-slate-900 text-white",
-      accent: "bg-cyan-300/20 text-cyan-100 border-cyan-200/25",
+      plateBg: "bg-[#14181b]",
       monogram: "CITI",
+      code: "CTI",
     };
   }
   if (normalized.includes("bilt")) {
     return {
-      surface: "from-zinc-900 via-neutral-900 to-black text-white",
-      accent: "bg-white/15 text-zinc-100 border-white/20",
+      plateBg: "bg-[#101012]",
       monogram: "BILT",
+      code: "BLT",
     };
   }
   if (normalized.includes("bank of america")) {
     return {
-      surface: "from-red-900 via-rose-950 to-slate-900 text-white",
-      accent: "bg-red-300/20 text-red-100 border-red-200/25",
+      plateBg: "bg-[#1a1516]",
       monogram: "BOFA",
+      code: "BAC",
     };
   }
   if (normalized.includes("wells fargo")) {
     return {
-      surface: "from-red-900 via-amber-950 to-stone-900 text-white",
-      accent: "bg-amber-300/20 text-amber-100 border-amber-200/25",
+      plateBg: "bg-[#1b1715]",
       monogram: "WF",
+      code: "WFC",
     };
   }
   if (normalized.includes("u.s. bank") || normalized.includes("us bank")) {
     return {
-      surface: "from-indigo-950 via-blue-950 to-slate-900 text-white",
-      accent: "bg-indigo-300/20 text-indigo-100 border-indigo-200/25",
+      plateBg: "bg-[#15161c]",
       monogram: "USB",
+      code: "USB",
     };
   }
   if (normalized.includes("barclays")) {
     return {
-      surface: "from-teal-900 via-cyan-950 to-slate-900 text-white",
-      accent: "bg-teal-300/20 text-teal-100 border-teal-200/25",
+      plateBg: "bg-[#14191a]",
       monogram: "BARC",
+      code: "BCS",
     };
   }
   const fallbackMonogram = (issuer ?? "CARD")
@@ -91,52 +92,64 @@ function getIssuerTheme(issuer?: string | null): IssuerTheme {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "CR";
   return {
-    surface: "from-slate-800 via-slate-900 to-zinc-950 text-white",
-    accent: "bg-white/15 text-slate-100 border-white/20",
+    plateBg: "bg-[#1c1c20]",
     monogram: fallbackMonogram,
+    code: fallbackMonogram.slice(0, 3),
   };
 }
 
 export default function CardImageWell({
   alt,
   issuer,
+  lastFourDigits,
   className,
 }: CardImageWellProps) {
-  const theme = getIssuerTheme(issuer);
+  const plate = getIssuerPlateTheme(issuer);
 
   return (
     <div
       role="img"
       aria-label={alt}
       className={cn(
-        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/40 p-3.5",
+        "relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-[2px] border border-border bg-muted/60 p-3",
         className
       )}
     >
       <div
         className={cn(
-          "relative flex h-full w-full max-w-[228px] flex-col justify-between overflow-hidden rounded-lg border border-white/15 bg-gradient-to-br p-3 shadow-sm transition-transform duration-200 group-hover:scale-[1.01]",
-          theme.surface
+          "relative flex h-full w-full max-w-[232px] flex-col justify-between overflow-hidden rounded-[2px] border border-white/15 p-3 text-[#f2f1ed] transition-colors duration-150 group-hover:border-white/30",
+          plate.plateBg
         )}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider",
-              theme.accent
-            )}
-          >
-            {theme.monogram}
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+          <span className="inline-flex items-center rounded-[2px] border border-white/20 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-[#f2f1ed]">
+            {plate.monogram}
           </span>
-          <span className="h-3.5 w-5 rounded-[3px] border border-amber-200/40 bg-amber-100/20" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            {lastFourDigits ? (
+              <span className="font-mono text-[10px] font-medium tracking-[0.12em] tabular-nums text-white/75">
+                ••••{lastFourDigits}
+              </span>
+            ) : (
+              <span className="font-mono text-[9px] tracking-[0.16em] text-white/45">
+                {plate.code}
+              </span>
+            )}
+            <span
+              className="flex h-3.5 w-5 flex-col justify-center rounded-[2px] border border-white/25 bg-white/[0.05] px-0.5"
+              aria-hidden="true"
+            >
+              <span className="h-px w-full bg-white/25" />
+            </span>
+          </div>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 pt-2">
           {issuer && (
-            <p className="truncate text-[10px] font-medium uppercase tracking-wider text-white/70">
+            <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.1em] text-white/55">
               {issuer}
             </p>
           )}
-          <p className="truncate text-xs font-semibold leading-tight text-white">
+          <p className="mt-0.5 truncate text-xs font-semibold leading-tight text-[#f2f1ed]">
             {alt}
           </p>
         </div>

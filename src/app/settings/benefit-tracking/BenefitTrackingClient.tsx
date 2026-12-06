@@ -56,14 +56,14 @@ export default function BenefitTrackingClient({
 
   if (preferences.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white p-8 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <p className="text-sm text-gray-600 dark:text-gray-300">
+      <div className="tensegrity-panel p-8 text-center">
+        <p className="mx-auto max-w-md text-sm leading-6 text-muted-foreground">
           Every benefit is tracked normally. Use the tracking menu on any benefit to claim it
           automatically or ignore it.
         </p>
         <Link
           href="/benefits"
-          className="mt-4 inline-block text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
+          className="tensegrity-btn-secondary mt-5 min-h-9 px-4 text-xs"
         >
           Go to benefits
         </Link>
@@ -72,51 +72,56 @@ export default function BenefitTrackingClient({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
+        <p
+          role="alert"
+          className="rounded-[2px] border border-stamp/40 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+        >
           {error}
         </p>
       )}
 
-      {preferences.map((preference) => (
-        <div
-          key={preference.id}
-          className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:bg-gray-800"
-        >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                {preference.description}
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  preference.mode === 'AUTO_CLAIM'
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-                }`}
-              >
-                {MODE_COPY[preference.mode].label}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {preference.cardLabel} · {preference.category}
-            </p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {MODE_COPY[preference.mode].detail}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleReset(preference.id)}
-            disabled={isPending && pendingId === preference.id}
-            className="shrink-0 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+      <div className="tensegrity-panel divide-y divide-border overflow-hidden">
+        {preferences.map((preference) => (
+          <div
+            key={preference.id}
+            className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between"
           >
-            {isPending && pendingId === preference.id ? 'Resetting…' : 'Track normally'}
-          </button>
-        </div>
-      ))}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">
+                  {preference.description}
+                </span>
+                <span
+                  className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                    preference.mode === 'AUTO_CLAIM'
+                      ? 'border-visa/35 bg-visa-wash text-visa'
+                      : 'border-border bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {MODE_COPY[preference.mode].label}
+                </span>
+              </div>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
+                {preference.cardLabel} · {preference.category}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {MODE_COPY[preference.mode].detail}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleReset(preference.id)}
+              disabled={isPending && pendingId === preference.id}
+              className="tensegrity-btn-secondary !min-h-8 shrink-0 !px-3.5 !py-1 !text-xs"
+            >
+              {isPending && pendingId === preference.id ? 'Resetting…' : 'Track normally'}
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

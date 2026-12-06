@@ -5,11 +5,18 @@
 import { useState, useMemo } from 'react';
 import BenefitCardClient from '@/components/BenefitCardClient';
 import CategoryBenefitsGroup from '@/components/CategoryBenefitsGroup';
-import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
 import Link from 'next/link';
-import { BellAlertIcon, MagnifyingGlassIcon, FunnelIcon, XMarkIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import {
+  BellAlertIcon,
+  CommandLineIcon,
+  CreditCardIcon,
+  MagnifyingGlassIcon,
+  FunnelIcon,
+  XMarkIcon,
+  ChevronRightIcon,
+} from '@heroicons/react/24/outline';
 import {
   applyBenefitDashboardFilters,
   CUSTOM_BENEFITS_CARD_NAME,
@@ -540,8 +547,8 @@ export default function BenefitsDisplayClient({
   const renderScheduledBenefitsList = (benefits: DisplayBenefitStatus[]) => {
     if (benefits.length === 0) {
       return (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">No scheduled benefits.</p>
+        <div className="tensegrity-panel px-6 py-10 text-center">
+          <p className="text-sm text-muted-foreground">No scheduled benefits.</p>
         </div>
       );
     }
@@ -552,7 +559,7 @@ export default function BenefitsDisplayClient({
     );
 
     return (
-      <div className="space-y-4">
+      <div className="tensegrity-panel divide-y divide-border overflow-hidden">
         {sortedBenefits.map(status => (
           <BenefitCardClient 
             key={status.id} 
@@ -568,41 +575,105 @@ export default function BenefitsDisplayClient({
     );
   };
 
+  const renderEmptyBenefitsState = () => {
+    if (activeTab === 'upcoming' && cardCount === 0) {
+      return (
+        <div className="tensegrity-panel overflow-hidden">
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Add your first card
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Connect an AI agent to import statements and manage perks automatically, or add cards manually.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
+            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <CommandLineIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Connect an AI agent</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                  Authorize the local CLI or MCP server via browser approval so your agent can track and reconcile credits for you.
+                </p>
+              </div>
+              <div>
+                <Link
+                  href="/settings/agents"
+                  className="tensegrity-btn-primary min-h-9 px-4 text-xs"
+                >
+                  Connect an AI agent
+                </Link>
+              </div>
+            </div>
+            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <CreditCardIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Add cards manually</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                  Choose cards from the catalog to generate recurring benefit checklists, reset windows, and reminders.
+                </p>
+              </div>
+              <div>
+                <Link
+                  href="/cards/new"
+                  className="tensegrity-btn-secondary min-h-9 px-4 text-xs"
+                >
+                  Add your first card
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const copyByTab: Record<string, { title: string; description: string; showAddAction?: boolean }> = {
+      upcoming: {
+        title: 'No upcoming benefits',
+        description: "You don't have any upcoming benefits. Add some credit cards to get started!",
+        showAddAction: true,
+      },
+      completed: {
+        title: 'No completed benefits yet',
+        description: 'Mark benefits as complete when you use them to track your ROI.',
+      },
+      ignored: {
+        title: 'No ignored benefits',
+        description: 'Benefits you choose to ignore will appear here for review and restoration.',
+      },
+    };
+    const copy = copyByTab[activeTab] || copyByTab.upcoming;
+
+    return (
+      <div className="tensegrity-panel px-6 py-10 text-center">
+        <h3 className="text-base font-semibold text-foreground">{copy.title}</h3>
+        <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
+          {copy.description}
+        </p>
+        {copy.showAddAction && (
+          <div className="mt-5">
+            <Link href="/cards/new" className="tensegrity-btn-primary min-h-9 px-4 text-xs">
+              Add Credit Card
+            </Link>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderCategoryView = (benefits: DisplayBenefitStatus[]) => {
     if (benefits.length === 0) {
-      const emptyStateProps = {
-        upcoming: cardCount === 0 ? {
-          icon: 'credit-card' as const,
-          title: 'Add your first card',
-          description: 'Choose a card to create your benefit checklist. Recurring credits, reset windows, and reminders will appear here.',
-          actionLabel: 'Add your first card',
-          actionHref: '/cards/new',
-        } : {
-          icon: 'clock' as const,
-          title: 'No upcoming benefits',
-          description: 'Add credit cards with benefits to start tracking your rewards and credits.',
-          actionLabel: 'Add Your First Card',
-          actionHref: '/cards/new',
-        },
-        completed: {
-          icon: 'check' as const,
-          title: 'No completed benefits yet',
-          description: 'Mark benefits as complete when you use them to track your ROI.',
-        },
-        ignored: {
-          icon: 'clock' as const,
-          title: 'No ignored benefits',
-          description: 'Benefits you choose to ignore will appear here for review and restoration.',
-        },
-      };
-      const props = emptyStateProps[activeTab as keyof typeof emptyStateProps] || emptyStateProps.upcoming;
-      return <EmptyState {...props} />;
+      return renderEmptyBenefitsState();
     }
 
     const categorizedBenefits = groupBenefitsByCategory(benefits);
     
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         {categorizedBenefits.map(([category, categoryBenefits]) => (
           <CategoryBenefitsGroup
             key={category}
@@ -621,39 +692,13 @@ export default function BenefitsDisplayClient({
 
   const renderCardView = (benefits: DisplayBenefitStatus[]) => {
     if (benefits.length === 0) {
-      const emptyStateProps = {
-        upcoming: cardCount === 0 ? {
-          icon: 'credit-card' as const,
-          title: 'Add your first card',
-          description: 'Choose a card to create your benefit checklist. Recurring credits, reset windows, and reminders will appear here.',
-          actionLabel: 'Add your first card',
-          actionHref: '/cards/new',
-        } : {
-          icon: 'credit-card' as const,
-          title: 'No Benefits Available',
-          description: "You don't have any upcoming benefits. Add some credit cards to get started!",
-          actionLabel: 'Add Credit Card',
-          actionHref: '/cards/new',
-        },
-        completed: {
-          icon: 'check' as const,
-          title: 'No Benefits Available',
-          description: 'No completed benefits yet. Start using your credit card benefits!',
-        },
-        ignored: {
-          icon: 'clock' as const,
-          title: 'No ignored benefits',
-          description: 'Benefits you choose to ignore will appear here for review and restoration.',
-        },
-      };
-      const props = emptyStateProps[activeTab as keyof typeof emptyStateProps] || emptyStateProps.upcoming;
-      return <EmptyState {...props} />;
+      return renderEmptyBenefitsState();
     }
 
     const cardGroupedBenefits = groupBenefitsByCard(benefits);
     
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         {cardGroupedBenefits.map(([cardKey, group]) => (
           <CategoryBenefitsGroup
             key={cardKey}
@@ -678,8 +723,15 @@ export default function BenefitsDisplayClient({
         description="Prioritize what expires soon, record claimed value, and keep annual fees honest."
       >
         <Link
+          href="/settings/agents"
+          className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground"
+        >
+          <CommandLineIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Agent Sync &amp; CLI</span>
+        </Link>
+        <Link
           href="/benefits/custom"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+          className="tensegrity-btn-primary min-h-10 px-4"
         >
           Add custom
         </Link>
@@ -692,33 +744,33 @@ export default function BenefitsDisplayClient({
           setPlayerFilter(next);
           setFilterCardId('');
         }}
-        className="mb-5"
+        className="mb-4"
       />
 
       {shouldShowReminderPrompt && (
-        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/8 p-4">
+        <div className="mb-4 rounded-[2px] border border-stamp/40 bg-stamp-wash/50 p-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
-              <BellAlertIcon className="h-5 w-5" aria-hidden="true" />
+            <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[2px] border border-stamp/35 bg-card text-stamp">
+              <BellAlertIcon className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-foreground">
                 Turn on benefit expiration reminders
               </h2>
               <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                You have {expiringReminderBenefitCount} benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next {reminderWindowDays} day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
+                You have <span className="font-mono font-semibold text-stamp tabular-nums">{expiringReminderBenefitCount}</span> benefit{expiringReminderBenefitCount === 1 ? '' : 's'} expiring in the next <span className="font-mono tabular-nums">{reminderWindowDays}</span> day{reminderWindowDays === 1 ? '' : 's'}. Enable reminder emails so they do not slip by.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   href="/settings/notifications#notifyBenefitExpiration"
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                  className="tensegrity-btn-primary !min-h-8 !px-3.5 !py-1 !text-xs"
                 >
                   Enable reminders
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsReminderPromptDismissed(true)}
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                  className="tensegrity-btn-secondary !min-h-8 !px-3.5 !py-1 !text-xs"
                 >
                   Dismiss
                 </button>
@@ -727,62 +779,73 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setIsReminderPromptDismissed(true)}
-              className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="rounded-[2px] p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Dismiss reminder prompt"
             >
-              <XMarkIcon className="h-5 w-5" aria-hidden="true" />
+              <XMarkIcon className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {(() => {
-          const fmt = (n: number) =>
-            `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          const netRoi = displayedUsedValue - displayedAnnualFees;
-          return [
-            {
-              label: 'Upcoming Benefits',
-              value: fmt(displayedUnusedValue),
-              detail: 'Still available this cycle',
-              tone: 'text-foreground',
-            },
-            {
-              label: 'Claimed Benefits',
-              value: fmt(displayedUsedValue),
-              detail: 'Recorded as used this year',
-              tone: 'text-visa',
-            },
-            {
-              label: 'Annual Fee ROI',
-              value: `${netRoi >= 0 ? '+' : '−'}${fmt(netRoi)}`,
-              detail: `${fmt(displayedUsedValue)} claimed vs ${fmt(displayedAnnualFees)} fees`,
-              tone: netRoi >= 0 ? 'text-visa' : 'text-stamp',
-            },
-          ].map((metric) => (
-            <div key={metric.label} className="rounded-xl border border-border bg-card p-4 shadow-xs">
-              <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
-              <p className={`mt-1.5 text-2xl font-bold tabular-nums tracking-tight ${metric.tone}`}>
-                {metric.value}
-              </p>
-              <p className="mt-1.5 text-xs text-muted-foreground tabular">{metric.detail}</p>
-            </div>
-          ));
-        })()}
+      {/* Equilibrium Verdict Strip */}
+      <div className="mb-4 overflow-hidden rounded-[2px] border border-border bg-border">
+        <div className="grid grid-cols-2 gap-px lg:grid-cols-4">
+          {(() => {
+            const fmt = (n: number) =>
+              `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const netRoi = displayedUsedValue - displayedAnnualFees;
+            return [
+              {
+                label: 'Claimed YTD',
+                value: fmt(displayedUsedValue),
+                detail: 'Recorded as used this year',
+                tone: 'text-visa',
+              },
+              {
+                label: 'Remaining',
+                value: fmt(displayedUnusedValue),
+                detail: 'Open in current cycles',
+                tone: 'text-foreground',
+              },
+              {
+                label: 'Annual Fees',
+                value: fmt(displayedAnnualFees),
+                detail: 'Tracked annual card load',
+                tone: 'text-foreground',
+              },
+              {
+                label: 'Net ROI',
+                value: `${netRoi >= 0 ? '+' : '\u2212'}${fmt(netRoi)}`,
+                detail: `${fmt(displayedUsedValue)} claimed vs ${fmt(displayedAnnualFees)} fees`,
+                tone: netRoi > 0 ? 'text-visa' : 'text-foreground',
+              },
+            ].map((metric) => (
+              <div key={metric.label} className="bg-card px-4 py-3.5">
+                <p className="field-label">{metric.label}</p>
+                <p className={`font-display mt-1 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${metric.tone}`}>
+                  {metric.value}
+                </p>
+                <p className="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {metric.detail}
+                </p>
+              </div>
+            ));
+          })()}
+        </div>
       </div>
 
       {/* Card-level ROI breakdown (collapsible) */}
       {cardLevelRoiLive.length > 0 && (
-        <div className="mb-5 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="tensegrity-panel mb-4 overflow-hidden">
           <button
             type="button"
             onClick={() => setShowRoiBreakdown(prev => !prev)}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
             aria-expanded={showRoiBreakdown}
             aria-controls="roi-by-card-list"
           >
-            <div>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="text-sm font-semibold text-foreground">ROI by card</h2>
               <p className="text-xs text-muted-foreground">Claimed value vs annual fee per card</p>
             </div>
@@ -793,9 +856,9 @@ export default function BenefitsDisplayClient({
           {showRoiBreakdown && (
             <ul id="roi-by-card-list" className="divide-y divide-border border-t border-border" role="region" aria-label="ROI by card breakdown">
               {cardLevelRoiLive.map((row) => (
-                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm tabular">
+                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                   <span className="truncate font-medium text-foreground">{row.cardDisplayName}</span>
-                  <div className="flex items-center gap-4 text-xs sm:text-sm">
+                  <div className="flex items-center gap-4 font-mono text-xs tabular-nums sm:text-[13px]">
                     <span className="text-muted-foreground">
                       ${row.claimedValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} claimed
                     </span>
@@ -804,10 +867,10 @@ export default function BenefitsDisplayClient({
                     </span>
                     <span
                       className={`font-semibold ${
-                        row.netRoi >= 0 ? 'text-visa' : 'text-stamp'
+                        row.netRoi > 0 ? 'text-visa' : 'text-foreground'
                       }`}
                     >
-                      {row.netRoi >= 0 ? '+' : '−'}${Math.abs(row.netRoi).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {row.netRoi >= 0 ? '+' : '\u2212'}${Math.abs(row.netRoi).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                 </li>
@@ -824,9 +887,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('upcoming')}
-              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
                 activeTab === 'upcoming'
-                  ? 'border-primary text-foreground'
+                  ? 'border-foreground text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -835,9 +898,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('completed')}
-              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
                 activeTab === 'completed'
-                  ? 'border-primary text-foreground'
+                  ? 'border-foreground text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -847,9 +910,9 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={() => setActiveTab('scheduled')}
-                className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+                className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
                   activeTab === 'scheduled'
-                    ? 'border-primary text-foreground'
+                    ? 'border-foreground text-foreground'
                     : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
                 }`}
               >
@@ -859,9 +922,9 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('ignored')}
-              className={`flex-shrink-0 border-b-2 px-1 py-3 text-sm font-semibold transition-colors ${
+              className={`flex-shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold tabular-nums transition-colors ${
                 activeTab === 'ignored'
-                  ? 'border-primary text-foreground'
+                  ? 'border-foreground text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
@@ -870,14 +933,14 @@ export default function BenefitsDisplayClient({
           </nav>
         </div>
 
-        <div className="mb-2 inline-flex self-start rounded-lg border border-border bg-muted p-0.5 sm:mb-1.5 sm:self-auto" role="group" aria-label="Group benefits">
+        <div className="mb-2 inline-flex self-start rounded-[2px] border border-border bg-muted p-0.5 sm:mb-1.5 sm:self-auto" role="group" aria-label="Group benefits">
           <button
             type="button"
             aria-pressed={viewMode === 'card'}
             onClick={setCardView}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-[2px] px-3 py-1.5 text-xs font-semibold transition-colors ${
               viewMode === 'card'
-                ? 'bg-card text-foreground shadow-xs'
+                ? 'bg-card text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -887,9 +950,9 @@ export default function BenefitsDisplayClient({
             type="button"
             aria-pressed={viewMode === 'category'}
             onClick={setCategoryView}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-[2px] px-3 py-1.5 text-xs font-semibold transition-colors ${
               viewMode === 'category'
-                ? 'bg-card text-foreground shadow-xs'
+                ? 'bg-card text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -899,8 +962,8 @@ export default function BenefitsDisplayClient({
       </div>
 
       {/* Search & Filters */}
-      <div className="mb-5 space-y-3 rounded-xl border border-border bg-card p-3 shadow-xs">
-        <div className="flex flex-col gap-2.5 lg:flex-row">
+      <div className="tensegrity-panel mb-5 space-y-3 p-3">
+        <div className="flex flex-col gap-2 lg:flex-row">
           <div className="relative flex-1">
             <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -908,7 +971,7 @@ export default function BenefitsDisplayClient({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search benefits, cards, categories..."
-              className="h-10 w-full rounded-lg border border-input bg-background pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
+              className="h-10 w-full rounded-[2px] border border-input bg-background pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -918,7 +981,7 @@ export default function BenefitsDisplayClient({
               aria-label="Sort benefits"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as typeof sortMode)}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
+              className="h-10 rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
             >
               <option value="expires">Expires soon</option>
               <option value="value">Highest value</option>
@@ -930,7 +993,7 @@ export default function BenefitsDisplayClient({
               aria-label="Filter by frequency"
               value={filterFrequency}
               onChange={(e) => setFilterFrequency(e.target.value as BenefitDashboardFrequency)}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25"
+              className="h-10 rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
             >
               <option value="ALL">All cycles</option>
               <option value="WEEKLY">Weekly</option>
@@ -942,10 +1005,10 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setFreeNightOnly((value) => !value)}
-              className={`inline-flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 items-center justify-center rounded-[2px] border px-3 text-sm font-medium transition-colors ${
                 freeNightOnly
                   ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-background text-foreground hover:bg-muted'
+                  : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
               }`}
               aria-pressed={freeNightOnly}
             >
@@ -954,16 +1017,16 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[2px] border px-3.5 text-sm font-medium transition-colors ${
                 showFilters || hasActiveFilters
-                  ? 'border-primary bg-accent text-foreground'
-                  : 'border-border bg-background text-foreground hover:bg-muted'
+                  ? 'border-foreground/60 bg-accent text-foreground'
+                  : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
               }`}
             >
               <FunnelIcon className="h-4 w-4" />
               Filters
               {hasActiveFilters && (
-                <span className="inline-flex items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                <span className="inline-flex items-center justify-center rounded-[2px] bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary-foreground">
                   on
                 </span>
               )}
@@ -972,7 +1035,7 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex h-10 items-center justify-center rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex h-10 items-center justify-center rounded-[2px] border border-transparent px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
                 title="Clear filters"
               >
                 <XMarkIcon className="h-4 w-4" />
@@ -981,16 +1044,16 @@ export default function BenefitsDisplayClient({
           </div>
         </div>
         {showFilters && (
-          <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-[2px] border border-border bg-muted/40 p-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="filter-category" className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label htmlFor="filter-category" className="field-label mb-1.5 block">
                 Category
               </label>
               <select
                 id="filter-category"
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
-                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                className="block h-10 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
               >
                 <option value="">All categories</option>
                 {uniqueCategories.map((cat) => (
@@ -1001,14 +1064,14 @@ export default function BenefitsDisplayClient({
               </select>
             </div>
             <div>
-              <label htmlFor="filter-card" className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label htmlFor="filter-card" className="field-label mb-1.5 block">
                 Card
               </label>
               <select
                 id="filter-card"
                 value={filterCardId}
                 onChange={(e) => setFilterCardId(e.target.value)}
-                className="block h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                className="block h-10 w-full rounded-[2px] border border-input bg-background px-3 text-base text-foreground focus:border-stamp focus:outline-none focus:ring-1 focus:ring-stamp/30 sm:text-sm"
               >
                 <option value="">All cards</option>
                 {uniqueCards.map((card) => (
@@ -1036,7 +1099,7 @@ export default function BenefitsDisplayClient({
         )}
         {activeTab === 'scheduled' && (
           <section>
-            <div className="mb-4 rounded-xl border border-border bg-card p-4 shadow-sm shadow-black/[0.03]">
+            <div className="mb-4 rounded-[2px] border border-border bg-card px-4 py-3">
               <p className="text-sm text-muted-foreground">
                 These benefits are scheduled to start in the future. They will appear in &quot;Upcoming&quot; once their start date arrives.
               </p>
@@ -1046,7 +1109,7 @@ export default function BenefitsDisplayClient({
         )}
         {activeTab === 'ignored' && (
           <section>
-            <div className="mb-4 rounded-xl border border-border bg-card p-4 shadow-sm shadow-black/[0.03]">
+            <div className="mb-4 rounded-[2px] border border-border bg-card px-4 py-3">
               <p className="text-sm text-muted-foreground">
                 These benefits are excluded from tracking and totals. Choose a different tracking mode on a benefit to restore it.
               </p>

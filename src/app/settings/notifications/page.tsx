@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { updateNotificationSettingsAction } from './actions';
 import NotificationSettingsForm from './NotificationSettingsForm';
 import PageHeader from '@/components/ui/PageHeader';
@@ -32,27 +33,26 @@ export default async function NotificationSettingsPage() {
       <PageHeader
         title="Notification Settings"
         description="Choose which credit card benefit reminders should reach your inbox."
-      />
+      >
+        <Link href="/settings" className="tensegrity-btn-secondary min-h-9 px-3.5 text-xs">
+          Back to Settings
+        </Link>
+      </PageHeader>
 
       <NotificationSettingsForm 
         initialSettings={user}
         updateAction={updateNotificationSettingsAction}
       />
 
-      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-white">Additional Settings</h2>
-        <div className="space-y-4">
-          <div>
-            <a
-              href="/settings/data"
-              className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-offset-gray-800"
-            >
-              Data Management
-            </a>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Import and export your credit card and benefit data
-            </p>
-          </div>
+      <div className="tensegrity-panel mt-6 p-5">
+        <h2 className="text-base font-semibold text-foreground">Additional Settings</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Import and export your credit card and benefit data in lossless ledger.json v2.0 format.
+        </p>
+        <div className="mt-4">
+          <Link href="/settings/data" className="tensegrity-btn-secondary min-h-9 px-4 text-xs">
+            Data Management
+          </Link>
         </div>
       </div>
     </div>

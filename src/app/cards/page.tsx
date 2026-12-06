@@ -8,7 +8,6 @@ import { deleteCardAction, updateCardPlayerLabelAction } from './actions';
 import type { CreditCard, Benefit } from '@/generated/prisma';
 import { generateCardDisplayNames } from '@perks-reminder/core';
 import { CardsPageSkeleton } from '@/components/ui/Skeleton';
-import EmptyState from '@/components/ui/EmptyState';
 import CardImageWell from '@/components/ui/CardImageWell';
 import PageHeader from '@/components/ui/PageHeader';
 import HouseholdPlayerBar from '@/components/HouseholdPlayerBar';
@@ -20,7 +19,14 @@ import {
   summarizeHouseholdPlayers,
 } from '@perks-reminder/core';
 import { formatDateInput } from '@perks-reminder/core';
-import { CalendarDaysIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import {
+  CalendarDaysIcon,
+  CommandLineIcon,
+  CreditCardIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline';
 
 interface FetchedUserCard extends CreditCard {
   benefits: Benefit[];
@@ -100,11 +106,12 @@ function CardItem({
   const showProductSubtitle = Boolean(card.nickname && card.nickname.trim() && title !== card.name);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-all duration-150 hover:border-primary/35 hover:shadow-md hover:shadow-black/5">
+    <article className="tensegrity-panel group flex flex-col overflow-hidden transition-colors hover:border-foreground/50">
       <CardImageWell
         imageUrl={card.imageUrl}
         alt={title}
         issuer={card.issuer}
+        lastFourDigits={card.lastFourDigits}
         priority={priority}
         className="h-36 rounded-none border-x-0 border-t-0"
         sizes="240px"
@@ -115,7 +122,7 @@ function CardItem({
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate font-medium">{card.issuer}</span>
             {card.lastFourDigits && (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+              <span className="shrink-0 rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-foreground">
                 ••••{card.lastFourDigits}
               </span>
             )}
@@ -130,10 +137,10 @@ function CardItem({
                   disabled={isPending}
                   aria-pressed={active}
                   onClick={() => handlePlayerToggle(active ? null : preset)}
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
                     active
                       ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:border-foreground/50 hover:text-foreground'
                   }`}
                 >
                   {preset}
@@ -141,7 +148,7 @@ function CardItem({
               );
             })}
             {resolvedPlayer && !PRESET_PLAYER_LABELS.includes(resolvedPlayer as 'P1' | 'P2') && (
-              <span className="rounded-full border border-primary bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+              <span className="rounded-[2px] border border-primary bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground">
                 {resolvedPlayer}
               </span>
             )}
@@ -157,23 +164,27 @@ function CardItem({
           </p>
         )}
         {card.lifecycleStatus && card.lifecycleStatus !== 'ACTIVE' && (
-          <span className="mt-1.5 inline-flex self-start rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="mt-1.5 inline-flex self-start rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             {card.lifecycleStatus === 'CLOSED' ? 'Closed' : 'Product changed'}
           </span>
         )}
 
-        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-border/70 pt-3 text-xs tabular">
+        <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-border pt-3 text-xs">
           <div>
-            <dt className="text-muted-foreground">Opened</dt>
-            <dd className="mt-0.5 truncate font-semibold text-foreground">{formatOpenedDate(card.openedDate)}</dd>
+            <dt className="field-label !text-[10px]">Opened</dt>
+            <dd className="mt-1 truncate font-mono font-medium tabular-nums text-foreground">
+              {formatOpenedDate(card.openedDate)}
+            </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Annual fee</dt>
-            <dd className="mt-0.5 truncate font-semibold text-foreground" title={annualFeeText}>{annualFeeText}</dd>
+            <dt className="field-label !text-[10px]">Annual fee</dt>
+            <dd className="mt-1 truncate font-mono font-medium tabular-nums text-foreground" title={annualFeeText}>
+              {annualFeeText}
+            </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Credits</dt>
-            <dd className="mt-0.5 truncate font-semibold text-visa">
+            <dt className="field-label !text-[10px]">Credits</dt>
+            <dd className="mt-1 truncate font-mono font-semibold tabular-nums text-visa">
               {totalPotentialValue > 0 ? `$${Math.round(totalPotentialValue).toLocaleString('en-US')}` : 'None'}
             </dd>
           </div>
@@ -189,7 +200,7 @@ function CardItem({
         <div className="mt-auto flex items-center gap-2 pt-4">
           <Link
             href={`/cards/${card.id}/edit`}
-            className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+            className="tensegrity-btn-secondary !min-h-8 flex-1 !gap-1.5 !px-3 !py-1 !text-xs"
           >
             <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Edit
@@ -199,7 +210,7 @@ function CardItem({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-transparent px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-8 items-center justify-center gap-1 rounded-[2px] border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-stamp/40 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
             >
               <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
               {isPending ? 'Removing' : 'Remove'}
@@ -269,14 +280,14 @@ export default function UserCardsPage() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/cards/calendar"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+              className="tensegrity-btn-secondary min-h-10 px-3.5"
             >
               <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
               Calendar
             </Link>
             <Link
               href="/cards/new"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              className="tensegrity-btn-primary min-h-10 px-4"
             >
               <PlusIcon className="h-4 w-4" aria-hidden="true" />
               Add card
@@ -289,43 +300,96 @@ export default function UserCardsPage() {
 
       {error && (
         error === 'Please sign in to view your cards.' ? (
-          <EmptyState
-            icon="credit-card"
-            title="Track your card perks in one place"
-            description="Add your cards once, then let Perks Reminder calculate every cycle, from monthly credits to annual anniversary perks."
-            actionLabel="Sign in to view cards"
-            actionHref="/auth/signin?callbackUrl=/cards"
-            secondaryActionLabel="Create free account"
-            secondaryActionHref="/auth/signup?callbackUrl=/cards"
-          />
+          <div className="tensegrity-panel p-6 sm:p-8">
+            <div className="mx-auto max-w-lg text-center">
+              <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[2px] border border-border bg-muted text-foreground">
+                <CreditCardIcon className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl font-semibold text-foreground">
+                Track your card perks in one place
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Add your cards once, then let Perks Reminder calculate every cycle, from monthly credits to annual anniversary perks.
+              </p>
+              <div className="mt-6 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+                <Link
+                  href="/auth/signin?callbackUrl=/cards"
+                  className="tensegrity-btn-primary min-h-10 w-full px-4 sm:w-auto"
+                >
+                  Sign in to view cards
+                </Link>
+                <Link
+                  href="/auth/signup?callbackUrl=/cards"
+                  className="tensegrity-btn-secondary min-h-10 w-full px-4 sm:w-auto"
+                >
+                  Create free account
+                </Link>
+              </div>
+            </div>
+          </div>
         ) : (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive" role="alert">
+          <div className="rounded-[2px] border border-stamp/40 bg-stamp-wash p-5 text-sm text-stamp" role="alert">
             Error: {error}
           </div>
         )
       )}
 
       {!isLoading && !error && cards.length === 0 && (
-        <EmptyState
-          icon="credit-card"
-          title="No cards yet"
-          description="Add your first card to start tracking credits, fee dates, and expiring benefits."
-          actionLabel="Add first card"
-          actionHref="/cards/new"
-        />
+        <div className="tensegrity-panel overflow-hidden">
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="font-display text-lg font-semibold text-foreground">No cards yet</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add your first card to start tracking credits, fee dates, and expiring benefits.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2">
+            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <CommandLineIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Connect an AI agent</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                  Sync your cards and statements via CLI or MCP with browser-approved tokens.
+                </p>
+              </div>
+              <div>
+                <Link href="/settings/agents" className="tensegrity-btn-primary min-h-9 px-4 text-xs">
+                  Connect an AI agent
+                </Link>
+              </div>
+            </div>
+            <div className="flex flex-col justify-between gap-4 bg-card p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <CreditCardIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Add cards manually</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                  Pick from supported cards or bulk-add your wallet in one step.
+                </p>
+              </div>
+              <div>
+                <Link href="/cards/new" className="tensegrity-btn-secondary min-h-9 px-4 text-xs">
+                  Add first card
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {!isLoading && !error && cards.length > 0 && (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 text-sm tabular">
+        <div className="space-y-4">
+          <div className="tensegrity-panel flex flex-wrap items-center justify-between gap-4 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <span>
-                <strong className="font-semibold text-foreground">{visibleCards.length}</strong>{' '}
+                <strong className="font-mono font-semibold tabular-nums text-foreground">{visibleCards.length}</strong>{' '}
                 <span className="text-muted-foreground">{visibleCards.length === 1 ? 'card' : 'cards'}</span>
               </span>
               {totalTrackedCredits > 0 && (
                 <span>
-                  <strong className="font-semibold text-visa">
+                  <strong className="font-mono font-semibold tabular-nums text-visa">
                     ${Math.round(totalTrackedCredits).toLocaleString('en-US')}
                   </strong>{' '}
                   <span className="text-muted-foreground">tracked credits</span>
@@ -333,14 +397,17 @@ export default function UserCardsPage() {
               )}
               {totalAnnualFees > 0 && (
                 <span>
-                  <strong className="font-semibold text-foreground">
+                  <strong className="font-mono font-semibold tabular-nums text-foreground">
                     ${Math.round(totalAnnualFees).toLocaleString('en-US')}
                   </strong>{' '}
                   <span className="text-muted-foreground">recorded annual fees</span>
                 </span>
               )}
             </div>
-            <Link href="/benefits" className="text-xs font-semibold text-primary hover:underline">
+            <Link
+              href="/benefits"
+              className="text-xs font-semibold text-foreground underline decoration-border hover:decoration-stamp"
+            >
               Open benefits checklist →
             </Link>
           </div>
@@ -353,7 +420,7 @@ export default function UserCardsPage() {
             />
           )}
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visibleCards.map((card, index) => (
               <CardItem key={card.id} card={card} priority={index < 6} setCards={setRawCards} />
             ))}
