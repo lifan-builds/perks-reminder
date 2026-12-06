@@ -4,8 +4,8 @@ import { expect, test } from "@playwright/test";
 import { expectHealthyPage, watchErrors } from "./guards";
 
 const PUBLIC_ROUTES: Array<{ path: string; heading: RegExp }> = [
-  { path: "/", heading: /credit card benefits ledger/i },
-  { path: "/landing", heading: /credit card benefits ledger/i },
+  { path: "/", heading: /balance every card fee/i },
+  { path: "/landing", heading: /balance every card fee/i },
   { path: "/privacy", heading: /privacy policy/i },
   { path: "/terms", heading: /terms of service/i },
   { path: "/auth/signin", heading: /sign in/i },

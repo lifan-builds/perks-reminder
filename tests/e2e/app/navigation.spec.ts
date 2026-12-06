@@ -12,8 +12,11 @@ test("primary navigation gates signed-in routes and reaches legal pages", async 
   };
 
   await open();
-  await menu().getByText("Cards", { exact: true }).first().click();
-  await expect(page).toHaveURL(/\/auth\/signin\?callbackUrl=%2Fcards$/);
+  await menu().getByRole("link", { name: "Sign in" }).first().click();
+  await expect(page).toHaveURL(/\/auth\/signin$/);
+
+  await page.goto("/cards");
+  await expect(page).toHaveURL(/\/auth\/signin\?callbackUrl=(?:%2F|\/)cards$/);
 
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { level: 1, name: /privacy policy/i })).toBeVisible();

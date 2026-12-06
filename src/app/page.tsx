@@ -180,9 +180,7 @@ export default async function Home({
           <HouseholdPlayerBar
             summary={householdPlayers}
             activePlayer={activePlayerFilter}
-            buildHref={(player) =>
-              player === ALL_PLAYERS_FILTER ? '/' : `/?player=${encodeURIComponent(player)}`
-            }
+            basePath="/"
           />
         </div>
       )}

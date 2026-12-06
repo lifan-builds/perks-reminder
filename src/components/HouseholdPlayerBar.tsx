@@ -15,6 +15,7 @@ interface HouseholdPlayerBarProps {
   summary: HouseholdPlayerSummary;
   activePlayer: string;
   onSelectPlayer?: (player: string) => void;
+  basePath?: string;
   buildHref?: (player: string) => string;
   manageHref?: string;
   className?: string;
@@ -24,6 +25,7 @@ export default function HouseholdPlayerBar({
   summary,
   activePlayer,
   onSelectPlayer,
+  basePath,
   buildHref,
   manageHref = '/cards',
   className,
@@ -78,11 +80,22 @@ export default function HouseholdPlayerBar({
             : 'border-border bg-background text-foreground hover:border-foreground/50 hover:bg-muted/60'
         );
 
-        if (buildHref && !onSelectPlayer) {
+        const resolvedHref =
+          !onSelectPlayer
+            ? buildHref
+              ? buildHref(item.value)
+              : basePath
+                ? item.value === ALL_PLAYERS_FILTER
+                  ? basePath
+                  : `${basePath}?player=${encodeURIComponent(item.value)}`
+                : null
+            : null;
+
+        if (resolvedHref) {
           return (
             <Link
               key={item.value}
-              href={buildHref(item.value)}
+              href={resolvedHref}
               aria-current={isActive ? 'true' : undefined}
               className={pillClasses}
             >

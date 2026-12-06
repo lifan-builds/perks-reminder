@@ -131,7 +131,7 @@ export default function CardImageWell({
                 ••••{lastFourDigits}
               </span>
             ) : (
-              <span className="font-mono text-[9px] tracking-[0.16em] text-white/45">
+              <span className="font-mono text-[10px] tracking-[0.16em] text-white/45">
                 {plate.code}
               </span>
             )}
@@ -145,7 +145,7 @@ export default function CardImageWell({
         </div>
         <div className="min-w-0 pt-2">
           {issuer && (
-            <p className="truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.1em] text-white/55">
+            <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-white/55">
               {issuer}
             </p>
           )}
