@@ -1,19 +1,28 @@
-name: 🐛 Bug Report
-description: Report a bug or issue with CouponCycle
-title: "[BUG] "
+name: Bug Report
+description: Report a bug in @perks-reminder/core, perks-reminder CLI/MCP, catalog math, or Agent Skill
+title: "[Bug]: "
 labels: ["bug", "triage"]
 body:
-  - type: markdown
+  - type: dropdown
+    id: component
     attributes:
-      value: |
-        Thanks for taking the time to report a bug! Please fill out the information below to help us diagnose and fix the issue.
+      label: Component
+      description: Which part of Perks Reminder is affected?
+      options:
+        - perks-reminder CLI / Local MCP (stdio)
+        - "@perks-reminder/core (cycle math, reconciler, ICS, schema)"
+        - Credit Card & Benefit Catalog
+        - Agent Skill (SKILL.md)
+        - Hosted Remote MCP / Web (www.perks-reminder.com)
+        - Other
+    validations:
+      required: true
 
   - type: textarea
     id: description
     attributes:
       label: Description
-      description: A clear and concise description of what the bug is.
-      placeholder: Tell us what happened!
+      description: Clear, concise description of the bug.
     validations:
       required: true
 
@@ -21,78 +30,35 @@ body:
     id: steps
     attributes:
       label: Steps to Reproduce
-      description: Steps to reproduce the behavior
+      description: Exact CLI command, MCP tool payload, or agent prompt to reproduce.
       placeholder: |
-        1. Go to '...'
-        2. Click on '...'
-        3. Scroll down to '...'
-        4. See error
+        1. Run `npx -y perks-reminder ...`
+        2. Call tool `...` with payload `...`
+        3. Observe error
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: Expected Behavior
-      description: A clear and concise description of what you expected to happen.
+      label: Expected vs. Actual Behavior
+      description: What you expected to happen and what actually happened.
     validations:
       required: true
-
-  - type: textarea
-    id: actual
-    attributes:
-      label: Actual Behavior
-      description: A clear and concise description of what actually happened.
-    validations:
-      required: true
-
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots
-      description: If applicable, add screenshots to help explain your problem.
-
-  - type: dropdown
-    id: browser
-    attributes:
-      label: Browser
-      description: Which browser(s) are you seeing the issue on?
-      multiple: true
-      options:
-        - Chrome
-        - Firefox
-        - Safari
-        - Edge
-        - Other
-
-  - type: input
-    id: device
-    attributes:
-      label: Device
-      description: What device are you using?
-      placeholder: e.g., iPhone 12, MacBook Pro, Windows Desktop
 
   - type: textarea
     id: environment
     attributes:
-      label: Environment Details
-      description: Please provide relevant environment details
+      label: Environment
+      description: Agent client, package version (`perks-reminder --version`), Node.js version, and OS.
       placeholder: |
-        - OS: [e.g. macOS 12.0, Windows 11, iOS 15]
-        - Node.js version: [if running locally]
-        - Browser version: [e.g. Chrome 95.0]
-    validations:
-      required: true
+        - Agent / Client: (e.g., Claude Code, ChatGPT/Dots, Meta Muse, Gemini, Codex, Cursor)
+        - Version: `perks-reminder 0.1.1`
+        - Node.js / OS: (e.g., Node 22, macOS)
 
   - type: textarea
     id: logs
     attributes:
-      label: Error Messages/Logs
-      description: If applicable, add any error messages or console logs
+      label: Logs or Error Output
+      description: Relevant error JSON or stack trace (redact any tokens or personal info).
       render: shell
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional Context
-      description: Add any other context about the problem here. 

@@ -1,0 +1,37 @@
+name: Card or Benefit Catalog Update
+description: Report a new U.S. credit card, annual fee change, retired credit, or issuer term drift
+title: "[Catalog]: "
+labels: ["catalog", "triage"]
+body:
+  - type: input
+    id: card_name
+    attributes:
+      label: Card Name (and catalogKey if updating an existing card)
+      placeholder: "e.g., Chase Sapphire Reserve (card:chase-sapphire-reserve)"
+    validations:
+      required: true
+
+  - type: input
+    id: issuer_url
+    attributes:
+      label: Official Issuer Source URL
+      description: Link to the issuer's official card page, benefits guide, or announcement.
+      placeholder: "https://..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What Changed (or New Card Details)
+      description: Include annual fee, credit amounts, cycle rules (monthly/quarterly/semi-annual/annual, calendar vs. anniversary), effective or sunset dates, and enrollment caveats.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Contributor Checklist
+      options:
+        - label: Verified directly against official issuer documentation
+        - label: I am interested in opening a PR against packages/core/src/catalog/static-catalog.ts
