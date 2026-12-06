@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing v* release tag to verify or publish (blank uses current ref)"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Verify build, tests, and npm pack --dry-run without publishing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Verify and publish npm workspaces via OIDC
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Upgrade npm for OIDC Trusted Publishing
+        run: |
+          npm install -g npm@latest
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const version = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim();
+            const [major, minor, patch] = version.split(".").map((n) => Number.parseInt(n, 10));
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            console.log(`npm version: ${version}`);
+            if (!ok) {
+              console.error(`npm >= 11.5.1 is required for Trusted Publishing, got ${version}`);
+              process.exit(1);
+            }
+          '
+
+      - name: Verify release tag and workspace versions match
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ inputs.tag || github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          node -e '
+            const root = require("./package.json");
+            const core = require("./packages/core/package.json");
+            const cli = require("./packages/local-mcp/package.json");
+            const { EVENT_NAME, REF_TYPE, REF_NAME, INPUT_TAG, DRY_RUN } = process.env;
+            const isDryRun = EVENT_NAME === "workflow_dispatch" && DRY_RUN === "true";
+
+            if (root.version !== core.version || root.version !== cli.version) {
+              console.error(
+                `Workspace version mismatch: root=${root.version}, core=${core.version}, local-mcp=${cli.version}`
+              );
+              process.exit(1);
+            }
+
+            const hasTag = Boolean(INPUT_TAG) || REF_TYPE === "tag";
+            if (!hasTag) {
+              if (isDryRun) {
+                console.log(`Dry run on ${REF_TYPE} "${REF_NAME}"; workspace versions aligned at ${root.version}.`);
+                process.exit(0);
+              }
+              console.error(`Refusing to publish from ${REF_TYPE} "${REF_NAME}". Push or dispatch a v* tag.`);
+              process.exit(1);
+            }
+
+            const expectedTag = `v${root.version}`;
+            if (REF_NAME !== expectedTag) {
+              console.error(`Tag "${REF_NAME}" does not match workspace version "${root.version}" (expected "${expectedTag}").`);
+              process.exit(1);
+            }
+            console.log(`Verified tag ${REF_NAME} matches ${core.name}@${core.version} and ${cli.name}@${cli.version}.`);
+          '
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build workspaces
+        run: npm run build
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Run unit & MCP stdio E2E tests
+        run: npm test
+
+      - name: Run deterministic catalog freshness audit
+        run: npm run catalog:freshness
+
+      - name: Dry-run package tarballs
+        run: |
+          npm pack --dry-run --workspace=@perks-reminder/core
+          npm pack --dry-run --workspace=perks-reminder
+
+      - name: Publish workspaces to npm via OIDC Trusted Publishing
+        if: github.event_name == 'push' || inputs.dry_run == false
+        run: |
+          VERSION="$(node -p 'require("./package.json").version')"
+          publish_if_missing() {
+            local pkg="$1"
+            if npm view "${pkg}@${VERSION}" version >/dev/null 2>&1; then
+              echo "${pkg}@${VERSION} is already published on npm; skipping."
+            else
+              npm publish --workspace="${pkg}" --access public
+            fi
+          }
+          publish_if_missing "@perks-reminder/core"
+          publish_if_missing "perks-reminder"
+
+      - name: Create GitHub release
+        if: github.event_name == 'push' || inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "GitHub release $TAG_NAME already exists; skipping creation."
+          else
+            gh release create "$TAG_NAME" --title "$TAG_NAME" --generate-notes
+          fi
