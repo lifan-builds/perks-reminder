@@ -1,6 +1,6 @@
 {
   "name": "perks-reminder",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Perks Reminder Local — headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
   "license": "Apache-2.0",
   "type": "module",

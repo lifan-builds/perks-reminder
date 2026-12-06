@@ -4,7 +4,7 @@
   "serverInfo": {
     "name": "perks-reminder",
     "title": "Perks Reminder",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Open-source credit card perks memory for AI agents and humans. Tracks recurring statement credits, reset windows, household P1/P2 wallets, and annual-fee ROI across Remote Streamable HTTP MCP (OAuth 2.1 + Bearer PAT) and Local stdio MCP/CLI — without bank logins.",
     "attribution": "Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)"
   },

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Perks Reminder API",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "summary": "Credit card perks, statement credits, and annual-fee ROI ledger API for Meta Muse, OpenAI ChatGPT / Dots, Google Gemini, and Claude Custom Connectors.",
     "description": "Cloud-agent REST API and ledger portability endpoints for Perks Reminder. Supports OAuth 2.1 (Authorization Code + PKCE S256) and Bearer Personal Access Tokens (for Meta Muse Custom Connectors and direct API integrations). For native MCP clients (ChatGPT / Dots, Meta Muse Connector Platform, Google Tasks in Gemini, Claude), connect via Streamable HTTP at https://www.perks-reminder.com/mcp. Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder).",
     "license": {

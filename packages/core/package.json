@@ -1,6 +1,6 @@
 {
   "name": "@perks-reminder/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Runtime-agnostic shared domain core, ledger.json v2.0 schema, statement reconciler, ICS generator, and MCP tool contract for Perks Reminder.",
   "license": "Apache-2.0",
   "type": "module",

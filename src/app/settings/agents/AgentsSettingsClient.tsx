@@ -333,7 +333,7 @@ export default function AgentsSettingsClient({
                 </h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Cloud assistants authorized via{' '}
-                  <code className="break-all rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  <code className="inline-block max-w-full [overflow-wrap:anywhere] rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground">
                     {REMOTE_MCP_URL}
                   </code>
                   . Every update stays live-synced with your dashboard.

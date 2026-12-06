@@ -389,7 +389,7 @@ describe('Remote Streamable HTTP MCP (/mcp) and Cloud-Agent REST (/api/v1/*)', (
 
     const initJson = await initRes.json();
     expect(initJson.result.serverInfo.name).toBe('perks-reminder');
-    expect(initJson.result.serverInfo.version).toBe('0.1.0');
+    expect(initJson.result.serverInfo.version).toBe('0.1.1');
 
     // 2. tools/list via legacy PAT (['ledger:read', 'ledger:write']) on /api/mcp alias
     const listRes = await postApiMcpAlias(
