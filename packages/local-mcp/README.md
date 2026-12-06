@@ -2,8 +2,8 @@
 
 Credit card perks, statement credits, and annual-fee ROI memory for AI agents — local stdio MCP server and CLI with optional Perks Reminder Web sync.
 
-- **Website & Remote MCP:** https://www.perks-reminder.com (`https://www.perks-reminder.com/mcp`)
-- **OpenAPI Spec (Meta Muse / ChatGPT Actions):** https://www.perks-reminder.com/openapi.json
+- **Website & Remote MCP:** https://www.perks-reminder.com (`https://www.perks-reminder.com/mcp`, OAuth 2.1 PKCE)
+- **OpenAPI Spec (REST Fallback & ChatGPT Actions):** https://www.perks-reminder.com/openapi.json
 - **Agent Onboarding Guide:** https://www.perks-reminder.com/onboarding.md
 - **Source:** https://github.com/lifan-builds/perks-reminder
 

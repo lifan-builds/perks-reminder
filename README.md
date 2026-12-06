@@ -16,11 +16,11 @@ Manual credit card trackers always fall out of date, and binding bank credential
 
 ## 10-Second Setup: Paste One Prompt
 
-Paste this prompt into **ChatGPT / Dots, Meta Muse, Google Tasks in Gemini, Claude, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw** (identical to [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
+Paste this prompt into **Meta Muse, ChatGPT / Dots, Claude, Google Tasks in Gemini, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw** (identical to [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
 
 ```text
 Set up Perks Reminder for me by following https://www.perks-reminder.com/onboarding.md.
-Connect the Remote MCP server (https://www.perks-reminder.com/mcp via browser OAuth sign-in/sign-up) if you're a cloud agent (ChatGPT/Dots, Muse, Gemini Tasks, Claude.ai), or install/verify the `perks-reminder` Local MCP/CLI and ask whether I want Local-only, Sign in to an existing Perks Reminder Web account, or Sign up for a new Web account (via browser approval — never ask for my password), then ask me for my credit cards and perk statuses and log everything in one step.
+If you're a cloud agent (Meta Muse, ChatGPT / Dots, Claude.ai, Google Tasks in Gemini), connect the Remote Streamable HTTP MCP server at https://www.perks-reminder.com/mcp via OAuth 2.1 auto-discovery (https://www.perks-reminder.com/.well-known/oauth-protected-resource, scopes: mcp:tools ledger:read ledger:write; save the connector persistently if supported). If you're a local agent, install/verify the `perks-reminder` Local MCP/CLI and ask whether I want Local-only, Sign in to an existing Web account, or Sign up for a new Web account (browser approval only — never ask for bank logins or passwords). Once connected, call get_wallet_summary first: if my wallet already has cards, show my unused credits and upcoming safe-by deadlines; otherwise ask for my cards and perk statuses and log everything in one ingest_benefit_status call.
 ```
 
 ## Connect Your Agent
@@ -74,8 +74,8 @@ For zero-install cloud agents, connect directly to the hosted sync service at [w
 
 | Agent / Platform | Transport | Endpoint | Auth |
 | --- | --- | --- | --- |
-| **ChatGPT / OpenAI Dots**, **Meta Muse**, **Google Tasks in Gemini**, **Claude.ai** | Remote Streamable HTTP MCP | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered, browser sign-in or sign-up) or Bearer PAT |
-| **Consumer Meta Muse Custom Connectors** / **ChatGPT Actions** | OpenAPI 3.1 REST | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or 1-click Personal Access Token from `/settings/agents` |
+| **Meta Muse**, **ChatGPT / OpenAI Dots**, **Claude.ai**, **Google Tasks in Gemini** | Remote Streamable HTTP MCP (recommended) | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered via `/.well-known/oauth-protected-resource`, scopes `mcp:tools ledger:read ledger:write`) or Bearer PAT |
+| **ChatGPT Actions** / **REST-only Custom Connectors** | OpenAPI 3.1 REST (fallback) | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or Personal Access Token from `/settings/agents` (stored in Secure Credentials Store) |
 
 Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
 

@@ -16,7 +16,7 @@ Track credit card perks, recurring statement credits, P1/P2 household cards, and
 Both modes share the exact same 14 MCP tools and `ledger.json` v2.0 format:
 
 - **Perks Reminder Local**: Headless stdio MCP (`perks-reminder mcp`) and CLI (`perks-reminder ...`) backed by a local JSON ledger (default `~/.perks-reminder/ledger.json`; override via `--ledger <path>` or `PERKS_REMINDER_LEDGER`). Uses a bundled card catalog refreshed via ETag from `https://www.perks-reminder.com/catalog.json`.
-- **Perks Reminder Web (Remote MCP & REST Sync)**: Remote Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` secured with OAuth 2.1 PKCE (`/.well-known/oauth-protected-resource`, dynamic client registration, browser login/sign-up at `/oauth/authorize`) or a Personal Access Token (`Authorization: Bearer pr_pat_...` from `/settings/agents`), plus REST/OpenAPI at `https://www.perks-reminder.com/openapi.json` (`/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`) for Consumer Muse Custom Connectors and ChatGPT/Dots, and CLI sync (`perks-reminder auth login`, `pull`, `push`). Every change stays live-synced with the Web dashboard, Audit Log + 1-click Undo, and email/`.ics` reminders.
+- **Perks Reminder Web (Remote MCP & REST Sync)**: Remote Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` secured with OAuth 2.1 PKCE (`/.well-known/oauth-protected-resource`, RFC 7591 dynamic client registration, browser login/sign-up at `/oauth/authorize`, recommended scopes `mcp:tools ledger:read ledger:write`) — works natively with Meta Muse, ChatGPT / Dots, Claude.ai, and Gemini — plus an OpenAPI 3.1 REST fallback at `https://www.perks-reminder.com/openapi.json` (`/api/v1/wallet`, `/api/v1/ingest`, `/api/v1/undo`) or Bearer PAT (`Authorization: Bearer pr_pat_...` stored in the agent's Secure Credentials Store) and CLI sync (`perks-reminder auth login`, `pull`, `push`). Every change stays live-synced with the Web dashboard, Audit Log + 1-click Undo, and email/`.ics` reminders.
 
 Minimal Local MCP server configuration (Claude Code, Codex, Gemini CLI, OpenClaw):
 
@@ -57,19 +57,20 @@ If MCP tools are unavailable in a local shell session, invoke the `perks-reminde
 
 When a new or returning user pastes an onboarding prompt or asks you to set up Perks Reminder from scratch:
 
-1. **Install or verify `perks-reminder` Local MCP/CLI.**
-   - Check whether the 14 MCP tools are already connected (e.g., `get_wallet_summary`) or verify the CLI with `perks-reminder --version`.
-   - If neither is installed, install `perks-reminder` (or run via `npx -y perks-reminder`) and offer the minimal MCP config above.
+1. **Connect Remote MCP (cloud agents) or verify Local MCP/CLI (local agents).**
+   - **Cloud agents (Meta Muse, ChatGPT / Dots, Claude.ai, Gemini):** Connect to `https://www.perks-reminder.com/mcp` (Streamable HTTP) using OAuth 2.1 auto-discovery (`https://www.perks-reminder.com/.well-known/oauth-protected-resource`, scopes `mcp:tools ledger:read ledger:write`). Guide the user through browser consent at `/oauth/authorize` plus any host site-access approval, save the connector persistently if supported, and **skip Step 2** (Remote MCP is already live-synced with Perks Reminder Web). Fall back to `https://www.perks-reminder.com/openapi.json` or a PAT from `/settings/agents` (entered only in the agent's Secure Credentials Store) if the host does not support Remote MCP or OAuth 2.1 DCR.
+   - **Local agents:** Check whether the 14 MCP tools are already connected (e.g., `get_wallet_summary`) or verify the CLI with `perks-reminder --version`. If neither is installed, install `perks-reminder` (or run via `npx -y perks-reminder`) and offer the minimal MCP config above.
 
-2. **Ask where their wallet should live (never ask for passwords in chat).**
+2. **Ask where their wallet should live (Local agents only — never ask for passwords in chat).**
    Offer three clear choices:
    - **Local-only**: Store everything privately in `~/.perks-reminder/ledger.json` with zero account required.
    - **Sign in to an existing Perks Reminder Web account**: Run `perks-reminder auth login` (prints a short code and opens/links `/auth/cli` for browser approval — Google, GitHub, or Email+Password stay in the browser), then run `perks-reminder pull` (default `--mode replace`; pass `--mode merge` to preserve existing local cards) to fetch their existing Web wallet locally.
    - **Sign up for a new Perks Reminder Web account**: Run `perks-reminder auth login`, click **Create a new account** on `/auth/cli` and approve access in the browser, then sync local changes up with `perks-reminder push` (default `--mode merge`; or `--mode replace`) after ingesting cards.
    - Use `perks-reminder auth status` to confirm the signed-in account and `perks-reminder auth logout` to revoke the token at any time.
 
-3. **Convert any free-form dump into ONE `ingest_benefit_status` call.**
-   Invite the user to paste whatever they already have—casual chat text, a spreadsheet/Notion table, Amex/Chase portal screenshots, or statement credit lines. Normalize everything into a single deterministic, idempotent `ingest_benefit_status` call (or `perks-reminder ingest <file.json|-> --json` over CLI):
+3. **Inspect with `get_wallet_summary` first, then convert any free-form dump into ONE `ingest_benefit_status` call.**
+   - Call `get_wallet_summary` right after connecting: if cards already exist (returning Web user), immediately summarize claimed USD, remaining USD, net ROI, and open credits with nearest safe-by charge dates, then ask what to mark used, ignore, or add.
+   - If the wallet is empty (or the user shares new updates), invite them to paste whatever they already have—casual chat text, a spreadsheet/Notion table, Amex/Chase portal screenshots, or statement credit lines—and normalize everything into a single deterministic, idempotent `ingest_benefit_status` call (or `perks-reminder ingest <file.json|-> --json` over CLI):
 
 ```json
 {
