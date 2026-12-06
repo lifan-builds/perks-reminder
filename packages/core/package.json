@@ -16,9 +16,33 @@
   },
   "files": [
     "dist",
+    "README.md",
     "LICENSE",
     "NOTICE"
   ],
+  "keywords": [
+    "credit-cards",
+    "perks",
+    "statement-credits",
+    "mcp",
+    "model-context-protocol",
+    "rewards"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lifan-builds/perks-reminder.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://www.perks-reminder.com",
+  "bugs": {
+    "url": "https://github.com/lifan-builds/perks-reminder/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --format=cjs --platform=neutral --target=es2022 --packages=external --outfile=dist/index.cjs",
