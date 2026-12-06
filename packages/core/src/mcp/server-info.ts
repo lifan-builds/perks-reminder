@@ -1,12 +1,12 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 lifan-builds and contributors.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import type { Implementation } from '@modelcontextprotocol/sdk/types.js';
 
 export const PERKS_REMINDER_ATTRIBUTION =
   'Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)';
 
-export const PERKS_REMINDER_VERSION = '0.1.1';
+export const PERKS_REMINDER_VERSION = '0.2.0';
 
 /**
  * Canonical MCP serverInfo including Section 7 attribution per ATTRIBUTION.md.

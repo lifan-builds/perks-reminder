@@ -1,6 +1,6 @@
 /** @jest-environment node */
-// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 lifan-builds and contributors.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -346,11 +346,11 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
   });
 });
 
-describe('packages/local-mcp Apache-2.0 packaging invariants', () => {
-  it('ships Apache-2.0 LICENSE and NOTICE copied verbatim from skills/perks-reminder/ with zero native addons', () => {
+describe('packages/local-mcp AGPL-3.0-only & MIT skill packaging invariants', () => {
+  it('ships AGPL-3.0-only LICENSE, ATTRIBUTION.md, and TRADEMARKS.md with zero native addons and MIT skill license', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'package.json'), 'utf8'));
     expect(pkg.name).toBe('perks-reminder');
-    expect(pkg.license).toBe('Apache-2.0');
+    expect(pkg.license).toBe('AGPL-3.0-only');
     expect(pkg.bin['perks-reminder']).toBe('dist/cli.js');
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       '@modelcontextprotocol/sdk',
@@ -358,10 +358,16 @@ describe('packages/local-mcp Apache-2.0 packaging invariants', () => {
     ]);
 
     expect(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'LICENSE'), 'utf8')).toBe(
-      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/LICENSE'), 'utf8')
+      fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8')
     );
-    expect(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'NOTICE'), 'utf8')).toBe(
-      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/NOTICE'), 'utf8')
+    expect(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'ATTRIBUTION.md'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'ATTRIBUTION.md'), 'utf8')
+    );
+    expect(fs.readFileSync(path.join(LOCAL_MCP_DIR, 'TRADEMARKS.md'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'TRADEMARKS.md'), 'utf8')
+    );
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/LICENSE'), 'utf8')).toContain(
+      'MIT License'
     );
   });
 });

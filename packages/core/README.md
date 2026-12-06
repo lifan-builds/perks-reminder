@@ -27,6 +27,6 @@ import { getDefaultCatalogIndex, createPerksMcpServer } from '@perks-reminder/co
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+`AGPL-3.0-only` with Section 7 attribution terms. See `LICENSE`, `ATTRIBUTION.md`, and `TRADEMARKS.md`.
 
 > Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)

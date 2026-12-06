@@ -20,9 +20,10 @@ npm test
 npm run catalog:freshness
 ```
 
-## License & Notice
+## License, Attribution & Trademarks
 
-This repository is 100% open source under the [Apache License, Version 2.0](LICENSE) with the attribution terms in [NOTICE](NOTICE). Any redistribution or derivative work must retain a readable copy of [NOTICE](NOTICE).
+- Core engine, Local MCP/CLI, catalog, and scripts are open source under the [GNU Affero General Public License, Version 3 only](LICENSE) (`AGPL-3.0-only`) with Section 7 terms in [ATTRIBUTION.md](ATTRIBUTION.md) and trademark rules in [TRADEMARKS.md](TRADEMARKS.md).
+- The Agent Skill under `skills/perks-reminder/` is licensed under the [MIT License](skills/perks-reminder/LICENSE).
 
 ## Contributor License Agreement
 
@@ -30,4 +31,4 @@ Sign the [CLA](CLA.md) once, on your first pull request. The CLA Assistant bot c
 
 > I have read the CLA Document and I hereby sign the CLA
 
-You keep the copyright in your contribution. The CLA lets lifan-builds distribute contributions under Apache-2.0 as well as in downstream hosted and commercial offerings.
+You keep the copyright in your contribution. The CLA lets lifan-builds distribute contributions under `AGPL-3.0-only` / `MIT` as well as in the hosted service at `www.perks-reminder.com`.

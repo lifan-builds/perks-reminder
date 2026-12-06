@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 lifan-builds and contributors.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { BenefitCycleAlignment, BenefitFrequency } from '../types/index.js';
 import { calculateBenefitCycle, calculateOneTimeBenefitLifetime } from './benefit-cycle.js';
 import { normalizeCycleDate } from './dateUtils.js';

@@ -61,4 +61,4 @@ npx -y perks-reminder ics --horizon 30
 
 ## License
 
-`perks-reminder` (Local MCP & CLI) is licensed under **Apache-2.0**. See `LICENSE` and `NOTICE`.
+`perks-reminder` (Local MCP & CLI) is licensed under **AGPL-3.0-only** with Section 7 attribution terms. See `LICENSE`, `ATTRIBUTION.md`, and `TRADEMARKS.md`.

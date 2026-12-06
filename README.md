@@ -2,7 +2,7 @@
 
 **Your AI remembers every credit card perk.**
 
-Perks Reminder is open-source (**Apache-2.0**) memory and context for AI agents — shipping a runtime-agnostic domain engine (`@perks-reminder/core`), a canonical 45-card / 166-credit / 34-guide catalog, a zero-login local stdio MCP server & CLI (`perks-reminder`), and an Agent Skill (`SKILL.md`).
+Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP server, and catalog; **MIT** for the Agent Skill) memory and context for AI agents — shipping a runtime-agnostic domain engine (`@perks-reminder/core`), a canonical 45-card / 166-credit / 34-guide catalog, a zero-login local stdio MCP server & CLI (`perks-reminder`), and an Agent Skill (`SKILL.md`).
 
 [Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [npm (`@perks-reminder/core`)](https://www.npmjs.com/package/@perks-reminder/core) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
@@ -144,7 +144,7 @@ packages/
 skills/
   perks-reminder/          # Agent Skill (SKILL.md + references/tool-cheatsheet.md)
 scripts/
-  audit-catalog-freshness.ts  # Deterministic catalog freshness & issuer-page drift audit
+  audit-catalog-freshness.ts  # Deterministic offline catalog schema & lifecycle audit
 docs/
   community-data-quality-loop.md
   benefit-usage-sources.md
@@ -164,12 +164,12 @@ npm run catalog:freshness
 
 Catalog PRs and issuer-drift updates are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/community-data-quality-loop.md](docs/community-data-quality-loop.md).
 
-## License
+## License & Trademarks
 
-This repository is licensed under the [Apache License, Version 2.0](LICENSE) with the accompanying [NOTICE](NOTICE) file.
-
-Redistributions and derivative works must retain a readable copy of [NOTICE](NOTICE):
+- **Core engine, Local MCP/CLI & Catalog (`packages/`, `scripts/`):** Licensed under the [GNU Affero General Public License, Version 3 only](LICENSE) (`AGPL-3.0-only`) with Section 7 attribution and non-endorsement terms in [ATTRIBUTION.md](ATTRIBUTION.md). Running the local MCP/CLI on your own machine has zero copyleft obligations; `AGPL-3.0-only` ensures commercial hosted derivatives contribute back under the same license.
+- **Agent Skill (`skills/perks-reminder/`):** Licensed under the [MIT License](skills/perks-reminder/LICENSE) so you can freely copy, remix, and share `SKILL.md` across any agent or skill registry.
+- **Trademarks:** See [TRADEMARKS.md](TRADEMARKS.md). Forks and redistributions must retain the attribution notice in [ATTRIBUTION.md](ATTRIBUTION.md):
 
 > Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)
 
-Copyright © 2025-2026 [lifan-builds](https://github.com/lifan-builds). Contributions are accepted under [CONTRIBUTING.md](CONTRIBUTING.md) with a one-time [CLA](CLA.md).
+Copyright © 2025-2026 [lifan-builds](https://github.com/lifan-builds). Contributions are accepted under [CONTRIBUTING.md](CONTRIBUTING.md) with a one-time [CLA](CLA.md), which lets lifan-builds maintain the hosted sync service at [www.perks-reminder.com](https://www.perks-reminder.com) alongside the open-source release.

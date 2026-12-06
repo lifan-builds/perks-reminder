@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 lifan-builds and contributors.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { PublicStaticCard, StaticPredefinedBenefit, StaticPredefinedCard } from './static-catalog.js';
 import { catalogLifecycleState, type CatalogIsoDate, type CatalogLifecycleMetadata } from './lifecycle.js';
 
@@ -226,59 +226,5 @@ export function auditCatalogFreshness(
       info: findings.filter((finding) => finding.severity === 'info').length,
     },
     findings,
-  };
-}
-
-export interface IssuerPageObservation {
-  cardCatalogKey: string;
-  url: string;
-  status: number | 'error';
-  amounts: number[];
-  annualFeeMentioned: boolean;
-  missingBenefitAmounts: Array<{ benefitCatalogKey: string; description: string; maxAmount: number }>;
-}
-
-const MONEY_PATTERN = /\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/g;
-
-/** Dollar figures stated on an issuer page, after stripping markup. */
-export function extractDollarAmounts(html: string): number[] {
-  const text = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;|&#160;/g, ' ');
-  return Array.from(
-    new Set(Array.from(text.matchAll(MONEY_PATTERN), (match) => Number(match[1].replace(/,/g, '')))),
-  ).sort((left, right) => left - right);
-}
-
-/**
- * Compares the Catalog against an issuer page: every credit's stated dollar
- * figure and the annual fee should appear somewhere on the page. Absence is a
- * review signal, not proof of a change.
- */
-export function diffIssuerPage(
-  card: StaticPredefinedCard,
-  url: string,
-  status: number | 'error',
-  html: string,
-): IssuerPageObservation {
-  const amounts = extractDollarAmounts(html);
-  const present = new Set(amounts);
-  const statedAmount = (benefit: StaticPredefinedBenefit) => {
-    const match = /\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/.exec(benefit.description);
-    return match ? Number(match[1].replace(/,/g, '')) : benefit.maxAmount;
-  };
-  return {
-    cardCatalogKey: card.catalogKey,
-    url,
-    status,
-    amounts,
-    annualFeeMentioned: card.annualFee === 0 || present.has(card.annualFee),
-    missingBenefitAmounts: status === 'error' || amounts.length === 0
-      ? []
-      : card.benefits
-        .filter((benefit) => benefit.maxAmount > 0 && !present.has(statedAmount(benefit)) && !present.has(benefit.maxAmount))
-        .map((benefit) => ({ benefitCatalogKey: benefit.catalogKey, description: benefit.description, maxAmount: benefit.maxAmount })),
   };
 }

@@ -1,6 +1,6 @@
 /** @jest-environment node */
-// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 lifan-builds and contributors.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -108,15 +108,18 @@ describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
     expect(fp).toBe(expectedFp);
   });
 
-  it('ships Apache-2.0 LICENSE and NOTICE copied verbatim from skills/perks-reminder/', () => {
+  it('ships AGPL-3.0-only LICENSE, ATTRIBUTION.md, and TRADEMARKS.md copied verbatim from repo root', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(CORE_DIR, 'package.json'), 'utf8'));
-    expect(pkg.license).toBe('Apache-2.0');
+    expect(pkg.license).toBe('AGPL-3.0-only');
 
     expect(fs.readFileSync(path.join(CORE_DIR, 'LICENSE'), 'utf8')).toBe(
-      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/LICENSE'), 'utf8')
+      fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8')
     );
-    expect(fs.readFileSync(path.join(CORE_DIR, 'NOTICE'), 'utf8')).toBe(
-      fs.readFileSync(path.join(REPO_ROOT, 'skills/perks-reminder/NOTICE'), 'utf8')
+    expect(fs.readFileSync(path.join(CORE_DIR, 'ATTRIBUTION.md'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'ATTRIBUTION.md'), 'utf8')
+    );
+    expect(fs.readFileSync(path.join(CORE_DIR, 'TRADEMARKS.md'), 'utf8')).toBe(
+      fs.readFileSync(path.join(REPO_ROOT, 'TRADEMARKS.md'), 'utf8')
     );
   });
 
