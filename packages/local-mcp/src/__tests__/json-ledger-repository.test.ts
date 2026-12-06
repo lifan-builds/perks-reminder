@@ -354,7 +354,6 @@ describe('packages/local-mcp Apache-2.0 packaging invariants', () => {
     expect(pkg.bin['perks-reminder']).toBe('./dist/cli.js');
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       '@modelcontextprotocol/sdk',
-      '@perks-reminder/core',
       'zod',
     ]);
 

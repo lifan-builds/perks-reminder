@@ -733,7 +733,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: true,
+        destructiveHint: false,
         idempotentHint: true,
         openWorldHint: false,
       },

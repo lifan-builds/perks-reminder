@@ -21,13 +21,17 @@
    ```bash
    npm install -g perks-reminder
    ```
-3. To attach the stdio MCP server in Claude Code, Codex, Gemini CLI, or OpenClaw, add:
+3. To attach the 14-tool stdio MCP server in your agent harness:
+   - **Claude Code:** `claude mcp add perks-reminder -- npx -y perks-reminder mcp`
+   - **Codex:** `codex mcp add perks-reminder -- npx -y perks-reminder mcp`
+   - **Gemini CLI (user-wide):** `gemini mcp add -s user perks-reminder npx -y perks-reminder mcp`
+   - **OpenClaw / Claude Desktop / Cursor / generic `mcpServers` JSON:**
    ```json
    {
      "mcpServers": {
        "perks-reminder": {
-         "command": "perks-reminder",
-         "args": ["mcp"],
+         "command": "npx",
+         "args": ["-y", "perks-reminder", "mcp"],
          "env": {
            "PERKS_REMINDER_LEDGER": "~/.perks-reminder/ledger.json"
          }

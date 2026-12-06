@@ -95,7 +95,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         manage_custom_benefit: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
         reconcile_statement_lines: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         export_expiring_ics: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        undo_audit_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        undo_audit_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         ingest_benefit_status: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       };
 

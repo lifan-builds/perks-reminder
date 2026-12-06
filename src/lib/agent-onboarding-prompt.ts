@@ -46,8 +46,8 @@ codex mcp add perks-reminder -- npx -y perks-reminder mcp
 # Optional: connect Perks Reminder Web via browser approval
 npx -y perks-reminder auth login`;
 
-export const GEMINI_CLI_SETUP_SNIPPET = `# Register the 14-tool stdio MCP server in Gemini CLI
-gemini mcp add perks-reminder npx -y perks-reminder mcp
+export const GEMINI_CLI_SETUP_SNIPPET = `# Register the 14-tool stdio MCP server in Gemini CLI (user-wide)
+gemini mcp add -s user perks-reminder npx -y perks-reminder mcp
 
 # Optional: connect Perks Reminder Web via browser approval
 npx -y perks-reminder auth login`;

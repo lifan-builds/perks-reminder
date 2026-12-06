@@ -46,13 +46,15 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');try{fs.chmodSync('dist/cli.js',0o755)}catch{}\"",
+    "build": "rm -rf dist && tsc -p tsconfig.json --emitDeclarationOnly && esbuild src/cli.ts src/index.ts src/pdf-text.ts --bundle --splitting --format=esm --platform=node --target=node20 --external:@modelcontextprotocol/sdk --external:zod --outdir=dist && node -e \"const fs=require('node:fs');try{fs.chmodSync('dist/cli.js',0o755)}catch{}\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest --config jest.config.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.0",
-    "@perks-reminder/core": "^0.1.0",
     "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@perks-reminder/core": "^0.1.0"
   }
 }

@@ -106,7 +106,7 @@ Generate an RFC 5545 `.ics` calendar of safe-by charge deadlines and 9 AM `VALAR
 - **Inputs**: `horizonDays?` (integer, default `45`), `playerLabel?` (string), `baseBufferDays?` (`2 | 4 | 7`, default `4`; slow-posting credits automatically floor at `7` days)
 - **Returns**: `{ ics: string, eventCount: number, generatedAt: string }`.
 
-### 13. `undo_audit_entry` — `RO: false | Dest: true | Idemp: true | OW: false`
+### 13. `undo_audit_entry` — `RO: false | Dest: false | Idemp: true | OW: false`
 Inspect recent ledger mutations or revert a prior write by restoring its `before` snapshot and appending a compensating audit row.
 - **Inputs**: `auditId?` (string — reverts that entry) OR `listRecentLimit?` (integer, e.g. `10` — lists recent audit entries without mutating).
 - **Returns**: `{ undoneAuditId, compensatingAuditId, revision, restoredSummary }` (on undo) or `{ entries[] }` (on list).
