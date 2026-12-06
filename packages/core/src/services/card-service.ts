@@ -42,6 +42,15 @@ export interface AddCardsServiceResult {
   revision: number;
 }
 
+function normalizeClearableString(
+  value: string | null | undefined
+): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function validateOptionalDate(value: string | null | undefined, field: string): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null || value === '') return null;
@@ -250,9 +259,13 @@ export async function updateCard(
   }
 
   const patch: UpdateCardInput = {
-    ...(input.nickname !== undefined ? { nickname: input.nickname } : {}),
-    ...(input.playerLabel !== undefined ? { playerLabel: input.playerLabel } : {}),
-    ...(input.lastFourDigits !== undefined ? { lastFourDigits: input.lastFourDigits } : {}),
+    ...(input.nickname !== undefined ? { nickname: normalizeClearableString(input.nickname) } : {}),
+    ...(input.playerLabel !== undefined
+      ? { playerLabel: normalizeClearableString(input.playerLabel) }
+      : {}),
+    ...(input.lastFourDigits !== undefined
+      ? { lastFourDigits: normalizeClearableString(input.lastFourDigits) }
+      : {}),
     ...(input.openedDate !== undefined
       ? { openedDate: validateOptionalDate(input.openedDate, 'openedDate') }
       : {}),
@@ -276,10 +289,14 @@ export async function updateCard(
       ? { spendDeadline: validateOptionalDate(input.spendDeadline, 'spendDeadline') }
       : {}),
     ...(input.productChangedFrom !== undefined
-      ? { productChangedFrom: input.productChangedFrom }
+      ? { productChangedFrom: normalizeClearableString(input.productChangedFrom) }
       : {}),
-    ...(input.productChangedTo !== undefined ? { productChangedTo: input.productChangedTo } : {}),
-    ...(input.lifecycleNotes !== undefined ? { lifecycleNotes: input.lifecycleNotes } : {}),
+    ...(input.productChangedTo !== undefined
+      ? { productChangedTo: normalizeClearableString(input.productChangedTo) }
+      : {}),
+    ...(input.lifecycleNotes !== undefined
+      ? { lifecycleNotes: normalizeClearableString(input.lifecycleNotes) }
+      : {}),
     ...(input.appendEvent !== undefined
       ? (() => {
           const eventDescription = input.appendEvent.description?.trim() ?? '';

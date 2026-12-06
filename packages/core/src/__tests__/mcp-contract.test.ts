@@ -551,4 +551,57 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       await harness.close();
     }
   });
+
+  it('emits cross-agent JSON Schemas free of Gemini/Dots/Muse incompatibilities (no anyOf, exclusiveMinimum, type arrays, or untyped properties)', async () => {
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
+    try {
+      const { tools } = await harness.client.listTools();
+      expect(tools).toHaveLength(14);
+
+      const forbiddenKeys = new Set([
+        'anyOf',
+        'oneOf',
+        'allOf',
+        'not',
+        'exclusiveMinimum',
+        'exclusiveMaximum',
+        'const',
+      ]);
+
+      const violations: string[] = [];
+      const visit = (node: unknown, path: string): void => {
+        if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+        const record = node as Record<string, unknown>;
+        for (const [k, v] of Object.entries(record)) {
+          if (forbiddenKeys.has(k)) {
+            violations.push(`${path}.${k}`);
+          }
+          if (k === 'type' && Array.isArray(v)) {
+            violations.push(`${path}.type=${JSON.stringify(v)}`);
+          }
+          if (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v)) {
+            for (const [propName, propSchema] of Object.entries(v as Record<string, unknown>)) {
+              if (
+                !propSchema ||
+                typeof propSchema !== 'object' ||
+                typeof (propSchema as Record<string, unknown>).type !== 'string'
+              ) {
+                violations.push(`${path}.properties.${propName} missing string type`);
+              }
+              visit(propSchema, `${path}.properties.${propName}`);
+            }
+          } else if (v && typeof v === 'object') {
+            visit(v, `${path}.${k}`);
+          }
+        }
+      };
+
+      for (const tool of tools) {
+        visit(tool.inputSchema, tool.name);
+      }
+      expect(violations).toEqual([]);
+    } finally {
+      await harness.close();
+    }
+  });
 });

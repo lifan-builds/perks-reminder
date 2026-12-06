@@ -65,10 +65,11 @@ export function resolveOAuthIssuer(request?: Request): string {
   return resolveCliVerificationOrigin(request).replace(/\/$/, '');
 }
 
-export function buildProtectedResourceMetadata(origin: string) {
+export function buildProtectedResourceMetadata(origin: string, resourcePath = '/mcp') {
   const issuer = origin.replace(/\/$/, '');
+  const normalizedPath = resourcePath.startsWith('/') ? resourcePath : `/${resourcePath}`;
   return {
-    resource: `${issuer}/mcp`,
+    resource: `${issuer}${normalizedPath}`,
     authorization_servers: [issuer],
     bearer_methods_supported: ['header'],
     scopes_supported: [...OAUTH_SUPPORTED_SCOPES],
@@ -117,6 +118,23 @@ function isLoopbackHost(hostname: string): boolean {
   return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
 }
 
+const DISALLOWED_REDIRECT_SCHEMES = new Set([
+  'http:',
+  'https:',
+  'javascript:',
+  'data:',
+  'vbscript:',
+  'file:',
+  'blob:',
+  'about:',
+  'ftp:',
+  'ftps:',
+  'ws:',
+  'wss:',
+  'mailto:',
+  'tel:',
+]);
+
 export function isAllowedOAuthRedirectUri(raw: unknown): raw is string {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
@@ -138,6 +156,16 @@ export function isAllowedOAuthRedirectUri(raw: unknown): raw is string {
   }
 
   if (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname)) {
+    return true;
+  }
+
+  // RFC 8252 Section 7.1 private-use URI schemes for native desktop/mobile MCP apps
+  // (e.g. cursor://..., claude://..., chatgpt://..., muse://..., com.example.app:/callback).
+  if (
+    !DISALLOWED_REDIRECT_SCHEMES.has(parsed.protocol) &&
+    /^[a-z][a-z0-9+.-]*:$/.test(parsed.protocol) &&
+    (Boolean(parsed.hostname) || parsed.pathname.startsWith('/'))
+  ) {
     return true;
   }
 

@@ -53,7 +53,7 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: Request) {
-  const auth = await resolveRemoteMcpAuth(request, { requiredScope: 'ledger:write' });
+  const auth = await resolveRemoteMcpAuth(request);
   if (!auth) {
     const issuer = resolveOAuthIssuer(request);
     return oauthJsonResponse(
@@ -66,6 +66,28 @@ export async function POST(request: Request) {
         'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
           error: 'invalid_token',
           errorDescription: AUTH_REQUIRED_DESCRIPTION,
+        }),
+      }
+    );
+  }
+
+  if (
+    auth.scopes.length > 0 &&
+    !auth.scopes.includes('ledger:write') &&
+    !auth.scopes.includes('mcp:tools')
+  ) {
+    const issuer = resolveOAuthIssuer(request);
+    const description = 'Token requires ledger:write or mcp:tools scope.';
+    return oauthJsonResponse(
+      {
+        error: 'insufficient_scope',
+        error_description: description,
+      },
+      403,
+      {
+        'WWW-Authenticate': buildWwwAuthenticateHeader(issuer, {
+          error: 'insufficient_scope',
+          errorDescription: description,
         }),
       }
     );

@@ -175,7 +175,10 @@ global.Request = class Request {
   constructor(url: string, init?: any) {
     this._url = url;
     this.method = init?.method || 'GET';
-    this.headers = createMockHeaders(init?.headers);
+    this.headers =
+      typeof Headers !== 'undefined' && init?.headers instanceof Headers
+        ? init.headers
+        : createMockHeaders(init?.headers);
 
     this.body = init?.body;
   }
@@ -202,7 +205,10 @@ global.Response = class Response {
   constructor(body?: any, init?: any) {
     this.status = init?.status || 200;
     this.statusText = init?.statusText || 'OK';
-    this.headers = createMockHeaders(init?.headers);
+    this.headers =
+      typeof Headers !== 'undefined' && init?.headers instanceof Headers
+        ? init.headers
+        : createMockHeaders(init?.headers);
     this.body = body;
   }
 

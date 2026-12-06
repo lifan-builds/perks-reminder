@@ -1,0 +1,61 @@
+# Perks Reminder (`perks-reminder`)
+
+Credit card perks, statement credits, and annual-fee ROI memory for AI agents — local stdio MCP server and CLI with optional Perks Reminder Web sync.
+
+- **Website & Remote MCP:** https://www.perks-reminder.com (`https://www.perks-reminder.com/mcp`)
+- **OpenAPI Spec (Meta Muse / ChatGPT Actions):** https://www.perks-reminder.com/openapi.json
+- **Agent Onboarding Guide:** https://www.perks-reminder.com/onboarding.md
+- **Source:** https://github.com/lifan-builds/perks-reminder
+
+## Quick Start
+
+### Local MCP (Claude Code, Codex, Cursor, Gemini CLI, Antigravity, Devin)
+
+```bash
+# Claude Code
+claude mcp add perks-reminder -- npx -y perks-reminder mcp
+
+# OpenAI Codex CLI
+codex mcp add perks-reminder -- npx -y perks-reminder mcp
+
+# Gemini CLI
+gemini mcp add -s user perks-reminder npx -y perks-reminder mcp
+```
+
+Generic MCP JSON config (Claude Desktop, Cursor, Antigravity, Devin):
+
+```json
+{
+  "mcpServers": {
+    "perks-reminder": {
+      "command": "npx",
+      "args": ["-y", "perks-reminder", "mcp"]
+    }
+  }
+}
+```
+
+### Cloud Agents (ChatGPT / Dots, Meta Muse, Google Tasks in Gemini, Claude.ai)
+
+Connect via Remote Streamable HTTP MCP with OAuth 2.1 PKCE login:
+
+- **Remote MCP URL:** `https://www.perks-reminder.com/mcp`
+- **OpenAPI Spec:** `https://www.perks-reminder.com/openapi.json`
+
+### CLI Usage
+
+```bash
+npx -y perks-reminder --version
+npx -y perks-reminder mcp
+npx -y perks-reminder login
+npx -y perks-reminder summary
+npx -y perks-reminder sync
+```
+
+## 14 MCP Tools
+
+`list_catalog`, `get_benefit_guide`, `get_wallet_summary`, `add_cards`, `update_card`, `delete_card`, `set_benefit_usage`, `batch_set_benefit_usage`, `set_tracking_mode`, `manage_custom_benefit`, `reconcile_statement_lines`, `export_expiring_ics`, `undo_audit_entry`, `ingest_benefit_status`.
+
+## License
+
+`perks-reminder` (Local MCP & CLI) is licensed under **Apache-2.0**. See `LICENSE` and `NOTICE`.

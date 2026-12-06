@@ -151,7 +151,7 @@ const benefitUsageItemShape = {
   addAmount: z
     .number()
     .finite()
-    .positive()
+    .min(0.01)
     .optional()
     .describe('Relative positive USD increment to add (prefer absolute usedAmount when possible).'),
 };
@@ -161,17 +161,17 @@ const benefitUsageItemSchema = z.object(benefitUsageItemShape);
 const structuredStatementLineSchema = z.object({
   postedDate: z
     .string()
-    .nullable()
-    .describe('UTC posting date in YYYY-MM-DD format, or null if undated.'),
+    .optional()
+    .describe('Optional UTC posting date in YYYY-MM-DD format; omit if undated.'),
   description: z.string().min(1).describe('Statement credit description.'),
   amount: z
     .number()
     .finite()
-    .positive()
+    .min(0.01)
     .describe('Positive USD amount of the statement credit (e.g. 50 for a -$50 credit).'),
-  cardDigitsHint: z.string().nullable().optional().describe('Optional card last 4 or 5 digits.'),
-  cardMemberHint: z.string().nullable().optional().describe('Optional cardholder / member name.'),
-  cardProductHint: z.string().nullable().optional().describe('Optional card product name.'),
+  cardDigitsHint: z.string().optional().describe('Optional card last 4 or 5 digits.'),
+  cardMemberHint: z.string().optional().describe('Optional cardholder / member name.'),
+  cardProductHint: z.string().optional().describe('Optional card product name.'),
 });
 
 /**
@@ -352,27 +352,24 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .array(
             z.object({
               cardCatalogKey: z.string().min(1).describe('Immutable catalog key (card:...).'),
-              openedDate: z.string().nullable().optional().describe('Card opened date (YYYY-MM-DD).'),
-              lastFourDigits: z.string().nullable().optional().describe('Last 4 digits (or 5 for Amex).'),
-              nickname: z.string().nullable().optional().describe('Optional card nickname.'),
-              playerLabel: z.string().nullable().optional().describe('Household player label (e.g. "P1", "P2").'),
+              openedDate: z.string().optional().describe('Card opened date (YYYY-MM-DD).'),
+              lastFourDigits: z.string().optional().describe('Last 4 digits (or 5 for Amex).'),
+              nickname: z.string().optional().describe('Optional card nickname.'),
+              playerLabel: z.string().optional().describe('Household player label (e.g. "P1", "P2").'),
             })
           )
           .optional()
           .describe('Structured cards array with optional metadata.'),
         playerLabel: z
           .string()
-          .nullable()
           .optional()
           .describe('Optional default playerLabel applied when using shorthand.'),
         openedDate: z
           .string()
-          .nullable()
           .optional()
           .describe('Optional default openedDate (YYYY-MM-DD) applied when using shorthand.'),
         lastFourDigits: z
           .string()
-          .nullable()
           .optional()
           .describe('Optional lastFourDigits applied when adding a single card via shorthand.'),
       },
@@ -406,25 +403,28 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         'Update card metadata, openedDate, annual fee/SUB deadlines, lifecycleStatus (ACTIVE/CLOSED/PRODUCT_CHANGED), or append a timeline event.',
       inputSchema: {
         cardId: z.string().min(1).describe('Wallet card ID to update.'),
-        nickname: z.string().nullable().optional(),
-        playerLabel: z.string().nullable().optional(),
-        lastFourDigits: z.string().nullable().optional(),
-        openedDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
+        nickname: z.string().optional().describe('Card nickname (pass empty string "" to clear).'),
+        playerLabel: z.string().optional().describe('Household player label such as "P1" or "P2" (pass "" to clear).'),
+        lastFourDigits: z.string().optional().describe('Last 4 digits (or 5 for Amex; pass "" to clear).'),
+        openedDate: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
         lifecycleStatus: CardLifecycleStatusSchema.optional(),
-        closedDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
-        annualFeeAmount: z.number().finite().nonnegative().nullable().optional(),
-        annualFeeDueDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
-        signupBonusDeadline: z.string().nullable().optional().describe('YYYY-MM-DD.'),
-        spendDeadline: z.string().nullable().optional().describe('YYYY-MM-DD.'),
-        productChangedFrom: z.string().nullable().optional(),
-        productChangedTo: z.string().nullable().optional(),
-        lifecycleNotes: z.string().nullable().optional(),
+        closedDate: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
+        annualFeeAmount: z.number().finite().nonnegative().optional().describe('Annual fee USD amount (0 for no annual fee).'),
+        annualFeeDueDate: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
+        signupBonusDeadline: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
+        spendDeadline: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
+        productChangedFrom: z.string().optional().describe('Previous card name (pass "" to clear).'),
+        productChangedTo: z.string().optional().describe('New card name (pass "" to clear).'),
+        lifecycleNotes: z.string().optional().describe('Lifecycle notes (pass "" to clear).'),
         appendEvent: z
           .object({
             eventType: CardEventTypeSchema,
             eventDate: z.string().min(1).describe('YYYY-MM-DD.'),
             description: z.string().min(1),
-            metadata: z.unknown().optional(),
+            metadata: z
+              .record(z.string(), z.string())
+              .optional()
+              .describe('Optional flat key-value string metadata.'),
           })
           .optional(),
       },
@@ -588,14 +588,19 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         action: z.enum(['create', 'delete']).describe('"create" or "delete".'),
         description: z.string().optional().describe('Required for create.'),
         category: z.string().optional().describe('Required for create.'),
-        maxAmount: z.number().finite().nonnegative().nullable().optional(),
+        maxAmount: z
+          .number()
+          .finite()
+          .nonnegative()
+          .optional()
+          .describe('Optional USD amount; omit for non-monetary perks.'),
         frequency: BenefitFrequencySchema.optional().describe('Required for create.'),
         startDate: z.string().optional().describe('Required for create (YYYY-MM-DD).'),
-        endDate: z.string().nullable().optional().describe('Optional end date (YYYY-MM-DD).'),
-        creditCardId: z.string().nullable().optional(),
+        endDate: z.string().optional().describe('Optional end date (YYYY-MM-DD).'),
+        creditCardId: z.string().optional().describe('Optional wallet card ID to attach this benefit to.'),
         cycleAlignment: BenefitCycleAlignmentSchema.optional(),
-        fixedCycleStartMonth: z.number().int().min(1).max(12).nullable().optional(),
-        fixedCycleDurationMonths: z.number().int().min(1).nullable().optional(),
+        fixedCycleStartMonth: z.number().int().min(1).max(12).optional(),
+        fixedCycleDurationMonths: z.number().int().min(1).optional(),
         occurrencesInCycle: z.number().int().min(1).max(12).optional(),
         benefitId: z.string().optional().describe('Required for delete.'),
       },
@@ -653,8 +658,8 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .optional()
           .default('apply')
           .describe('"apply" (default) records unambiguous matches; "preview" is dry-run.'),
-        playerFilter: z.string().nullable().optional().describe('Optional household player filter.'),
-        creditCardId: z.string().nullable().optional().describe('Optional card ID filter.'),
+        playerFilter: z.string().optional().describe('Optional household player filter.'),
+        creditCardId: z.string().optional().describe('Optional card ID filter.'),
         idempotencyKey: z.string().min(1).optional().describe('Optional idempotency key.'),
       },
       annotations: {
@@ -667,7 +672,14 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     async (args) =>
       runTool(() =>
         reconcileStatementLines(deps.repo, catalog, {
-          lines: args.lines,
+          lines: args.lines?.map((line) => ({
+            postedDate: line.postedDate ?? null,
+            description: line.description,
+            amount: line.amount,
+            cardDigitsHint: line.cardDigitsHint ?? null,
+            cardMemberHint: line.cardMemberHint ?? null,
+            cardProductHint: line.cardProductHint ?? null,
+          })),
           text: args.text,
           mode: args.mode,
           playerFilter: args.playerFilter,

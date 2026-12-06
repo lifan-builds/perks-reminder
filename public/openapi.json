@@ -3,8 +3,8 @@
   "info": {
     "title": "Perks Reminder API",
     "version": "0.1.0",
-    "summary": "Credit card perks, statement credits, and annual-fee ROI ledger API for Claude Custom Connectors and ChatGPT Actions.",
-    "description": "Cloud-agent REST API and ledger portability endpoints for Perks Reminder. Supports OAuth 2.1 (Authorization Code + PKCE S256) and Bearer Personal Access Tokens. For native MCP clients, connect via Streamable HTTP at https://www.perks-reminder.com/mcp. Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder).",
+    "summary": "Credit card perks, statement credits, and annual-fee ROI ledger API for Meta Muse, OpenAI ChatGPT / Dots, Google Gemini, and Claude Custom Connectors.",
+    "description": "Cloud-agent REST API and ledger portability endpoints for Perks Reminder. Supports OAuth 2.1 (Authorization Code + PKCE S256) and Bearer Personal Access Tokens (for Meta Muse Custom Connectors and direct API integrations). For native MCP clients (ChatGPT / Dots, Meta Muse Connector Platform, Google Tasks in Gemini, Claude), connect via Streamable HTTP at https://www.perks-reminder.com/mcp. Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder).",
     "license": {
       "name": "AGPL-3.0-only",
       "url": "https://www.gnu.org/licenses/agpl-3.0.en.html"
@@ -449,7 +449,7 @@
     "securitySchemes": {
       "OAuth2": {
         "type": "oauth2",
-        "description": "OAuth 2.1 Authorization Code + PKCE S256 for Claude Custom Connectors and ChatGPT Actions.",
+        "description": "OAuth 2.1 Authorization Code + PKCE S256 for Meta Muse, OpenAI ChatGPT / Dots, Google Gemini, and Claude Custom Connectors.",
         "flows": {
           "authorizationCode": {
             "authorizationUrl": "https://www.perks-reminder.com/oauth/authorize",
@@ -629,12 +629,12 @@
         "type": "object",
         "required": ["description", "amount"],
         "properties": {
-          "postedDate": { "type": ["string", "null"], "description": "Optional UTC posting date (YYYY-MM-DD)." },
+          "postedDate": { "type": "string", "description": "Optional UTC posting date (YYYY-MM-DD)." },
           "description": { "type": "string", "minLength": 1 },
-          "amount": { "type": "number", "exclusiveMinimum": 0, "description": "Positive USD credit amount." },
-          "cardDigitsHint": { "type": ["string", "null"] },
-          "cardMemberHint": { "type": ["string", "null"] },
-          "cardProductHint": { "type": ["string", "null"] }
+          "amount": { "type": "number", "minimum": 0.01, "description": "Positive USD credit amount." },
+          "cardDigitsHint": { "type": "string", "description": "Optional card last 4 or 5 digits." },
+          "cardMemberHint": { "type": "string", "description": "Optional cardholder / member name." },
+          "cardProductHint": { "type": "string", "description": "Optional card product name." }
         }
       },
       "IngestBenefitStatusRequest": {
@@ -776,7 +776,7 @@
           "auditLog"
         ],
         "properties": {
-          "schemaVersion": { "type": "string", "const": "2.0" },
+          "schemaVersion": { "type": "string", "enum": ["2.0"] },
           "revision": { "type": "integer", "minimum": 0 },
           "updatedAt": { "type": "string", "format": "date-time" },
           "catalogVersion": { "type": "string" },

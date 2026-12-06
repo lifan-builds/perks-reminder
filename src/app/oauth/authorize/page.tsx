@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import { headers } from 'next/headers';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -67,7 +68,13 @@ export default async function OAuthAuthorizePage({
       message: 'Perks Reminder requires OAuth 2.1 PKCE with code_challenge_method=S256.',
     };
   } else {
-    const issuer = resolveOAuthIssuer();
+    const reqHeaders = await headers();
+    const hostHeader = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
+    const protoHeader = reqHeaders.get('x-forwarded-proto') || (hostHeader?.startsWith('localhost') || hostHeader?.startsWith('127.0.0.1') ? 'http' : 'https');
+    const headerRequest = hostHeader
+      ? new Request(`${protoHeader}://${hostHeader}/oauth/authorize`)
+      : undefined;
+    const issuer = resolveOAuthIssuer(headerRequest);
     const resource = normalizeResourceIndicator(rawResource || null, issuer);
     const client = await prisma.oAuthClient.findUnique({
       where: { clientId },
@@ -94,7 +101,11 @@ export default async function OAuthAuthorizePage({
     } else {
       let redirectHost = redirectUri;
       try {
-        redirectHost = new URL(redirectUri).host;
+        const parsed = new URL(redirectUri);
+        redirectHost =
+          parsed.protocol === 'https:' || parsed.protocol === 'http:'
+            ? parsed.host
+            : `${parsed.protocol}//${parsed.host || parsed.pathname}`;
       } catch {
         // keep full string fallback
       }

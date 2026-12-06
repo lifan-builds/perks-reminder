@@ -71,11 +71,16 @@ describe('OAuth 2.1 PKCE server and Remote MCP Bearer resolver', () => {
   it('validates OAuth redirect URIs, resource indicators, and PKCE S256 strictly', () => {
     expect(isAllowedOAuthRedirectUri('https://chatgpt.com/connector_platform_oauth_redirect')).toBe(true);
     expect(isAllowedOAuthRedirectUri('https://claude.ai/api/mcp/auth_callback')).toBe(true);
+    expect(isAllowedOAuthRedirectUri('cursor://anysphere.cursor-retrieval/oauth/callback')).toBe(true);
+    expect(isAllowedOAuthRedirectUri('chatgpt://oauth/callback')).toBe(true);
+    expect(isAllowedOAuthRedirectUri('muse://oauth/callback')).toBe(true);
     expect(isAllowedOAuthRedirectUri('http://127.0.0.1:8765/callback')).toBe(true);
     expect(isAllowedOAuthRedirectUri('http://localhost:3333/cb')).toBe(true);
     expect(isAllowedOAuthRedirectUri('http://evil.example.com/cb')).toBe(false);
     expect(isAllowedOAuthRedirectUri('https://evil.example.com/cb#frag')).toBe(false);
     expect(isAllowedOAuthRedirectUri('javascript:alert(1)')).toBe(false);
+    expect(isAllowedOAuthRedirectUri('data:text/html,<script>alert(1)</script>')).toBe(false);
+    expect(isAllowedOAuthRedirectUri('file:///etc/passwd')).toBe(false);
 
     expect(
       normalizeResourceIndicator('https://www.perks-reminder.com/mcp', 'https://www.perks-reminder.com'),

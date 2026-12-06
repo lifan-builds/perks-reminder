@@ -276,12 +276,18 @@ import { GET as getWallet } from '@/app/api/v1/wallet/route';
 import { POST as postIngest } from '@/app/api/v1/ingest/route';
 import { POST as postUndo } from '@/app/api/v1/undo/route';
 
-function makeMcpPostRequest(body: unknown, token?: string): Request {
+function makeMcpPostRequest(
+  body: unknown,
+  token?: string,
+  acceptHeader: string | null = 'application/json, text/event-stream'
+): Request {
   const jsonText = JSON.stringify(body);
   const headerInit: Record<string, string> = {
     'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
   };
+  if (acceptHeader !== null) {
+    headerInit.Accept = acceptHeader;
+  }
   if (token) {
     headerInit.Authorization = `Bearer ${token}`;
   }
@@ -557,5 +563,45 @@ describe('Remote Streamable HTTP MCP (/mcp) and Cloud-Agent REST (/api/v1/*)', (
     expect(conflictIngestRes.status).toBe(409);
     const conflictJson = await conflictIngestRes.json();
     expect(conflictJson.error.code).toBe('CONFLICT_REVISION');
+  });
+
+  it('normalizes JSON-only/wildcard/missing Accept headers on POST /mcp and returns 405 on GET / 204 on DELETE when authenticated', async () => {
+    for (const accept of ['application/json', '*/*', null]) {
+      const res = await postMcp(
+        makeMcpPostRequest(
+          {
+            jsonrpc: '2.0',
+            id: 10,
+            method: 'tools/list',
+            params: {},
+          },
+          OAUTH_RAW_TOKEN,
+          accept
+        )
+      );
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.result.tools).toHaveLength(14);
+    }
+
+    const authGet = await getMcp(
+      new Request('https://www.perks-reminder.com/mcp', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${OAUTH_RAW_TOKEN}`,
+          Accept: 'text/event-stream',
+        },
+      })
+    );
+    expect(authGet.status).toBe(405);
+    expect(authGet.headers.get('allow')).toContain('POST');
+
+    const authDelete = await deleteMcp(
+      new Request('https://www.perks-reminder.com/mcp', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${OAUTH_RAW_TOKEN}` },
+      })
+    );
+    expect(authDelete.status).toBe(204);
   });
 });

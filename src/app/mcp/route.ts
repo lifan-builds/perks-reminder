@@ -71,10 +71,67 @@ function insufficientScopeMcpResponse(request: Request, description: string): Re
   );
 }
 
+/**
+ * In stateless JSON-response mode (`enableJsonResponse: true`), some cloud agent
+ * HTTP clients and proxies send `Accept: application/json`, `Accept: *\/*`, or omit
+ * `Accept` instead of listing both `application/json` and `text/event-stream`.
+ * Normalize JSON-accepting POST requests so the SDK does not reject them with 406.
+ */
+function normalizeStatelessPostRequest(request: Request): Request {
+  const accept = (request.headers.get('accept') ?? '').toLowerCase();
+  const hasJson = accept.includes('application/json');
+  const hasSse = accept.includes('text/event-stream');
+  if (hasJson && hasSse) {
+    return request;
+  }
+  const allowsJson = !accept || accept.includes('*/*') || hasJson;
+  if (!allowsJson) {
+    return request;
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set('accept', 'application/json, text/event-stream');
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method,
+    headers,
+    body: request.body,
+    ...(request.body ? { duplex: 'half' } : {}),
+  };
+  return new Request(request.url, init);
+}
+
 async function handleMcpRequest(request: Request): Promise<Response> {
   const auth = await resolveRemoteMcpAuth(request);
   if (!auth) {
     return unauthenticatedMcpResponse(request);
+  }
+
+  // Per MCP Streamable HTTP spec (2025-03-26 / 2025-06-18), a stateless server
+  // without server-initiated SSE streams returns 405 Method Not Allowed on GET.
+  if (request.method === 'GET') {
+    return oauthJsonResponse(
+      {
+        jsonrpc: '2.0',
+        error: {
+          code: -32000,
+          message: 'Method Not Allowed: this stateless MCP endpoint responds to POST JSON-RPC requests.',
+        },
+        id: null,
+      },
+      405,
+      { Allow: 'POST, OPTIONS' }
+    );
+  }
+
+  // Clean stateless session teardown without constructing a transport.
+  if (request.method === 'DELETE') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...OAUTH_CORS_HEADERS,
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 
   const canUseMcpTools =
@@ -101,7 +158,9 @@ async function handleMcpRequest(request: Request): Promise<Response> {
 
   try {
     await server.connect(transport);
-    const response = await transport.handleRequest(request);
+    const normalizedRequest =
+      request.method === 'POST' ? normalizeStatelessPostRequest(request) : request;
+    const response = await transport.handleRequest(normalizedRequest);
     return withMcpHeaders(response);
   } catch (error) {
     console.error('[mcp] Unexpected Streamable HTTP error:', error);

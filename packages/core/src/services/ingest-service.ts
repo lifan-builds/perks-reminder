@@ -105,22 +105,20 @@ export type IngestCardItem = z.infer<typeof IngestCardItemSchema>;
 export const IngestStatementLineInputSchema = z.object({
   postedDate: z
     .string()
-    .nullable()
     .optional()
     .describe('Optional UTC posting date in YYYY-MM-DD format.'),
   description: z.string().min(1).describe('Statement credit description.'),
   amount: z
     .number()
     .finite()
-    .positive()
+    .min(0.01)
     .describe('Positive USD amount of the statement credit (e.g. 50 for a -$50 credit).'),
   cardDigitsHint: z
     .string()
-    .nullable()
     .optional()
     .describe('Optional card last 4 or 5 digits.'),
-  cardMemberHint: z.string().nullable().optional().describe('Optional cardholder / member name.'),
-  cardProductHint: z.string().nullable().optional().describe('Optional card product name.'),
+  cardMemberHint: z.string().optional().describe('Optional cardholder / member name.'),
+  cardProductHint: z.string().optional().describe('Optional card product name.'),
 });
 export type IngestStatementLineInput = z.infer<typeof IngestStatementLineInputSchema>;
 
