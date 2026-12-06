@@ -182,6 +182,10 @@ describe('CLI auth UI, verify-email callbackUrl preservation, and landing agent 
     expect(screen.getAllByText(/45 cards/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/166 statement credits/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/34 usage guides/i).length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText(/persistent benefit memory and context layer/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/muse/i).length).toBeGreaterThanOrEqual(1);
 
     // All 14 canonical MCP tools rendered directly in initial HTML
     const toolTable = screen.getByRole('table');

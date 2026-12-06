@@ -196,8 +196,9 @@ export default function AgentSessionTrace() {
             Inspect real agent sessions
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Every wallet write executes through deterministic MCP contracts with idempotency keys,
-            disambiguation checks, and a single undoable{' '}
+            Your personal agent handles the conversation—remembering cards, flagging closing
+            windows, logging usage, and adding new cards—while every write executes through
+            deterministic MCP and Skill contracts with a single undoable{' '}
             <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
               auditId
             </code>

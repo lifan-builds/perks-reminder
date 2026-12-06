@@ -77,9 +77,10 @@ export const AGENT_CLIENT_TABS: readonly AgentClientTab[] = [
     id: 'prompt',
     label: 'Copy Prompt',
     buttonLabel: 'Copy agent prompt',
-    copiedHint: 'Prompt copied. Paste it into Claude, ChatGPT, Codex, Gemini CLI, or OpenClaw.',
+    copiedHint:
+      'Prompt copied. Paste it into Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, or any MCP/Skill agent.',
     idleHint:
-      'Your agent reads /onboarding.md, connects Local or Web via browser approval, and ingests your wallet in one call.',
+      'Universal prompt using /onboarding.md + SKILL.md — works with Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, or any personal agent.',
     code: AGENT_ONBOARDING_PROMPT,
     kind: 'prompt',
   },

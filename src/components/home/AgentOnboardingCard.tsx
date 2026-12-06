@@ -171,7 +171,7 @@ export default function AgentOnboardingCard({
                   ? 'TERMINAL · STDIO MCP'
                   : 'MCP CONFIG · JSON'}
             </span>
-            <span className="tabular-nums">14 TOOLS · NO BANK LOGIN</span>
+            <span className="tabular-nums">14 TOOLS · MCP + SKILLS</span>
           </div>
           <pre
             className={`overflow-x-auto whitespace-pre-wrap break-words p-3.5 font-mono text-[0.78rem] leading-[1.6] text-foreground sm:p-4 ${

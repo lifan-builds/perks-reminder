@@ -227,9 +227,12 @@ export default function ToolContractSection({
             Fourteen MCP tools, one static catalog
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Identical tool contracts across Local stdio MCP and Perks Reminder Web, backed by a
-            versioned Apache-2.0 catalog of {cardCount} cards, {benefitCount} statement credits,
-            and {usageGuideCount} usage guides.
+            Persistent benefit memory, rules, and reset clocks shared across stdio MCP, portable{' '}
+            <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              SKILL.md
+            </code>
+            , and Web sync—backed by an Apache-2.0 catalog of {cardCount} cards, {benefitCount}{' '}
+            statement credits, and {usageGuideCount} usage guides.
           </p>
         </div>
 

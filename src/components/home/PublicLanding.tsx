@@ -79,7 +79,7 @@ const TRUST_BOUNDARY_ROWS = [
     title: 'Zero bank logins or Plaid',
     spec: 'NO CREDENTIAL AGGREGATORS',
     detail:
-      'Never link a bank password, OAuth aggregator, or full card number. Store only optional last 4–5 digits to distinguish duplicate cards across P1/P2 household wallets.',
+      'Manual credit-card spreadsheets get abandoned and handing bank logins or Plaid tokens to third-party apps is a non-starter. Store only optional last 4–5 digits to distinguish duplicate cards across P1/P2 wallets.',
   },
   {
     title: 'Browser-approved /auth/cli PATs',
@@ -113,8 +113,10 @@ export default function PublicLanding() {
                 BALANCE EVERY CARD FEE WITH YOUR AGENT.
               </h1>
 
-              <p className="mt-4 max-w-[60ch] text-base leading-7 text-muted-foreground">
-                Deterministic tracking across{' '}
+              <p className="mt-4 max-w-[62ch] text-base leading-7 text-muted-foreground">
+                The persistent benefit memory and context layer for your personal AI agent. Manual
+                trackers get abandoned and linking bank logins is a non-starter—give your agent
+                deterministic rules, reset clocks, and memory across{' '}
                 <span className="font-semibold text-foreground tabular-nums">
                   {CARD_COUNT} cards
                 </span>
@@ -125,12 +127,12 @@ export default function PublicLanding() {
                 , and{' '}
                 <span className="font-semibold text-foreground tabular-nums">
                   {USAGE_GUIDE_COUNT} usage guides
-                </span>
-                —locally in{' '}
+                </span>{' '}
+                via MCP and Skills, stored locally in{' '}
                 <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] text-foreground">
                   ledger.json
                 </code>{' '}
-                or synced with Perks Reminder Web, zero bank logins.
+                or synced with Web.
               </p>
 
               <div className="mt-6">
@@ -165,15 +167,13 @@ export default function PublicLanding() {
                 Run locally or sync with Web
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                Both modes share the same lossless{' '}
+                We stripped the manual click-through tracker down to a pure agent-first core (MCP
+                and Skills). Keep your wallet privately in{' '}
                 <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
                   ledger.json
                 </code>{' '}
-                v2.0 schema and immutable{' '}
-                <code className="rounded-[2px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                  catalogKey
-                </code>{' '}
-                contract—move your wallet in either direction at any time.
+                v2.0, or sync with the quiet Web ledger for email expiration alerts and household
+                oversight.
               </p>
             </div>
           </div>
@@ -209,8 +209,10 @@ export default function PublicLanding() {
                   <li className="flex items-start gap-2.5">
                     <span className="tensegrity-node mt-2" aria-hidden="true" />
                     <span>
-                      Full 14-tool stdio MCP server and CLI for Claude Code, ChatGPT, Codex, Gemini
-                      CLI, and OpenClaw.
+                      Full 14-tool stdio MCP server, CLI, and portable{' '}
+                      <code className="font-mono text-xs text-foreground">SKILL.md</code> for
+                      Claude, ChatGPT, Codex, Gemini CLI, OpenClaw, Muse, and any MCP/Skill-capable
+                      agent.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -250,10 +252,10 @@ export default function PublicLanding() {
                       aria-hidden="true"
                     />
                     <span>
-                      Browser dashboard with household{' '}
+                      Quiet secondary browser ledger with household{' '}
                       <code className="font-mono text-xs text-foreground">P1</code> /{' '}
-                      <code className="font-mono text-xs text-foreground">P2</code> views and
-                      automated email reminders before credits expire.
+                      <code className="font-mono text-xs text-foreground">P2</code> oversight and
+                      automated email reminders before credit windows close.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -301,7 +303,8 @@ export default function PublicLanding() {
           {/* Quiet closing action strip */}
           <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              Ready in ten seconds—paste the setup prompt into your agent or open the web ledger.
+              Give your personal agent persistent perk memory in ten seconds—or open the quiet Web
+              ledger.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <a href="#handoff" className="tensegrity-btn-primary min-h-10 px-4">
