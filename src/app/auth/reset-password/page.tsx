@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -18,20 +19,22 @@ function ResetPasswordContent() {
 
   if (!token) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md text-center">
-          <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
-            Invalid Reset Link
-          </h2>
-          <p className="mb-6 text-gray-600 dark:text-gray-400">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
+        <div className="surface-card p-6 text-center sm:p-9">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp-text">
+            <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
+            Invalid reset link
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             This password reset link is invalid or has expired.
           </p>
-          <Link
-            href="/auth/forgot-password"
-            className="inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
-          >
-            Request a new link
-          </Link>
+          <div className="mt-6">
+            <Link href="/auth/forgot-password" className="btn-brand min-h-10 px-5">
+              Request a new link
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -77,91 +80,89 @@ function ResetPasswordContent() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-            <svg className="h-8 w-8 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
+        <div className="surface-card p-6 text-center sm:p-9">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-visa-wash text-visa">
+            <CheckCircleIcon className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
-            Password Reset!
-          </h2>
-          <p className="mb-6 text-gray-600 dark:text-gray-400">
+          <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
+            Password reset
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Your password has been reset successfully. You can now sign in with your new password.
           </p>
-          <Link
-            href="/auth/signin"
-            className="inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500"
-          >
-            Sign In
-          </Link>
+          <div className="mt-6">
+            <Link href="/auth/signin" className="btn-brand min-h-10 px-5">
+              Sign In
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
+      <div className="surface-card p-6 sm:p-9">
+        <div className="text-center">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-[1.75rem]">
             Set a new password
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Choose a strong password for your account.
           </p>
         </div>
 
         {error && (
-          <div className="rounded-md bg-red-50 p-4 dark:bg-red-900/20">
-            <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
+          <div
+            role="alert"
+            className="mt-6 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp-text"
+          >
+            {error}
           </div>
         )}
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                New password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm"
-                placeholder="At least 8 characters"
-                minLength={8}
-              />
-            </div>
+        <form method="post" className="mt-6 space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-foreground">
+              New password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1.5 block min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
+              placeholder="At least 8 characters"
+              minLength={8}
+            />
+          </div>
 
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Confirm new password
-              </label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm"
-                placeholder="Confirm your new password"
-                minLength={8}
-              />
-            </div>
+          <div>
+            <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground">
+              Confirm new password
+            </label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="mt-1.5 block min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
+              placeholder="Confirm your new password"
+              minLength={8}
+            />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="group relative flex w-full justify-center rounded-md bg-blue-600 px-3 py-3 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-brand min-h-11 w-full cursor-pointer px-4"
           >
             {loading ? 'Resetting...' : 'Reset Password'}
           </button>
@@ -173,7 +174,9 @@ function ResetPasswordContent() {
 
 export default function ResetPasswordPage() {
   return (
-    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+    <React.Suspense
+      fallback={<div className="py-20 text-center text-sm text-muted-foreground">Loading...</div>}
+    >
       <ResetPasswordContent />
     </React.Suspense>
   );

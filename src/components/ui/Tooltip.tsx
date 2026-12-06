@@ -2,7 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
 
 interface TooltipProps {
@@ -12,6 +12,7 @@ interface TooltipProps {
 
 export function Tooltip({ content, children }: TooltipProps) {
   const [isVisible, setIsVisible] = useState(false);
+  const tooltipId = useId();
 
   return (
     <div className="relative inline-block">
@@ -21,22 +22,24 @@ export function Tooltip({ content, children }: TooltipProps) {
         onMouseLeave={() => setIsVisible(false)}
         onFocus={() => setIsVisible(true)}
         onBlur={() => setIsVisible(false)}
-        className="inline-flex items-center text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors ml-1"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setIsVisible(false);
+        }}
+        className="ml-1 inline-flex cursor-pointer items-center text-muted-foreground transition-colors hover:text-foreground"
         aria-label="More information"
+        aria-describedby={isVisible ? tooltipId : undefined}
       >
-        {children || <InformationCircleIcon className="w-4 h-4" />}
+        {children || <InformationCircleIcon className="h-4 w-4" aria-hidden="true" />}
       </button>
       {isVisible && (
-        <div className="absolute z-50 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg shadow-lg w-64 pointer-events-none">
-          <div className="relative">
-            {content}
-            <div className="absolute top-full left-1/2 transform -translate-x-1/2 -mt-1">
-              <div className="border-4 border-transparent border-t-gray-900"></div>
-            </div>
-          </div>
+        <div
+          id={tooltipId}
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-56 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-md"
+        >
+          {content}
         </div>
       )}
     </div>
   );
 }
-

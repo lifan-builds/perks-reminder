@@ -96,7 +96,7 @@ export default function CliAuthApprovalClient({
 
   if (sessionView.kind === 'missing_code') {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 sm:p-9">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-foreground">
             <CommandLineIcon className="h-5 w-5" aria-hidden="true" />
@@ -144,9 +144,9 @@ export default function CliAuthApprovalClient({
 
   if (sessionView.kind === 'not_found') {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 text-center sm:p-9">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp-text">
             <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
@@ -184,7 +184,7 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'APPROVED' || effectiveStatus === 'CONSUMED') {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 text-center sm:p-9">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-visa-wash text-visa">
             <CheckCircleIcon className="h-6 w-6" aria-hidden="true" />
@@ -232,9 +232,9 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'DENIED') {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 text-center sm:p-9">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp-text">
             <XCircleIcon className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
@@ -252,9 +252,9 @@ export default function CliAuthApprovalClient({
 
   if (effectiveStatus === 'EXPIRED') {
     return (
-      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
         <div className="surface-card p-6 text-center sm:p-9">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stamp-wash text-stamp-text">
             <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="font-display mt-4 text-2xl font-bold tracking-[-0.03em] text-foreground">
@@ -281,7 +281,7 @@ export default function CliAuthApprovalClient({
   const signUpHref = buildAuthPathWithCallback('/auth/signup', cliCallbackUrl);
 
   return (
-    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-4 py-10 sm:py-16">
+    <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center py-10 sm:py-16">
       <div className="surface-card p-6 sm:p-9">
         <div className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-foreground">
@@ -308,7 +308,7 @@ export default function CliAuthApprovalClient({
         {error && (
           <div
             role="alert"
-            className="mt-5 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp"
+            className="mt-5 rounded-xl border border-stamp/30 bg-stamp-wash px-4 py-3 text-sm text-stamp-text"
           >
             {error}
           </div>
@@ -344,10 +344,10 @@ export default function CliAuthApprovalClient({
                 <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-visa-wash text-visa">
                   <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">
-                    Signed in as{' '}
-                    <span className="font-semibold break-all">{signedInUser.email}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted-foreground">Signed in as</p>
+                  <p className="truncate font-semibold text-foreground" title={signedInUser.email}>
+                    {signedInUser.email}
                   </p>
                   <p className="mt-2.5 text-xs font-medium text-muted-foreground">
                     Requested permissions
@@ -365,7 +365,14 @@ export default function CliAuthApprovalClient({
                     </li>
                   </ul>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Revoke anytime from Settings → Agents &amp; CLI.
+                    Revoke anytime from{' '}
+                    <Link
+                      href="/settings/agents"
+                      className="font-medium text-foreground underline decoration-border transition-colors hover:decoration-foreground"
+                    >
+                      Settings → Agents &amp; CLI
+                    </Link>
+                    .
                   </p>
                 </div>
               </div>
@@ -384,7 +391,7 @@ export default function CliAuthApprovalClient({
                 type="button"
                 disabled={submitting !== null}
                 onClick={() => handleDeny(sessionView.userCode)}
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[9px] border border-border bg-card px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[9px] border border-border bg-card px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-stamp/35 hover:bg-stamp-wash hover:text-stamp-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting === 'deny' ? 'Denying...' : 'Deny'}
               </button>

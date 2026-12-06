@@ -108,7 +108,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
 
   if (isLoading) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="w-full py-8">
         <div className="surface-card p-8 text-center">
           <p className="text-sm text-muted-foreground">Loading card...</p>
         </div>
@@ -118,9 +118,9 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="w-full py-8">
         <div className="surface-card px-4 py-10 text-center">
-          <p className="text-sm text-stamp">Error: {error}</p>
+          <p className="text-sm text-stamp-text">Error: {error}</p>
           <button
             type="button"
             onClick={() => router.push('/cards')}
@@ -135,7 +135,7 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
 
   if (!card) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="w-full py-8">
         <div className="surface-card px-4 py-10 text-center">
           <p className="text-sm text-muted-foreground">Card not found</p>
           <button
@@ -161,14 +161,14 @@ export default function EditCardPage({ params }: { params: Promise<{ id: string 
   const placeholder = isAmex ? "12345" : "1234";
   const label = isAmex ? "Last 5 Digits" : "Last 4 Digits";
   const helperText = isAmex
-    ? "Enter exactly 5 digits to enable AMEX sync; legacy 4-digit entries remain supported for display"
+    ? "Amex uses 5-digit card endings to distinguish duplicate cards; 4-digit entries also work"
     : "Helps identify your specific card if you have multiple of the same type";
 
   const fieldInputClass =
     'block min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-secondary disabled:text-muted-foreground sm:text-sm';
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <PageHeader
         title={`Edit ${card.nickname || card.name}`}
         description={`${card.name} · ${card.issuer}`}

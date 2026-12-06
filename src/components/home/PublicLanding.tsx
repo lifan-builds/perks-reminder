@@ -151,9 +151,9 @@ export default function PublicLanding() {
               Connect your AI in ten seconds
             </h2>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
-              Paste one prompt into any personal assistant. It installs the local tool, lets you
-              choose Local-only or Web sync via browser approval (never asking for your password),
-              and logs your cards in one step.
+              Paste one prompt into any personal assistant. Cloud agents connect directly via Remote
+              MCP OAuth; local harnesses attach the open-source MCP/CLI with optional browser-approved
+              Web sync—never asking for your password.
             </p>
           </div>
 
@@ -220,7 +220,7 @@ export default function PublicLanding() {
                     <h3 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
                       Perks Reminder Local
                     </h3>
-                    <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground border border-border">
+                    <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                       Apache-2.0
                     </span>
                   </div>
@@ -269,7 +269,7 @@ export default function PublicLanding() {
                     <h3 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
                       Perks Reminder Web
                     </h3>
-                    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                       AGPL-3.0-only
                     </span>
                   </div>
@@ -280,14 +280,14 @@ export default function PublicLanding() {
 
                   <ul className="mt-6 space-y-3 text-sm leading-6 text-foreground">
                     <li className="flex items-start gap-2.5">
-                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
                       <span>
                         Automated email reminders before monthly, quarterly, or annual credits
                         expire.
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">
-                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
                       <span>
                         Lossless two-way sync via{' '}
                         <code className="font-mono text-xs">perks-reminder pull</code> and{' '}
@@ -295,7 +295,7 @@ export default function PublicLanding() {
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">
-                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                      <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
                       <span>
                         Browser-approved sign-in or sign-up at{' '}
                         <code className="font-mono text-xs">/auth/cli</code> with 1-click token

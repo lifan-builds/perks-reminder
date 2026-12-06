@@ -6,6 +6,7 @@ const AGENT_SURFACE_LINKS = [
   { label: '/onboarding.md', href: '/onboarding.md' },
   { label: '/llms.txt', href: '/llms.txt' },
   { label: '/catalog.json', href: '/catalog.json' },
+  { label: '/openapi.json', href: '/openapi.json' },
   { label: '/.well-known/mcp/server-card.json', href: '/.well-known/mcp/server-card.json' },
 ] as const;
 

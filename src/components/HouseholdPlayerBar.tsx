@@ -48,7 +48,7 @@ export default function HouseholdPlayerBar({
         </span>
         <Link
           href={manageHref}
-          className="font-medium text-brand underline decoration-brand/30 transition-colors hover:decoration-brand"
+          className="font-medium text-brand-text underline decoration-brand-text/30 transition-colors hover:decoration-brand-text"
         >
           Set P1 / P2
         </Link>

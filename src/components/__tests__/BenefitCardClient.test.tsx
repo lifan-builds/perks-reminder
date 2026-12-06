@@ -160,4 +160,29 @@ describe('BenefitCardClient', () => {
     expect(screen.getByText('Open')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Mark Complete/i })).toBeInTheDocument();
   });
+
+  it('shows Delete button for card-linked custom benefits', () => {
+    const status = createMockStatus({ isCustomBenefit: true });
+    render(<BenefitCardClient status={status} />);
+
+    expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument();
+  });
+
+  it('does not duplicate player badge when displayName already includes the player label', () => {
+    const base = createMockStatus();
+    const status = createMockStatus({
+      benefit: {
+        ...base.benefit,
+        creditCard: {
+          ...base.benefit.creditCard!,
+          displayName: 'Primary Plat (P1)',
+          playerLabel: 'P1',
+        },
+      },
+    });
+    render(<BenefitCardClient status={status} />);
+
+    expect(screen.getByText('Primary Plat (P1)')).toBeInTheDocument();
+    expect(screen.queryByText(/^P1$/)).not.toBeInTheDocument();
+  });
 });

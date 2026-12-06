@@ -265,7 +265,7 @@ function statusPillClasses(tone: PreviewPerkRow['statusTone']): string {
     case 'claimed':
       return 'bg-visa-wash text-visa';
     case 'matched':
-      return 'bg-brand-wash text-brand';
+      return 'bg-brand-wash text-brand-text';
     case 'expiring':
       return 'bg-foil-wash text-foil';
     default:
@@ -313,11 +313,11 @@ export default function ConsumerWorkspacePreview() {
       <div className="rounded-[20px] border border-border bg-secondary/75 p-2 sm:p-3">
         <div className="overflow-hidden rounded-[14px] border border-border bg-card">
           {/* Clean segmented switcher bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-3.5 py-3 sm:px-5">
             <div
               role="tablist"
               aria-label="Interactive product scenarios"
-              className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-secondary p-1"
+              className="grid w-full grid-cols-3 items-center gap-1 rounded-xl bg-secondary p-1 sm:inline-flex sm:w-auto"
             >
               {PREVIEW_SCENARIOS.map((item, index) => {
                 const selected = item.id === scenario.id;
@@ -335,7 +335,7 @@ export default function ConsumerWorkspacePreview() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => handleSelectScenario(item.id)}
                     onKeyDown={(e) => handleKeyDown(e, index)}
-                    className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-[0.8125rem] ${
+                    className={`cursor-pointer rounded-lg px-2 py-1.5 text-center text-[11px] font-medium whitespace-nowrap transition-colors sm:px-3 sm:text-[0.8125rem] ${
                       selected
                         ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-muted-foreground hover:text-foreground'
@@ -370,7 +370,7 @@ export default function ConsumerWorkspacePreview() {
 
                 <div className="flex items-start gap-3">
                   <span
-                    className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-wash text-brand"
+                    className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-wash text-brand-text"
                     aria-hidden="true"
                   >
                     <SparklesIcon className="h-4 w-4" />
@@ -443,6 +443,7 @@ export default function ConsumerWorkspacePreview() {
                       <button
                         key={row.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedRowId(row.id)}
                         className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl ${
                           isSelected ? 'bg-secondary/65' : 'bg-card hover:bg-secondary/35'
@@ -487,7 +488,7 @@ export default function ConsumerWorkspacePreview() {
                   <ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-foil" aria-hidden="true" />
                 ) : (
                   <CalendarDaysIcon
-                    className="mt-0.5 h-4 w-4 shrink-0 text-brand"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-text"
                     aria-hidden="true"
                   />
                 )}

@@ -31,6 +31,12 @@ const MACHINE_ENDPOINTS = [
     purpose: '45 cards, 166 perks, 34 guides',
   },
   {
+    href: '/openapi.json',
+    label: '/openapi.json',
+    mediaType: 'application/json',
+    purpose: 'REST OpenAPI 3.1 contract',
+  },
+  {
     href: '/.well-known/mcp/server-card.json',
     label: '/.well-known/mcp/server-card.json',
     mediaType: 'application/json',
@@ -39,11 +45,15 @@ const MACHINE_ENDPOINTS = [
 ] as const;
 
 async function copyMarkdown(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
       await navigator.clipboard.writeText(text);
       return true;
+    } catch {
+      // Fall through to legacy textarea copy below.
     }
+  }
+  try {
     if (typeof document !== 'undefined') {
       const textarea = document.createElement('textarea');
       textarea.value = text;
@@ -155,7 +165,7 @@ export default function HumanAgentToggleShell({
         </div>
 
         {/* Clean rounded endpoint cards */}
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {MACHINE_ENDPOINTS.map((endpoint) => (
             <a
               key={endpoint.href}

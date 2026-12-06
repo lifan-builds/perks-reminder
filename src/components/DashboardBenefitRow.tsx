@@ -2,8 +2,9 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useEffect, useId, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CheckIcon, ChevronRightIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { formatDate } from '@perks-reminder/core';
 import { resolveCardPlayerLabel } from '@perks-reminder/core';
@@ -17,6 +18,13 @@ function formatMoney(amount: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function labelIncludesPlayer(label: string | null, playerLabel: string | null): boolean {
+  if (!label || !playerLabel) return false;
+  const lowerLabel = label.toLowerCase();
+  const lowerPlayer = playerLabel.toLowerCase();
+  return lowerLabel.includes(`(${lowerPlayer})`) || lowerLabel.includes(`[${lowerPlayer}]`);
 }
 
 interface DashboardBenefitRowProps {
@@ -48,19 +56,44 @@ export default function DashboardBenefitRow({
   isExpiringSoon = false,
   onComplete,
 }: DashboardBenefitRowProps) {
+  const router = useRouter();
+  const partialInputId = useId();
+  const modalTitleId = useId();
   const [isPending, startTransition] = useTransition();
   const [showPartialModal, setShowPartialModal] = useState(false);
   const [partialAmount, setPartialAmount] = useState('');
+  const [optimisticUsed, setOptimisticUsed] = useState<{
+    forServerValue: number | null;
+    value: number;
+  } | null>(null);
   const [isRemoved, setIsRemoved] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showPartialModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isPending) {
+        setShowPartialModal(false);
+        setPartialAmount('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showPartialModal, isPending]);
 
   const benefitAmount = status.benefit.maxAmount ?? 0;
-  const usedAmount = status.usedAmount ?? 0;
+  const usedAmount =
+    optimisticUsed && optimisticUsed.forServerValue === status.usedAmount
+      ? optimisticUsed.value
+      : (status.usedAmount ?? 0);
   const remainingAmount = Math.max(0, benefitAmount - usedAmount);
   const daysLeft = Math.ceil(
     (new Date(status.cycleEndDate).getTime() - new Date(nowIso).getTime()) / (1000 * 60 * 60 * 24)
   );
   const card = status.benefit.creditCard;
   const cardLabel = card?.displayName || card?.nickname || card?.name || null;
+  const playerLabel = resolveCardPlayerLabel(card);
+  const showPlayerBadge = Boolean(playerLabel && !labelIncludesPlayer(cardLabel, playerLabel));
 
   const handleFullCompletion = () => {
     const formData = new FormData();
@@ -68,11 +101,20 @@ export default function DashboardBenefitRow({
 
     startTransition(async () => {
       try {
-        await markFullCompletionAction(formData);
+        setActionError(null);
+        const result = await markFullCompletionAction(formData);
+        if (result?.success === false) {
+          setActionError(result.error ?? 'Failed to mark benefit as complete.');
+          return;
+        }
         setIsRemoved(true);
         onComplete?.();
+        router.refresh();
       } catch (error) {
         console.error('Failed to mark full completion:', error);
+        setActionError(
+          error instanceof Error ? error.message : 'Failed to mark benefit as complete.'
+        );
       }
     });
   };
@@ -80,7 +122,7 @@ export default function DashboardBenefitRow({
   const handlePartialSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseFloat(partialAmount);
-    if (isNaN(amount) || amount <= 0) return;
+    if (isNaN(amount) || amount <= 0 || amount > remainingAmount) return;
 
     const formData = new FormData();
     formData.append('benefitStatusId', status.id);
@@ -88,17 +130,30 @@ export default function DashboardBenefitRow({
 
     startTransition(async () => {
       try {
+        setActionError(null);
         const result = await addPartialCompletionAction(formData);
         if (result?.success) {
+          if (typeof result.newUsedAmount === 'number') {
+            setOptimisticUsed({
+              forServerValue: status.usedAmount,
+              value: result.newUsedAmount,
+            });
+          }
           if (result.isComplete) {
             setIsRemoved(true);
             onComplete?.();
           }
           setShowPartialModal(false);
           setPartialAmount('');
+          router.refresh();
+          return;
         }
+        setActionError('Failed to add partial amount.');
       } catch (error) {
         console.error('Failed to add partial completion:', error);
+        setActionError(
+          error instanceof Error ? error.message : 'Failed to add partial amount.'
+        );
       }
     });
   };
@@ -136,9 +191,9 @@ export default function DashboardBenefitRow({
                         ••••{card.lastFourDigits}
                       </span>
                     )}
-                    {resolveCardPlayerLabel(card) && (
+                    {showPlayerBadge && playerLabel && (
                       <span className="inline-flex shrink-0 items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground">
-                        {resolveCardPlayerLabel(card)}
+                        {playerLabel}
                       </span>
                     )}
                   </>
@@ -160,6 +215,14 @@ export default function DashboardBenefitRow({
                   </>
                 )}
               </div>
+              {actionError && (
+                <div
+                  role="alert"
+                  className="mt-2 rounded-xl border border-stamp/20 bg-stamp-wash px-3 py-1.5 text-xs text-stamp-text"
+                >
+                  {actionError}
+                </div>
+              )}
             </div>
           </div>
 
@@ -182,17 +245,17 @@ export default function DashboardBenefitRow({
                 type="button"
                 onClick={handleFullCompletion}
                 disabled={isPending}
-                className="btn-primary !min-h-8 !gap-1 !px-3 !py-1 !text-xs"
+                className="btn-primary !min-h-8 cursor-pointer !gap-1 !px-3 !py-1 !text-xs"
               >
                 <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                Complete
+                {isPending ? 'Saving...' : 'Complete'}
               </button>
               {benefitAmount > 0 && remainingAmount > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowPartialModal(true)}
                   disabled={isPending}
-                  className="btn-secondary !min-h-8 !px-2.5 !py-1 !text-xs"
+                  className="btn-secondary !min-h-8 cursor-pointer !px-2.5 !py-1 !text-xs"
                 >
                   Partial
                 </button>
@@ -210,15 +273,28 @@ export default function DashboardBenefitRow({
       </li>
 
       {showPartialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={modalTitleId}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isPending) {
+              setShowPartialModal(false);
+              setPartialAmount('');
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+        >
           <div className="surface-card w-full max-w-md p-6 shadow-xl">
-            <h3 className="font-display text-lg font-semibold text-foreground">Add Partial Amount</h3>
+            <h3 id={modalTitleId} className="font-display text-lg font-semibold text-foreground">
+              Add Partial Amount
+            </h3>
             <p className="mt-1 text-sm text-muted-foreground">{status.benefit.description}</p>
             <p className="mt-2 text-xs text-muted-foreground tabular-nums">
               Remaining: {formatMoney(remainingAmount)}
             </p>
             <form onSubmit={handlePartialSubmit} className="mt-4">
-              <label htmlFor="partialAmount" className="block text-sm font-medium text-foreground">
+              <label htmlFor={partialInputId} className="block text-sm font-medium text-foreground">
                 Amount to add
               </label>
               <div className="relative mt-1.5">
@@ -227,7 +303,7 @@ export default function DashboardBenefitRow({
                 </span>
                 <input
                   type="number"
-                  id="partialAmount"
+                  id={partialInputId}
                   value={partialAmount}
                   onChange={(e) => setPartialAmount(e.target.value)}
                   placeholder={remainingAmount.toFixed(2)}
@@ -238,6 +314,11 @@ export default function DashboardBenefitRow({
                   autoFocus
                 />
               </div>
+              {parseFloat(partialAmount) > remainingAmount && (
+                <p className="mt-1.5 text-xs text-stamp-text">
+                  Amount exceeds remaining balance of {formatMoney(remainingAmount)}
+                </p>
+              )}
               <div className="mt-6 flex justify-end gap-2">
                 <button
                   type="button"
@@ -246,7 +327,7 @@ export default function DashboardBenefitRow({
                     setPartialAmount('');
                   }}
                   disabled={isPending}
-                  className="btn-secondary min-h-10 px-4"
+                  className="btn-secondary min-h-10 cursor-pointer px-4"
                 >
                   Cancel
                 </button>
@@ -258,9 +339,9 @@ export default function DashboardBenefitRow({
                     parseFloat(partialAmount) <= 0 ||
                     parseFloat(partialAmount) > remainingAmount
                   }
-                  className="btn-brand min-h-10 px-4"
+                  className="btn-brand min-h-10 cursor-pointer px-4"
                 >
-                  Add
+                  {isPending ? 'Adding...' : 'Add'}
                 </button>
               </div>
             </form>

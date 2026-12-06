@@ -351,8 +351,8 @@ export default function BenefitsDisplayClient({
           usedAmount: maxAmount,
         }]);
         restoredToTrackedTab = true;
-        setLocalTotalUnusedValue((value) => value - Math.max(0, maxAmount - usedAmount));
-        setLocalTotalUsedValue((value) => value + Math.max(0, maxAmount - usedAmount));
+        // Ignored benefits were already excluded from localTotalUnusedValue and localTotalUsedValue.
+        setLocalTotalUsedValue((value) => value + maxAmount);
       } else if (restoredStatus.isCompleted) {
         setLocalCompletedBenefits((items) => [...items, restoredStatus]);
         restoredToTrackedTab = true;
@@ -591,7 +591,7 @@ export default function BenefitsDisplayClient({
             <div className="surface-subtle flex flex-col justify-between gap-4 p-5">
               <div>
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <CommandLineIcon className="h-4 w-4 text-brand" aria-hidden="true" />
+                  <CommandLineIcon className="h-4 w-4 text-brand-text" aria-hidden="true" />
                   <span>Connect an AI agent</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
@@ -854,7 +854,7 @@ export default function BenefitsDisplayClient({
           {showRoiBreakdown && (
             <ul id="roi-by-card-list" className="divide-y divide-border/80 border-t border-border" role="region" aria-label="ROI by card breakdown">
               {cardLevelRoiLive.map((row) => (
-                <li key={row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm sm:px-5">
+                <li key={row.cardId ?? row.cardName} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm sm:px-5">
                   <span className="truncate font-medium text-foreground">{row.cardDisplayName}</span>
                   <div className="flex items-center gap-4 text-xs tabular-nums sm:text-[13px]">
                     <span className="text-muted-foreground">
@@ -881,11 +881,11 @@ export default function BenefitsDisplayClient({
       {/* Tabs + View mode toggle */}
       <div className="mb-4 flex flex-col gap-3 border-b border-border sm:flex-row sm:items-center sm:justify-between">
         <div className="overflow-x-auto">
-          <nav className="-mb-px flex min-w-max gap-5" aria-label="Tabs">
+          <nav className="-mb-px flex min-w-max gap-2 sm:gap-5" aria-label="Tabs">
             <button
               type="button"
               onClick={() => setActiveTab('upcoming')}
-              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-0.5 py-2.5 text-xs font-medium tabular-nums transition-colors sm:px-1 sm:text-sm ${
                 activeTab === 'upcoming'
                   ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
@@ -896,7 +896,7 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('completed')}
-              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-0.5 py-2.5 text-xs font-medium tabular-nums transition-colors sm:px-1 sm:text-sm ${
                 activeTab === 'completed'
                   ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
@@ -908,7 +908,7 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={() => setActiveTab('scheduled')}
-                className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
+                className={`flex-shrink-0 cursor-pointer border-b-2 px-0.5 py-2.5 text-xs font-medium tabular-nums transition-colors sm:px-1 sm:text-sm ${
                   activeTab === 'scheduled'
                     ? 'border-foreground font-semibold text-foreground'
                     : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
@@ -920,7 +920,7 @@ export default function BenefitsDisplayClient({
             <button
               type="button"
               onClick={() => setActiveTab('ignored')}
-              className={`flex-shrink-0 cursor-pointer border-b-2 px-1 py-2.5 text-sm font-medium tabular-nums transition-colors ${
+              className={`flex-shrink-0 cursor-pointer border-b-2 px-0.5 py-2.5 text-xs font-medium tabular-nums transition-colors sm:px-1 sm:text-sm ${
                 activeTab === 'ignored'
                   ? 'border-foreground font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
@@ -1005,7 +1005,7 @@ export default function BenefitsDisplayClient({
               onClick={() => setFreeNightOnly((value) => !value)}
               className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
                 freeNightOnly
-                  ? 'border-brand/30 bg-brand-wash text-brand'
+                  ? 'border-brand/30 bg-brand-wash text-brand-text'
                   : 'border-border bg-card text-foreground hover:bg-secondary'
               }`}
               aria-pressed={freeNightOnly}
@@ -1017,7 +1017,7 @@ export default function BenefitsDisplayClient({
               onClick={() => setShowFilters(!showFilters)}
               className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
                 showFilters || hasActiveFilters
-                  ? 'border-brand/30 bg-brand-wash text-brand'
+                  ? 'border-brand/30 bg-brand-wash text-brand-text'
                   : 'border-border bg-card text-foreground hover:bg-secondary'
               }`}
             >
@@ -1033,10 +1033,11 @@ export default function BenefitsDisplayClient({
               <button
                 type="button"
                 onClick={clearFilters}
+                aria-label="Clear filters"
                 className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-transparent px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 title="Clear filters"
               >
-                <XMarkIcon className="h-4 w-4" />
+                <XMarkIcon className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>

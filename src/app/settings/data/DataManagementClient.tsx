@@ -132,7 +132,7 @@ export default function DataManagementClient() {
     'block min-h-11 w-full rounded-lg border border-input bg-background text-base text-foreground file:mr-4 file:h-full file:cursor-pointer file:border-0 file:border-r file:border-border file:bg-secondary file:px-4 file:py-2.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-accent transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-3xl py-6">
       <PageHeader
         title="Data Management"
         description="Export a lossless ledger.json v2.0 for Perks Reminder Local (MCP/CLI), or restore a backup."
@@ -251,7 +251,7 @@ export default function DataManagementClient() {
                   role={ledgerError ? 'alert' : 'status'}
                   className={`rounded-xl border px-4 py-2.5 text-sm ${
                     ledgerError
-                      ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                      ? 'border-stamp/30 bg-stamp-wash text-stamp-text'
                       : 'border-visa/30 bg-visa-wash text-visa'
                   }`}
                 >
@@ -312,7 +312,7 @@ export default function DataManagementClient() {
                 role={importErrors.length > 0 || importMessage.toLowerCase().includes('fail') ? 'alert' : 'status'}
                 className={`rounded-xl border px-4 py-2.5 text-sm ${
                   importErrors.length > 0 || importMessage.toLowerCase().includes('fail')
-                    ? 'border-stamp/30 bg-stamp-wash text-stamp'
+                    ? 'border-stamp/30 bg-stamp-wash text-stamp-text'
                     : 'border-visa/30 bg-visa-wash text-visa'
                 }`}
               >
@@ -321,10 +321,10 @@ export default function DataManagementClient() {
             )}
             {importErrors.length > 0 && (
               <div className="rounded-xl border border-stamp/30 bg-stamp-wash/60 p-4">
-                <h3 className="mb-1 text-xs font-semibold text-stamp">
+                <h3 className="mb-1 text-xs font-semibold text-stamp-text">
                   Import errors
                 </h3>
-                <ul className="list-inside list-disc space-y-1 text-sm text-stamp">
+                <ul className="list-inside list-disc space-y-1 text-sm text-stamp-text">
                   {importErrors.map((error, index) => (
                     <li key={index}>{error}</li>
                   ))}

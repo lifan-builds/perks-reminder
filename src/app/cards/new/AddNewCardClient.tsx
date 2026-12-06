@@ -148,7 +148,7 @@ function PredefinedCardForm({
             {matchedFields && matchedFields.length > 0 && (
               <div className="flex shrink-0 flex-wrap gap-1">
                 {matchedFields.slice(0, 2).map((field) => (
-                  <span key={field} className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand">
+                  <span key={field} className="rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-medium text-brand-text">
                     {field}
                   </span>
                 ))}
@@ -202,8 +202,8 @@ function PredefinedCardForm({
               className="flex w-full cursor-pointer items-center justify-between text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <span className="inline-flex items-center gap-1.5">
-                <AdjustmentsHorizontalIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                Optional details (P1/P2, nickname, digits, date)
+                <AdjustmentsHorizontalIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Optional details
               </span>
               {showDetails ? <ChevronUpIcon className="h-3.5 w-3.5" /> : <ChevronDownIcon className="h-3.5 w-3.5" />}
             </button>
@@ -408,7 +408,7 @@ export default function AddNewCardClient({
   }, [filteredCards, groupByIssuer]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full py-6">
       <PageHeader
         title="Select a Card to Add"
         description="Pick any supported card to create its recurring benefit checklist automatically."
@@ -531,7 +531,7 @@ export default function AddNewCardClient({
                         </div>
                         <div className="col-span-12 sm:col-span-1 sm:flex sm:items-center">
                           {row.error ? (
-                            <span className="inline-flex rounded-full bg-stamp-wash px-2 py-0.5 text-xs font-medium text-stamp">Review</span>
+                            <span className="inline-flex rounded-full bg-stamp-wash px-2 py-0.5 text-xs font-medium text-stamp-text">Review</span>
                           ) : (
                             <span className="inline-flex rounded-full bg-visa-wash px-2 py-0.5 text-xs font-medium text-visa">Ready</span>
                           )}
