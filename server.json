@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lifan-builds/perks-reminder",
+  "title": "Perks Reminder",
+  "description": "Credit card perks memory for AI agents: 88 US cards, 376 credits, .ics & undo, zero bank logins.",
+  "version": "0.3.3",
+  "websiteUrl": "https://www.perks-reminder.com",
+  "repository": {
+    "url": "https://github.com/lifan-builds/perks-reminder",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "perks-reminder",
+      "version": "0.3.3",
+      "runtimeHint": "npx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "PERKS_REMINDER_LEDGER",
+          "description": "Optional path to local ledger.json file (defaults to ~/.perks-reminder/ledger.json)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.perks-reminder.com/mcp"
+    }
+  ]
+}

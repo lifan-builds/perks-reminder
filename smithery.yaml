@@ -1,0 +1,16 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      ledgerPath:
+        type: string
+        description: Optional path to the local ledger.json file (defaults to ~/.perks-reminder/ledger.json)
+  commandFunction: |-
+    (config) => ({
+      command: "npx",
+      args: config && config.ledgerPath
+        ? ["-y", "perks-reminder", "mcp", "--ledger", config.ledgerPath]
+        : ["-y", "perks-reminder", "mcp"]
+    })
