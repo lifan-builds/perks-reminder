@@ -137,43 +137,60 @@ function extractToolMetricSummary(
       return Array.isArray(rec.guides) ? { guidesReturned: rec.guides.length } : undefined;
     case 'get_wallet_summary': {
       const cards = Array.isArray(rec.cards) ? rec.cards.length : undefined;
-      const expiring = Array.isArray(rec.expiringSoon) ? rec.expiringSoon.length : undefined;
+      const expiring = Array.isArray(rec.expiringQueue) ? rec.expiringQueue.length : undefined;
       return {
         ...(cards !== undefined ? { cardCount: cards } : {}),
         ...(expiring !== undefined ? { expiringCount: expiring } : {}),
+        ...(typeof rec.isEmpty === 'boolean' ? { isEmpty: rec.isEmpty } : {}),
       };
     }
     case 'add_cards':
       return {
-        ...(Array.isArray(rec.addedCards) ? { addedCount: rec.addedCards.length } : {}),
-        ...(Array.isArray(rec.unrecognizedTokens)
-          ? { unrecognizedCount: rec.unrecognizedTokens.length }
+        ...(Array.isArray(rec.cards) ? { addedCount: rec.cards.length } : {}),
+        ...(typeof rec.materializedCycleCount === 'number'
+          ? { materializedCycles: rec.materializedCycleCount }
           : {}),
       };
     case 'reconcile_statement_lines': {
       const summary = rec.summary as Record<string, unknown> | undefined;
+      const alreadyClaimed = Array.isArray(rec.alreadyClaimedBenefits)
+        ? rec.alreadyClaimedBenefits.length
+        : 0;
+      const skippedIdempotent =
+        typeof summary?.skippedIdempotentCount === 'number' ? summary.skippedIdempotentCount : 0;
       return {
-        ...(typeof summary?.applied === 'number' ? { appliedCount: summary.applied } : {}),
-        ...(typeof summary?.duplicates === 'number' ? { duplicateCount: summary.duplicates } : {}),
-        ...(typeof summary?.ambiguous === 'number' ? { ambiguousCount: summary.ambiguous } : {}),
-        ...(typeof summary?.unmatched === 'number' ? { unmatchedCount: summary.unmatched } : {}),
+        ...(typeof rec.mode === 'string' ? { mode: rec.mode } : {}),
+        ...(typeof summary?.appliedCount === 'number' ? { appliedCount: summary.appliedCount } : {}),
+        duplicateCount: alreadyClaimed + skippedIdempotent,
+        ...(Array.isArray(rec.ambiguousCredits)
+          ? { ambiguousCount: rec.ambiguousCredits.length }
+          : {}),
+        ...(Array.isArray(rec.unmatchedLines)
+          ? { unmatchedCount: rec.unmatchedLines.length }
+          : {}),
       };
     }
     case 'ingest_benefit_status': {
-      const summary = rec.summary as Record<string, unknown> | undefined;
+      const stmt = rec.statementReconciliation as Record<string, unknown> | undefined;
       return {
-        ...(typeof summary?.cardsCreated === 'number' ? { cardsCreated: summary.cardsCreated } : {}),
-        ...(typeof summary?.statusesUpdated === 'number'
-          ? { statusesUpdated: summary.statusesUpdated }
+        ...(typeof rec.applied === 'boolean' ? { applied: rec.applied } : {}),
+        ...(Array.isArray(rec.cardsCreated) ? { cardsCreated: rec.cardsCreated.length } : {}),
+        ...(Array.isArray(rec.benefitsUpdated)
+          ? { statusesUpdated: rec.benefitsUpdated.length }
           : {}),
-        ...(typeof summary?.trackingModesSet === 'number'
-          ? { trackingModesSet: summary.trackingModesSet }
+        ...(Array.isArray(rec.trackingModesUpdated)
+          ? { trackingModesSet: rec.trackingModesUpdated.length }
           : {}),
-        ...(typeof summary?.reconciledApplied === 'number'
-          ? { reconciledApplied: summary.reconciledApplied }
+        ...(Array.isArray(rec.needsDisambiguation)
+          ? { disambiguationCount: rec.needsDisambiguation.length }
           : {}),
-        ...(typeof summary?.unresolvedCount === 'number'
-          ? { unresolvedCount: summary.unresolvedCount }
+        ...(Array.isArray(rec.unresolved) ? { unresolvedCount: rec.unresolved.length } : {}),
+        ...(typeof stmt?.appliedCount === 'number' ? { reconciledApplied: stmt.appliedCount } : {}),
+        ...(typeof stmt?.unmatchedCount === 'number'
+          ? { unmatchedCount: stmt.unmatchedCount }
+          : {}),
+        ...(Array.isArray(stmt?.ambiguousCredits)
+          ? { ambiguousCount: stmt.ambiguousCredits.length }
           : {}),
       };
     }

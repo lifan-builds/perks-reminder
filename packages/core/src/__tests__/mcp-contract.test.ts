@@ -634,7 +634,26 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       const missing = await harness.callTool('delete_card', { cardId: 'card_does_not_exist' });
       expect(missing.isError).toBe(true);
 
-      expect(events).toHaveLength(3);
+      // Wallet, add_cards, reconcile, and ingest emit accurate non-PII counts
+      const addRes = await harness.callTool('add_cards', { shorthand: 'plat' });
+      expect(addRes.isError).toBe(false);
+
+      const walletRes = await harness.callTool('get_wallet_summary', { expiringWithinDays: 30 });
+      expect(walletRes.isError).toBe(false);
+
+      const recRes = await harness.callTool('reconcile_statement_lines', {
+        lines: [
+          { postedDate: '2026-12-04', description: 'UNKNOWN RANDOM COFFEE CREDIT', amount: 12.34 },
+        ],
+      });
+      expect(recRes.isError).toBe(false);
+
+      const ingRes = await harness.callTool('ingest_benefit_status', {
+        cards: [{ card: 'Nonexistent Mystery Bank Card' }],
+      });
+      expect(ingRes.isError).toBe(false);
+
+      expect(events).toHaveLength(7);
       expect(events[0]).toMatchObject({
         toolName: 'list_catalog',
         ok: true,
@@ -651,6 +670,11 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         ok: false,
         errorCode: 'NOT_FOUND',
       });
+      expect(events[3].summary?.addedCount).toBe(1);
+      expect(events[4].summary?.cardCount).toBe(1);
+      expect(typeof events[4].summary?.expiringCount).toBe('number');
+      expect(events[5].summary?.unmatchedCount).toBe(1);
+      expect(events[6].summary?.unresolvedCount).toBe(1);
     } finally {
       await harness.close();
     }
