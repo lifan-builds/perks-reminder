@@ -53,6 +53,19 @@ import {
   revokeCliAuthToken,
   startCliAuth,
 } from './web-sync.js';
+import {
+  getUpdateStatus,
+  isAutoUpdateDisabled,
+  isUpdateCheckDisabled,
+  maybePrintUpdateNotice,
+  maybeTriggerAutoUpdate,
+  PACKAGE_NAME,
+  runBackgroundAutoUpdate,
+  runUpdate,
+  type CommandRunner,
+  type SpawnLike,
+  type UpdateStatus,
+} from './update.js';
 
 export interface CliRuntimeOptions {
   env?: Record<string, string | undefined>;
@@ -60,10 +73,16 @@ export interface CliRuntimeOptions {
   configPath?: string;
   credentialsPath?: string;
   cacheDir?: string;
+  updateCachePath?: string;
+  packageRoot?: string | null;
+  allowUpdateCheckInTests?: boolean;
   cwd?: string;
   now?: () => Date;
   fetchImpl?: typeof fetch;
+  runCommand?: CommandRunner;
+  spawnImpl?: SpawnLike;
   isTTY?: boolean;
+  stderrIsTTY?: boolean;
   openBrowser?: (url: string) => boolean | void;
   sleep?: (ms: number) => Promise<void>;
   readStdinBuffer?: () => Promise<Buffer>;
@@ -93,6 +112,10 @@ const VALUE_FLAGS = new Set([
   '--web',
   '--client-name',
   '--timeout',
+  '--target-version',
+  '--package-root',
+  '--cache-path',
+  '--package-name',
 ]);
 
 const BOOLEAN_FLAGS = new Set([
@@ -109,6 +132,8 @@ const BOOLEAN_FLAGS = new Set([
   '--no-open',
   '--dry-run',
   '--no-create-missing',
+  '--check',
+  '--background-apply',
 ]);
 
 interface ParsedArgs {
@@ -294,6 +319,7 @@ function formatHelpText(): string {
     '  ics [--days N|--horizon N] [--player P] [--out <file>] Generate expiring credits RFC 5545 .ics',
     '  catalog refresh [--url <url>] [--json]                 Refresh cached catalog via ETag',
     '  config [show | set-ledger <path> | clear-ledger]       Show or update persistent ledger path config',
+    '  update [--check] [--json]                              Check for or install the latest CLI release',
     '',
     'Global Options:',
     '  --ledger <path>   Override ledger file path (precedence: --ledger > PERKS_LEDGER_PATH >',
@@ -488,9 +514,156 @@ export async function runCli(
         configPath,
         env,
         now: getNow,
+        updateOptions: {
+          cachePath: runtime.updateCachePath,
+          packageRoot: runtime.packageRoot,
+          allowInTests: runtime.allowUpdateCheckInTests,
+          fetchImpl: runtime.fetchImpl,
+          spawnImpl: runtime.spawnImpl,
+        },
       });
       return 0;
     }
+
+    if (command === 'update') {
+      const updateNowFn = () => getNow().getTime() / 1000;
+      if (parsed.booleans.has('--background-apply')) {
+        await runBackgroundAutoUpdate({
+          targetVersion: parsed.values.get('--target-version'),
+          packageRoot: parsed.values.get('--package-root') ?? runtime.packageRoot,
+          cachePath: parsed.values.get('--cache-path') ?? runtime.updateCachePath,
+          packageName: parsed.values.get('--package-name') ?? PACKAGE_NAME,
+          homeDir,
+          env,
+          nowFn: updateNowFn,
+          runCommand: runtime.runCommand,
+        });
+        return 0;
+      }
+
+      const result = await runUpdate({
+        checkOnly: parsed.booleans.has('--check'),
+        packageRoot: runtime.packageRoot,
+        cachePath: runtime.updateCachePath,
+        homeDir,
+        env,
+        fetchImpl: runtime.fetchImpl,
+        runCommand: runtime.runCommand,
+        nowFn: updateNowFn,
+      });
+
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(result, null, 2)}\n`);
+        return result.ok ? 0 : 1;
+      }
+
+      if (result.mode === 'check') {
+        if (!result.ok) {
+          writeStderr(`Update check failed: ${result.error}\n`);
+          return 1;
+        }
+        if (result.update_available) {
+          writeStdout(
+            [
+              `Update available: ${PACKAGE_NAME} v${result.current_version} -> v${result.latest_version}`,
+              `Install kind: ${result.install_kind}`,
+              `Upgrade: ${result.upgrade_command}`,
+              '',
+            ].join('\n')
+          );
+        } else {
+          writeStdout(
+            `${PACKAGE_NAME} v${result.current_version} is up to date (latest: v${result.latest_version}).\n`
+          );
+        }
+        return 0;
+      }
+
+      if (!result.ok) {
+        writeStderr(`Update failed: ${result.error}\n`);
+        for (const step of result.steps) {
+          writeStderr(`  • ${step.step}: ${step.ok ? 'OK' : 'FAILED'}\n`);
+        }
+        return 1;
+      }
+
+      if (result.action_required) {
+        writeStdout(`${result.message}\n`);
+        return 0;
+      }
+
+      const versionSuffix = result.new_version ? ` (v${result.new_version})` : '';
+      writeStdout(`${PACKAGE_NAME} updated${versionSuffix}.\n`);
+      for (const step of result.steps) {
+        writeStdout(`  • ${step.step}: ${step.ok ? 'OK' : 'FAILED'}\n`);
+      }
+      return 0;
+    }
+
+    const allowInTests = Boolean(runtime.allowUpdateCheckInTests);
+    const updateNowFn = () => getNow().getTime() / 1000;
+    const sharedUpdateOptions = {
+      packageRoot: runtime.packageRoot,
+      cachePath: runtime.updateCachePath,
+      homeDir,
+      env,
+      allowInTests,
+      nowFn: updateNowFn,
+    };
+    const bgUpdateController = !isUpdateCheckDisabled({ env, allowInTests })
+      ? new AbortController()
+      : null;
+    const bgUpdatePromise = bgUpdateController
+      ? getUpdateStatus({
+          ...sharedUpdateOptions,
+          fetchImpl: runtime.fetchImpl,
+          signal: bgUpdateController.signal,
+        }).catch(() => null)
+      : null;
+
+    const finalizeUpdateHooks = async (succeeded: boolean): Promise<void> => {
+      let latestStatus: UpdateStatus | null = null;
+      if (bgUpdatePromise && bgUpdateController) {
+        if (succeeded) {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(() => {
+              bgUpdateController.abort();
+              resolve();
+            }, 50);
+            timer.unref?.();
+            bgUpdatePromise
+              .then((value) => {
+                latestStatus = value;
+              })
+              .finally(() => {
+                clearTimeout(timer);
+                resolve();
+              });
+          });
+        } else {
+          bgUpdateController.abort();
+        }
+      }
+      if (!succeeded) return;
+      if (!isAutoUpdateDisabled({ env, allowInTests })) {
+        maybeTriggerAutoUpdate({
+          ...sharedUpdateOptions,
+          status: latestStatus,
+          spawnImpl: runtime.spawnImpl,
+        });
+      }
+      const stderrIsTTY = runtime.stderrIsTTY ?? Boolean(process.stderr.isTTY);
+      if (!jsonMode && stderrIsTTY) {
+        await maybePrintUpdateNotice({
+          ...sharedUpdateOptions,
+          jsonOutput: jsonMode,
+          stderrIsTTY,
+          writeStderr,
+        }).catch(() => {});
+      }
+    };
+
+    const executeStandardCommand = async (): Promise<number> => {
 
     if (command === 'config') {
       const sub = parsed.positionals[1] ?? 'show';
@@ -1588,6 +1761,16 @@ export async function runCli(
       PerksErrorCode.VALIDATION_ERROR,
       `Unknown command "${command}". Run "perks-reminder --help" for usage.`
     );
+    };
+
+    try {
+      const exitCode = await executeStandardCommand();
+      await finalizeUpdateHooks(exitCode === 0);
+      return exitCode;
+    } catch (innerError) {
+      await finalizeUpdateHooks(false);
+      throw innerError;
+    }
   } catch (error) {
     if (isPerksCoreError(error)) {
       const payload = error.toPayload();

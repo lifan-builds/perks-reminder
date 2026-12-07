@@ -53,7 +53,10 @@ npx -y perks-reminder pull
 npx -y perks-reminder push
 npx -y perks-reminder ingest payload.json --json
 npx -y perks-reminder ics --horizon 30
+npx -y perks-reminder update [--check] [--json]
 ```
+
+Background auto-updates check npm every 12h and apply silently for writable global/npx installs; set `DISABLE_AUTOUPDATER=1` (or `PERKS_REMINDER_NO_AUTO_UPDATE=1`) to opt out.
 
 ## 14 MCP Tools
 

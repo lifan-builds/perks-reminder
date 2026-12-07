@@ -9,6 +9,23 @@ import { createPerksMcpServer, type CatalogIndex } from '@perks-reminder/core';
 import { getCatalogCachePath, loadCatalog } from './catalog/catalog-loader.js';
 import { resolveLedgerPath } from './storage/config.js';
 import { JsonLedgerRepository } from './storage/json-ledger-repository.js';
+import {
+  getUpdateStatus,
+  isAutoUpdateDisabled,
+  isUpdateCheckDisabled,
+  maybeTriggerAutoUpdate,
+  readCachedUpdateStatus,
+  type SpawnLike,
+} from './update.js';
+
+export interface McpUpdateOptions {
+  enabled?: boolean;
+  cachePath?: string;
+  packageRoot?: string | null;
+  allowInTests?: boolean;
+  fetchImpl?: typeof fetch;
+  spawnImpl?: SpawnLike;
+}
 
 export interface StartStdioMcpServerOptions {
   ledgerPath?: string;
@@ -21,6 +38,7 @@ export interface StartStdioMcpServerOptions {
   clientName?: string;
   stdin?: Readable;
   stdout?: Writable;
+  updateOptions?: McpUpdateOptions;
 }
 
 export interface StartedStdioMcpServer {
@@ -112,10 +130,52 @@ export async function startStdioMcpServer(
   const transport = new StdioServerTransport(options.stdin, options.stdout);
   await server.connect(transport);
 
+  let bgUpdateController: AbortController | null = null;
+  const updateOpts = options.updateOptions;
+  const env = options.env ?? process.env;
+  const allowInTests = Boolean(updateOpts?.allowInTests);
+  const shouldRunUpdateCheck =
+    updateOpts?.enabled !== false &&
+    (updateOpts?.enabled === true || !isUpdateCheckDisabled({ env, allowInTests }));
+
+  if (shouldRunUpdateCheck) {
+    const nowFn = options.now ? () => options.now!().getTime() / 1000 : undefined;
+    const sharedUpdate = {
+      packageRoot: updateOpts?.packageRoot,
+      cachePath: updateOpts?.cachePath,
+      homeDir: options.homeDir,
+      env,
+      allowInTests,
+      nowFn,
+    };
+    const triggerIfEligible = (status: ReturnType<typeof readCachedUpdateStatus>) => {
+      if (status.update_available && !isAutoUpdateDisabled({ env, allowInTests })) {
+        maybeTriggerAutoUpdate({
+          ...sharedUpdate,
+          status,
+          spawnImpl: updateOpts?.spawnImpl,
+        });
+      }
+    };
+    triggerIfEligible(readCachedUpdateStatus(sharedUpdate));
+    bgUpdateController = new AbortController();
+    void getUpdateStatus({
+      ...sharedUpdate,
+      cachedOnly: false,
+      fetchImpl: updateOpts?.fetchImpl,
+      signal: bgUpdateController.signal,
+    })
+      .then((fresh) => {
+        if (fresh) triggerIfEligible(fresh);
+      })
+      .catch(() => {});
+  }
+
   let closed = false;
   const close = async (): Promise<void> => {
     if (closed) return;
     closed = true;
+    bgUpdateController?.abort();
     await server.close();
   };
 

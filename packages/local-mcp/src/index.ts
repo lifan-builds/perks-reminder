@@ -9,4 +9,5 @@ export * from './catalog/catalog-loader.js';
 export * from './pdf-text.js';
 export * from './mcp-stdio.js';
 export * from './web-sync.js';
+export * from './update.js';
 export * from './cli-runner.js';

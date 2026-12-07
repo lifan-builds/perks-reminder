@@ -115,13 +115,14 @@ npx -y perks-reminder undo [<auditId> | --list [N]]                          # I
 npx -y perks-reminder auth login [--web <url>] [--client-name <name>] [--no-open] [--timeout <sec>] [--json]
 npx -y perks-reminder auth status [--web <url>] [--json]                     # Verify Web account & token status
 npx -y perks-reminder auth logout [--web <url>] [--json]                     # Revoke Web PAT & clear local credentials
-npx -y perks-reminder pull [--mode replace|merge] [--web <url>] [--json]     # Pull Web ledger locally (default: replace)
+npx -y perks-reminder pull [--mode merge|replace] [--web <url>] [--json]     # Pull Web ledger locally (default: merge)
 npx -y perks-reminder push [--mode merge|replace] [--web <url>] [--json]     # Push local ledger to Web (default: merge)
 npx -y perks-reminder export [--out ledger.json]                             # Export lossless ledger.json v2.0
 npx -y perks-reminder import ledger.json [--mode merge|replace]              # Import ledger.json v2.0 (default: merge)
 npx -y perks-reminder ics [--days 45] [--player P] [--out perks.ics]         # Export expiring credits .ics
 npx -y perks-reminder catalog refresh [--url <url>]                          # ETag-refresh cached catalog
 npx -y perks-reminder config [show | set-ledger <path> | clear-ledger]       # Inspect or save persistent ledger path
+npx -y perks-reminder update [--check] [--json]                              # Check for or install the latest CLI release (DISABLE_AUTOUPDATER=1 opts out of background auto-update)
 npx -y perks-reminder --version                                              # Print version & attribution notice
 ```
 

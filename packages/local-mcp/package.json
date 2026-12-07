@@ -1,6 +1,6 @@
 {
   "name": "perks-reminder",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Perks Reminder Local — headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -57,6 +57,6 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@perks-reminder/core": "^0.3.1"
+    "@perks-reminder/core": "^0.3.2"
   }
 }
