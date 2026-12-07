@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+enable_free_tier: true
+
+tone_instructions: >
+  Be concise and direct. Focus on real logic bugs, credit/cycle calculation
+  errors, MCP/CLI contract drift, AGPL-3.0/public-boundary regressions, and
+  unwired shims — skip style bikeshedding already handled by TypeScript/CI.
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: true
+  poem: false
+  in_progress_fortune: false
+  review_status: true
+  enable_prompt_for_ai_agents: true
+
+  slop_detection:
+    enabled: true
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+
+  path_filters:
+    - "!package-lock.json"
+    - "!packages/*/dist/**"
+    - "!**/dist/**"
+
+  path_instructions:
+    - path: "packages/core/src/**"
+      instructions: |
+        Audit perk-cycle logic and catalog invariants:
+        1. Verify calendar, anniversary, semi-annual, quarterly, and monthly
+           reset windows, expiration math, and P1/P2 household card attribution.
+        2. Reject defensive shims, unwired parameters, or speculative fallbacks.
+        3. Preserve AGPL-3.0-only SPDX headers and ATTRIBUTION.md notices
+           enforced by `scripts/check-license-headers.ts`.
+
+    - path: "packages/local-mcp/src/**"
+      instructions: |
+        Audit MCP/CLI behavior and public-repo boundaries:
+        1. Verify stdio MCP tool schemas, CLI flags, non-blocking telemetry
+           hooks, ledger file safety, and version parity across `package.json`
+           and `server.json`.
+        2. Preserve AGPL-3.0-only SPDX headers and reject any references to
+           private web-app/ops paths (`AGENTS.md`, `strategy/`, `growth/`,
+           `design/`, `ops/`).
+
+    - path: "scripts/**"
+      instructions: |
+        Keep catalog-freshness and SPDX/legal checks deterministic, offline-safe,
+        and aligned with CI workflows.
+
+  tools:
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    hadolint:
+      enabled: true
+
+knowledge_base:
+  opt_out: false
+  web_search:
+    enabled: true
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CONTRIBUTING.md"
+  learnings:
+    scope: "local"
+
+chat:
+  auto_reply: true
