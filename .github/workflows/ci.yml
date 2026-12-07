@@ -41,3 +41,6 @@ jobs:
 
       - name: Run deterministic catalog freshness audit
         run: npm run catalog:freshness
+
+      - name: Verify AGPL-3.0 SPDX headers, versions, and public-repo boundary
+        run: npm run check:legal

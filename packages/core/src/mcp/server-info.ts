@@ -3,10 +3,12 @@
 
 import type { Implementation } from '@modelcontextprotocol/sdk/types.js';
 
+export const PERKS_REMINDER_LICENSE = 'AGPL-3.0-only';
+
 export const PERKS_REMINDER_ATTRIBUTION =
   'Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)';
 
-export const PERKS_REMINDER_VERSION = '0.3.2';
+export const PERKS_REMINDER_VERSION = '0.3.4';
 
 /**
  * Canonical MCP serverInfo including Section 7 attribution per ATTRIBUTION.md.

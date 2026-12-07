@@ -1,0 +1,30 @@
+Perks Reminder
+Copyright (C) 2025-2026 lifan-builds and contributors
+https://github.com/lifan-builds/perks-reminder
+
+This repository contains:
+
+1. Core Engine, Canonical Card Catalog, Local MCP Server, CLI, and Scripts
+   (packages/, scripts/):
+   Licensed under the GNU Affero General Public License, Version 3 only
+   (SPDX-License-Identifier: AGPL-3.0-only), with Additional Permissions and
+   Section 7 attribution and non-endorsement terms specified in ATTRIBUTION.md.
+
+   REQUIRED ATTRIBUTION NOTICE (AGPL-3.0 Section 7(b)):
+   "Based on Perks Reminder by lifan-builds (https://github.com/lifan-builds/perks-reminder)"
+
+   NETWORK COPYLEFT NOTICE (AGPL-3.0 Section 13):
+   If you modify or host this software to allow users to interact with it
+   remotely over a computer network (including via a hosted website, Remote MCP
+   endpoint, or SaaS API), you must prominently offer all users the Complete
+   Corresponding Source under AGPL-3.0-only and retain all legal and attribution
+   notices.
+
+2. Agent Skill Specification (skills/perks-reminder/):
+   Licensed under the MIT License (see skills/perks-reminder/LICENSE).
+
+3. Trademarks & Hosted Service Boundary:
+   "Perks Reminder" and the Perks Reminder logo are trademarks of lifan-builds
+   (see TRADEMARKS.md). The hosted web application, curated card imagery, and
+   cloud operations at https://www.perks-reminder.com are proprietary services
+   operated by lifan-builds and are not licensed under AGPL-3.0 or MIT.

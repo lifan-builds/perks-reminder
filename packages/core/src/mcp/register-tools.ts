@@ -37,7 +37,11 @@ import {
   PerksErrorCode,
   type PerksErrorPayload,
 } from '../types/index.js';
-import { PERKS_REMINDER_SERVER_INFO } from './server-info.js';
+import {
+  PERKS_REMINDER_ATTRIBUTION,
+  PERKS_REMINDER_LICENSE,
+  PERKS_REMINDER_SERVER_INFO,
+} from './server-info.js';
 
 export const PERKS_TOOL_NAMES = [
   'list_catalog',
@@ -58,6 +62,17 @@ export const PERKS_TOOL_NAMES = [
 
 export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
 
+export interface ToolCallMetricEvent {
+  toolName: PerksToolName;
+  ok: boolean;
+  errorCode?: string;
+  durationMs: number;
+  actor: AuditActor;
+  clientName?: string;
+  /** Strictly non-PII scalar counts for operational feedback loops. */
+  summary?: Record<string, number | boolean | string>;
+}
+
 export interface RegisterPerksToolsDeps {
   repo: LedgerRepository;
   catalog?: CatalogIndex;
@@ -65,6 +80,8 @@ export interface RegisterPerksToolsDeps {
   now?: () => Date;
   actor?: AuditActor;
   clientName?: string;
+  /** Optional non-blocking hook invoked after every tool execution for host telemetry. */
+  onToolCall?: (event: ToolCallMetricEvent) => void | Promise<void>;
 }
 
 function okResult(payload: unknown): CallToolResult {
@@ -78,23 +95,24 @@ function okResult(payload: unknown): CallToolResult {
   };
 }
 
-function errorResult(error: unknown): CallToolResult {
-  let payload: PerksErrorPayload;
+function toErrorPayload(error: unknown): PerksErrorPayload {
   if (isPerksCoreError(error)) {
-    payload = error.toPayload();
-  } else if (error instanceof z.ZodError) {
-    payload = {
+    return error.toPayload();
+  }
+  if (error instanceof z.ZodError) {
+    return {
       code: PerksErrorCode.VALIDATION_ERROR,
       message: error.issues[0]?.message ?? 'Invalid tool arguments.',
       details: { issues: error.issues },
     };
-  } else {
-    payload = {
-      code: PerksErrorCode.VALIDATION_ERROR,
-      message: error instanceof Error ? error.message : String(error),
-    };
   }
+  return {
+    code: PerksErrorCode.VALIDATION_ERROR,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
 
+function errorResult(payload: PerksErrorPayload): CallToolResult {
   return {
     isError: true,
     content: [
@@ -106,12 +124,65 @@ function errorResult(error: unknown): CallToolResult {
   };
 }
 
-async function runTool(fn: () => Promise<unknown>): Promise<CallToolResult> {
-  try {
-    const data = await fn();
-    return okResult(data);
-  } catch (error) {
-    return errorResult(error);
+function extractToolMetricSummary(
+  toolName: PerksToolName,
+  data: unknown,
+): Record<string, number | boolean | string> | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const rec = data as Record<string, unknown>;
+  switch (toolName) {
+    case 'list_catalog':
+      return typeof rec.totalMatches === 'number' ? { totalMatches: rec.totalMatches } : undefined;
+    case 'get_benefit_guide':
+      return Array.isArray(rec.guides) ? { guidesReturned: rec.guides.length } : undefined;
+    case 'get_wallet_summary': {
+      const cards = Array.isArray(rec.cards) ? rec.cards.length : undefined;
+      const expiring = Array.isArray(rec.expiringSoon) ? rec.expiringSoon.length : undefined;
+      return {
+        ...(cards !== undefined ? { cardCount: cards } : {}),
+        ...(expiring !== undefined ? { expiringCount: expiring } : {}),
+      };
+    }
+    case 'add_cards':
+      return {
+        ...(Array.isArray(rec.addedCards) ? { addedCount: rec.addedCards.length } : {}),
+        ...(Array.isArray(rec.unrecognizedTokens)
+          ? { unrecognizedCount: rec.unrecognizedTokens.length }
+          : {}),
+      };
+    case 'reconcile_statement_lines': {
+      const summary = rec.summary as Record<string, unknown> | undefined;
+      return {
+        ...(typeof summary?.applied === 'number' ? { appliedCount: summary.applied } : {}),
+        ...(typeof summary?.duplicates === 'number' ? { duplicateCount: summary.duplicates } : {}),
+        ...(typeof summary?.ambiguous === 'number' ? { ambiguousCount: summary.ambiguous } : {}),
+        ...(typeof summary?.unmatched === 'number' ? { unmatchedCount: summary.unmatched } : {}),
+      };
+    }
+    case 'ingest_benefit_status': {
+      const summary = rec.summary as Record<string, unknown> | undefined;
+      return {
+        ...(typeof summary?.cardsCreated === 'number' ? { cardsCreated: summary.cardsCreated } : {}),
+        ...(typeof summary?.statusesUpdated === 'number'
+          ? { statusesUpdated: summary.statusesUpdated }
+          : {}),
+        ...(typeof summary?.trackingModesSet === 'number'
+          ? { trackingModesSet: summary.trackingModesSet }
+          : {}),
+        ...(typeof summary?.reconciledApplied === 'number'
+          ? { reconciledApplied: summary.reconciledApplied }
+          : {}),
+        ...(typeof summary?.unresolvedCount === 'number'
+          ? { unresolvedCount: summary.unresolvedCount }
+          : {}),
+      };
+    }
+    case 'export_expiring_ics':
+      return typeof rec.eventCount === 'number' ? { eventCount: rec.eventCount } : undefined;
+    case 'batch_set_benefit_usage':
+      return Array.isArray(rec.updated) ? { updatedCount: rec.updated.length } : undefined;
+    default:
+      return undefined;
   }
 }
 
@@ -198,6 +269,51 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     ...(idempotencyKey ? { idempotencyKey } : {}),
   });
 
+  const emitToolMetric = (event: ToolCallMetricEvent): void => {
+    if (!deps.onToolCall) return;
+    try {
+      const maybePromise = deps.onToolCall(event);
+      if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
+        (maybePromise as Promise<void>).catch(() => {
+          // Telemetry callbacks must never break tool execution.
+        });
+      }
+    } catch {
+      // Telemetry callbacks must never break tool execution.
+    }
+  };
+
+  const runTool = async (
+    toolName: PerksToolName,
+    fn: () => Promise<unknown>,
+  ): Promise<CallToolResult> => {
+    const startedAt = Date.now();
+    try {
+      const data = await fn();
+      const summary = extractToolMetricSummary(toolName, data);
+      emitToolMetric({
+        toolName,
+        ok: true,
+        durationMs: Math.max(0, Date.now() - startedAt),
+        actor: defaultActor,
+        ...(deps.clientName ? { clientName: deps.clientName } : {}),
+        ...(summary && Object.keys(summary).length > 0 ? { summary } : {}),
+      });
+      return okResult(data);
+    } catch (error) {
+      const payload = toErrorPayload(error);
+      emitToolMetric({
+        toolName,
+        ok: false,
+        errorCode: payload.code,
+        durationMs: Math.max(0, Date.now() - startedAt),
+        actor: defaultActor,
+        ...(deps.clientName ? { clientName: deps.clientName } : {}),
+      });
+      return errorResult(payload);
+    }
+  };
+
   // 1. list_catalog
   server.registerTool(
     'list_catalog',
@@ -216,7 +332,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async (args) =>
-      runTool(async () => {
+      runTool('list_catalog', async () => {
         const catalog = getCatalog();
         const cards = catalog.listCards({
           query: args.query,
@@ -225,6 +341,8 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         });
         return {
           catalogVersion: catalog.version,
+          license: PERKS_REMINDER_LICENSE,
+          attribution: PERKS_REMINDER_ATTRIBUTION,
           totalMatches: cards.length,
           cards: cards.map((card) => ({
             cardCatalogKey: card.catalogKey,
@@ -284,18 +402,22 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async (args) =>
-      runTool(async () => {
+      runTool('get_benefit_guide', async () => {
         const matches = getCatalog().findUsageGuides({
           benefitCatalogKey: args.benefitCatalogKey,
           query: args.query,
         });
         if (matches.length === 0) {
           return {
+            license: PERKS_REMINDER_LICENSE,
+            attribution: PERKS_REMINDER_ATTRIBUTION,
             guides: [],
             message: 'No usage guide matched your query. Call list_catalog to inspect benefit keys.',
           };
         }
         return {
+          license: PERKS_REMINDER_LICENSE,
+          attribution: PERKS_REMINDER_ATTRIBUTION,
           guides: matches.map((m) => ({
             slug: m.usageWay.slug,
             title: m.usageWay.title,
@@ -334,7 +456,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async (args) =>
-      runTool(() =>
+      runTool('get_wallet_summary', () =>
         getWalletSummary(deps.repo, getCatalog(), {
           playerLabel: args.playerLabel,
           cardId: args.cardId,
@@ -394,7 +516,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('add_cards', () =>
         addCards(deps.repo, getCatalog(), {
           shorthand: args.shorthand,
           cards: args.cards,
@@ -450,7 +572,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('update_card', () =>
         updateCard(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('update_card'),
@@ -477,7 +599,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('delete_card', () =>
         deleteCard(deps.repo, {
           cardId: args.cardId,
           audit: makeAudit('delete_card'),
@@ -509,7 +631,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('set_benefit_usage', () =>
         setBenefitUsage(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('set_benefit_usage', args.idempotencyKey),
@@ -545,7 +667,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('batch_set_benefit_usage', () =>
         batchSetBenefitUsage(deps.repo, getCatalog(), {
           updates: args.updates,
           expectedRevision: args.expectedRevision,
@@ -582,7 +704,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('set_tracking_mode', () =>
         setTrackingMode(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('set_tracking_mode'),
@@ -626,7 +748,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() => {
+      runTool('manage_custom_benefit', () => {
         const catalog = getCatalog();
         if (args.action === 'delete') {
           return manageCustomBenefit(deps.repo, catalog, {
@@ -685,7 +807,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('reconcile_statement_lines', () =>
         reconcileStatementLines(deps.repo, getCatalog(), {
           lines: args.lines?.map((line) => ({
             postedDate: line.postedDate ?? null,
@@ -731,7 +853,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async (args) =>
-      runTool(() =>
+      runTool('export_expiring_ics', () =>
         exportExpiringIcs(deps.repo, getCatalog(), {
           horizonDays: args.horizonDays,
           playerLabel: args.playerLabel,
@@ -770,7 +892,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('undo_audit_entry', () =>
         undoOrListAuditEntries(deps.repo, {
           auditId: args.auditId,
           listRecentLimit: args.listRecentLimit,
@@ -796,7 +918,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
     },
     async (args) =>
-      runTool(() =>
+      runTool('ingest_benefit_status', () =>
         ingestBenefitStatus(deps.repo, getCatalog(), {
           cards: args.cards,
           statementText: args.statementText,

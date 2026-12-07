@@ -9,7 +9,9 @@ import {
   getDefaultCatalogIndex,
   InMemoryLedgerRepository,
   PERKS_REMINDER_ATTRIBUTION,
+  PERKS_REMINDER_LICENSE,
   PERKS_TOOL_NAMES,
+  type ToolCallMetricEvent,
 } from '../index.js';
 
 interface ParsedToolCall {
@@ -17,7 +19,10 @@ interface ParsedToolCall {
   data: any;
 }
 
-async function createConnectedMcpHarness(nowIso = '2026-12-05T12:00:00.000Z') {
+async function createConnectedMcpHarness(
+  nowIso = '2026-12-05T12:00:00.000Z',
+  onToolCall?: (event: ToolCallMetricEvent) => void | Promise<void>
+) {
   const now = new Date(nowIso);
   const catalog = getDefaultCatalogIndex();
   const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
@@ -26,6 +31,7 @@ async function createConnectedMcpHarness(nowIso = '2026-12-05T12:00:00.000Z') {
     catalog,
     now: () => now,
     clientName: 'mcp-contract-test',
+    ...(onToolCall ? { onToolCall } : {}),
   });
 
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -600,6 +606,51 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         visit(tool.inputSchema, tool.name);
       }
       expect(violations).toEqual([]);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('invokes onToolCall for both successful and failed tool invocations without leaking errors', async () => {
+    const events: ToolCallMetricEvent[] = [];
+    const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z', (evt) => {
+      events.push(evt);
+      if (evt.toolName === 'get_benefit_guide') {
+        throw new Error('simulated telemetry failure');
+      }
+    });
+    try {
+      const cat = await harness.callTool('list_catalog', { issuer: 'American Express' });
+      expect(cat.isError).toBe(false);
+      expect(cat.data.license).toBe(PERKS_REMINDER_LICENSE);
+      expect(cat.data.attribution).toBe(PERKS_REMINDER_ATTRIBUTION);
+
+      // Throwing telemetry callback must not fail the tool response
+      const guide = await harness.callTool('get_benefit_guide', { query: 'Lululemon' });
+      expect(guide.isError).toBe(false);
+      expect(guide.data.license).toBe(PERKS_REMINDER_LICENSE);
+
+      // Failed tool call emits ok=false + exact errorCode
+      const missing = await harness.callTool('delete_card', { cardId: 'card_does_not_exist' });
+      expect(missing.isError).toBe(true);
+
+      expect(events).toHaveLength(3);
+      expect(events[0]).toMatchObject({
+        toolName: 'list_catalog',
+        ok: true,
+        actor: 'agent',
+        clientName: 'mcp-contract-test',
+      });
+      expect(events[0].summary?.totalMatches).toBeGreaterThan(0);
+      expect(events[1]).toMatchObject({
+        toolName: 'get_benefit_guide',
+        ok: true,
+      });
+      expect(events[2]).toMatchObject({
+        toolName: 'delete_card',
+        ok: false,
+        errorCode: 'NOT_FOUND',
+      });
     } finally {
       await harness.close();
     }

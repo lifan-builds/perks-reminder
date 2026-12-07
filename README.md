@@ -176,7 +176,8 @@ Catalog PRs and issuer-drift updates are welcome — see [CONTRIBUTING.md](CONTR
 
 ## License & Trademarks
 
-- **Core engine, Local MCP/CLI & Catalog (`packages/`, `scripts/`):** Licensed under the [GNU Affero General Public License, Version 3 only](LICENSE) (`AGPL-3.0-only`) with Section 7 attribution and non-endorsement terms in [ATTRIBUTION.md](ATTRIBUTION.md). Running the local MCP/CLI on your own machine has zero copyleft obligations; `AGPL-3.0-only` ensures commercial hosted derivatives contribute back under the same license.
+- **Core engine, Local MCP/CLI & Catalog (`packages/`, `scripts/`):** Licensed under the [GNU Affero General Public License, Version 3 only](LICENSE) (`AGPL-3.0-only`) with Section 7 attribution and non-endorsement terms in [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE). Running the local MCP/CLI on your own machine has zero copyleft obligations. **Hosting or operating a modified or network-accessible version for other users triggers AGPL-3.0 Section 13** (you must prominently publish your complete corresponding source under `AGPL-3.0-only` and retain all attribution notices). Need a commercial license without AGPL obligations? Open an issue or contact `lifan-builds`.
+- **Hosted Web Service (`www.perks-reminder.com`):** The hosted dashboard, curated card artwork, and cloud infrastructure are proprietary services operated by `lifan-builds` and are not licensed for scraping, mirroring, or cloning.
 - **Agent Skill (`skills/perks-reminder/`):** Licensed under the [MIT License](skills/perks-reminder/LICENSE) so you can freely copy, remix, and share `SKILL.md` across any agent or skill registry.
 - **Trademarks:** See [TRADEMARKS.md](TRADEMARKS.md). Forks and redistributions must retain the attribution notice in [ATTRIBUTION.md](ATTRIBUTION.md):
 

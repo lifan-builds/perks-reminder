@@ -1,6 +1,6 @@
 {
   "name": "perks-reminder-monorepo",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Open-source credit card perks memory for AI agents: runtime-agnostic core engine, canonical 88-card catalog, local stdio MCP server & CLI, and Agent Skill.",
@@ -34,6 +34,7 @@
     "typecheck": "npm run typecheck --workspace=@perks-reminder/core && npm run typecheck --workspace=perks-reminder",
     "test": "npm test --workspace=@perks-reminder/core && npm test --workspace=perks-reminder",
     "catalog:freshness": "tsx scripts/audit-catalog-freshness.ts",
+    "check:legal": "tsx scripts/check-license-headers.ts",
     "postinstall": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('packages/core/src/index.ts'))cp.execSync('npm run build --workspace=@perks-reminder/core',{stdio:'inherit'});if(fs.existsSync('packages/local-mcp/src/index.ts'))cp.execSync('npm run build --workspace=perks-reminder',{stdio:'inherit'})\""
   },
   "devDependencies": {
