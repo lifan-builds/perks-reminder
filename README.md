@@ -6,6 +6,15 @@ Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP s
 
 [Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [npm (`@perks-reminder/core`)](https://www.npmjs.com/package/@perks-reminder/core) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
+![Perks Reminder Local CLI demo — add cards, reconcile credits, inspect safe-by deadlines, and 1-click undo](docs/media/local-cli-demo.gif)
+
+<details>
+<summary>Watch a cloud agent (ChatGPT Dot) run <code>perks-reminder</code> on a sample 4-card wallet</summary>
+
+![ChatGPT Dot running Perks Reminder CLI on a 4-card sample wallet with zero login](docs/media/chatgpt-dot-demo.gif)
+
+</details>
+
 ## Why Agent-First
 
 Manual credit card trackers always fall out of date, and binding bank credentials to a third-party app is not worth the risk. Perks Reminder lives inside the personal and coding assistants you already use:
@@ -151,7 +160,7 @@ docs/
   benefit-usage-sources.md
 ```
 
-The optional hosted Web dashboard, OAuth 2.1 Remote MCP server, and email reminder service run at [www.perks-reminder.com](https://www.perks-reminder.com) on top of `@perks-reminder/core` and `perks-reminder`.
+The optional hosted Web dashboard and OAuth 2.1 Remote MCP server run at [www.perks-reminder.com](https://www.perks-reminder.com) on top of `@perks-reminder/core` and `perks-reminder`.
 
 ## Local Development & Verification
 
