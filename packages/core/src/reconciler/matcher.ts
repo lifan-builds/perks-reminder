@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
-import { closesAtYearEnd } from '../ics/year-end-rescue.js';
+import { toCents, fromCents } from '../cycles/benefit-status-transitions.js';
 import {
   ALL_PLAYERS_FILTER,
   matchesPlayerFilter,
   resolveCardPlayerLabel,
 } from '../cycles/household-players.js';
+import { closesAtYearEnd } from '../ics/year-end-rescue.js';
 import {
   CREDIT_FAMILY_RULES,
   isStatementReimbursedBenefit,
@@ -15,6 +16,9 @@ import {
 import {
   detectCardProductFromText,
   detectIssuerFromText,
+  hasExplicitIssuerOrCreditQualifier,
+  isMerchantReturnDescription,
+  normalizeFingerprintDescription,
 } from './parsing-primitives.js';
 import type {
   ParsedStatementCreditLine,
@@ -31,6 +35,7 @@ export interface ReconcilableBenefitStatusInput {
   id: string;
   cycleStartDate: Date | string;
   cycleEndDate: Date | string;
+  occurrenceIndex?: number;
   isCompleted: boolean;
   isNotUsable?: boolean;
   usedAmount: number | null;
@@ -41,6 +46,7 @@ export interface ReconcilableBenefitStatusInput {
     description: string;
     frequency: string;
     maxAmount: number | null;
+    reimbursementMechanism?: string | null;
     creditCard: {
       id: string;
       name: string;
@@ -63,11 +69,15 @@ function compareCardDigits(
   if (cleanCard === cleanHint) return 'exact';
   if (
     (cleanCard.length === 5 && cleanHint.length === 4 && cleanCard.endsWith(cleanHint)) ||
-    (cleanHint.length === 5 && cleanCard.length === 4 && cleanHint.endsWith(cleanCard))
+    (cleanHint.length === 5 && cleanCard.length === 4 && cleanFilterEndsWithCard(cleanCard, cleanHint))
   ) {
     return 'suffix';
   }
   return 'mismatch';
+}
+
+function cleanFilterEndsWithCard(cleanCard: string, cleanHint: string): boolean {
+  return cleanHint.length === 5 && cleanCard.length === 4 && cleanHint.endsWith(cleanCard);
 }
 
 function computeCycleClosesDec31(cycleEndDate: Date | string): boolean {
@@ -173,15 +183,26 @@ interface ScoredCandidate {
   reason: string;
 }
 
+const SPECIFIC_CONFLICT_FREE_FAMILIES = new Set(['travel-portal', 'dining']);
+
 function scoreLineAgainstStatus(
   line: ParsedStatementCreditLine,
   status: ReconcilableBenefitStatusInput,
   metadata: StatementMetadata,
-  referenceDate: Date
+  referenceDate: Date,
+  lyftCapableCardIds: ReadonlySet<string>
 ): ScoredCandidate | null {
   const maxAmount = status.benefit.maxAmount ?? 0;
   if (maxAmount <= 0) return null;
   if (!isDateWithinCycle(line.postedDate, status.cycleStartDate, status.cycleEndDate, referenceDate)) {
+    return null;
+  }
+
+  // H9: Reject merchant return/refund lines and bare merchant refunds lacking any credit/issuer qualifier
+  if (isMerchantReturnDescription(line.description)) {
+    return null;
+  }
+  if (!hasExplicitIssuerOrCreditQualifier(line.description)) {
     return null;
   }
 
@@ -206,11 +227,24 @@ function scoreLineAgainstStatus(
     }
   }
 
-  // Prevent cross-family false positives (e.g. a Resy line matching a generic Dining credit)
+  // H9: Allow a Lyft credit to match a generic Rideshare benefit ONLY if the card does not
+  // already have a dedicated Lyft benefit (e.g. HSBC Elite has both $5 Lyft + $10 Rideshare).
+  if (
+    !matchedFamily &&
+    /\blyft\b/i.test(line.description) &&
+    /\brideshare\b/i.test(status.benefit.description) &&
+    (!card || !lyftCapableCardIds.has(card.id))
+  ) {
+    matchedFamily = CREDIT_FAMILY_RULES.find((r) => r.id === 'rideshare') ?? null;
+    if (matchedFamily) {
+      semanticScore = 58;
+    }
+  }
+
   if (!matchedFamily) {
     const lineTriggeredSpecificFamily = CREDIT_FAMILY_RULES.some(
       (r) =>
-        r.id !== 'travel-portal' && r.id !== 'dining' && r.statementPattern.test(line.description)
+        !SPECIFIC_CONFLICT_FREE_FAMILIES.has(r.id) && r.statementPattern.test(line.description)
     );
     if (lineTriggeredSpecificFamily) {
       return null;
@@ -223,25 +257,29 @@ function scoreLineAgainstStatus(
     semanticScore = Math.min(50, shared.length * 22);
   }
 
-  const toleranceCap = matchedFamily?.allowSalesTaxOverage ? maxAmount * 1.2 : maxAmount + 0.01;
-  if (line.amount > toleranceCap) {
+  const toleranceCapCents = matchedFamily?.allowSalesTaxOverage
+    ? Math.round(toCents(maxAmount) * 1.2)
+    : toCents(maxAmount) + 1;
+  if (toCents(line.amount) > toleranceCapCents) {
     return null;
   }
 
   let score = semanticScore;
   const reasons: string[] = [matchedFamily ? matchedFamily.label : 'Keyword match'];
 
-  if (Math.abs(line.amount - maxAmount) <= 0.02) {
+  const lineCents = toCents(line.amount);
+  const maxCents = toCents(maxAmount);
+  if (Math.abs(lineCents - maxCents) <= 2) {
     score += 20;
     reasons.push(`exact $${maxAmount} amount`);
   } else if (
     matchedFamily?.allowSalesTaxOverage &&
-    line.amount >= maxAmount &&
-    line.amount <= maxAmount * 1.2
+    lineCents >= maxCents &&
+    lineCents <= Math.round(maxCents * 1.2)
   ) {
     score += 18;
     reasons.push('membership + tax amount');
-  } else if (line.amount < maxAmount) {
+  } else if (lineCents < maxCents) {
     score += 10;
     reasons.push(`partial $${line.amount.toFixed(2)} of $${maxAmount}`);
   }
@@ -265,10 +303,6 @@ function scoreLineAgainstStatus(
     }
   }
 
-  // Soft-score issuer agreement so a merchant mention like "CITI BIKE" or a
-  // multi-issuer paste never hard-rejects a valid card match. Explicit issuer
-  // mentions in the line description itself (e.g. "CHASE SAPPHIRE TRAVEL CREDIT")
-  // take precedence over statement-wide headerIssuer.
   const rawLineIssuer = detectIssuerFromText(line.description);
   const lineIssuer =
     rawLineIssuer === 'Citi' && /\bciti\s+bike\b/i.test(line.description) ? null : rawLineIssuer;
@@ -333,6 +367,8 @@ export function reconcileStatementCredits(input: {
   statuses: ReconcilableBenefitStatusInput[];
   /** Map of benefitStatusId -> Set of already-reconciled lineFingerprints. */
   existingClaimsByStatusId?: Map<string, Set<string>>;
+  /** Optional map of benefitStatusId -> existing semantic claim tuple counts (postedDate|normDesc|cents). */
+  existingClaimTupleCountsByStatusId?: Map<string, Map<string, number>>;
   playerFilter?: string | null;
   creditCardId?: string | null;
   referenceDate?: Date;
@@ -340,6 +376,7 @@ export function reconcileStatementCredits(input: {
   const referenceDate = input.referenceDate ?? new Date();
   const playerFilter = input.playerFilter ?? ALL_PLAYERS_FILTER;
   const existingClaims = input.existingClaimsByStatusId ?? new Map<string, Set<string>>();
+  const existingTupleCounts = input.existingClaimTupleCountsByStatusId;
 
   const scopedStatuses = input.statuses.filter((status) => {
     if (status.isNotUsable) return false;
@@ -349,6 +386,26 @@ export function reconcileStatementCredits(input: {
     return matchesPlayerFilter(status.benefit.creditCard, playerFilter);
   });
 
+  const lyftCapableCardIds = new Set<string>();
+  for (const s of scopedStatuses) {
+    if (s.benefit.creditCard && /\blyft\b/i.test(s.benefit.description)) {
+      lyftCapableCardIds.add(s.benefit.creditCard.id);
+    }
+  }
+
+  // C6: Track mutable remaining cents per status across lines so multi-occurrence
+  // benefits (e.g. 2x $250 The Edit) spill cleanly from occ 0 to occ 1.
+  const remainingCentsByStatusId = new Map<string, number>();
+  for (const s of scopedStatuses) {
+    const maxCents = Math.max(0, toCents(s.benefit.maxAmount));
+    const usedCents = Math.max(0, toCents(s.usedAmount));
+    remainingCentsByStatusId.set(
+      s.id,
+      s.isCompleted ? 0 : Math.max(0, maxCents - usedCents)
+    );
+  }
+
+  const consumedExistingTupleCount = new Map<string, Map<string, number>>();
   const groupedMatches = new Map<
     string,
     {
@@ -362,9 +419,6 @@ export function reconcileStatementCredits(input: {
   const unmatchedLines: ParsedStatementCreditLine[] = [];
 
   for (const line of input.creditLines) {
-    // Only bind prior StatementCreditClaim rows when the status still holds active
-    // recorded usage; if the user undid/reset the benefit (usedAmount === 0 && !isCompleted),
-    // allow the credit line to be re-claimed cleanly.
     const previouslyClaimedStatus = scopedStatuses.find(
       (s) => hasActiveRecordedUsage(s) && existingClaims.get(s.id)?.has(line.lineFingerprint)
     );
@@ -381,7 +435,9 @@ export function reconcileStatementCredits(input: {
     }
 
     const candidates = scopedStatuses
-      .map((status) => scoreLineAgainstStatus(line, status, input.metadata, referenceDate))
+      .map((status) =>
+        scoreLineAgainstStatus(line, status, input.metadata, referenceDate, lyftCapableCardIds)
+      )
       .filter((item): item is ScoredCandidate => item !== null)
       .sort((a, b) => b.score - a.score);
 
@@ -408,12 +464,55 @@ export function reconcileStatementCredits(input: {
       continue;
     }
 
-    const sameCardTies = candidates.filter(
-      (c) =>
-        c.status.benefit.creditCard?.id === top.status.benefit.creditCard?.id &&
-        Math.abs(c.score - top.score) <= 2
+    const sameCardTies = candidates
+      .filter(
+        (c) =>
+          c.status.benefit.creditCard?.id === top.status.benefit.creditCard?.id &&
+          Math.abs(c.score - top.score) <= 2
+      )
+      .sort((a, b) => {
+        const occA = a.status.occurrenceIndex ?? 0;
+        const occB = b.status.occurrenceIndex ?? 0;
+        if (occA !== occB) return occA - occB;
+        return Date.parse(String(a.status.cycleStartDate)) - Date.parse(String(b.status.cycleStartDate));
+      });
+
+    // C6 & M5: First check if any active-usage tie on the same card already recorded
+    // this semantic tuple (e.g. CSV with digits then text without digits) so retrying
+    // does not spill a duplicate line into occ 1.
+    const lineCents = toCents(line.amount);
+    const tupleKey = `${line.postedDate ?? 'undated'}|${normalizeFingerprintDescription(line.description)}|${lineCents}`;
+
+    let existingMatchCandidate: ScoredCandidate | null = null;
+    for (const candidate of sameCardTies) {
+      if (!hasActiveRecordedUsage(candidate.status)) continue;
+      const totalExisting = existingTupleCounts?.get(candidate.status.id)?.get(tupleKey) ?? 0;
+      const consumedMap = consumedExistingTupleCount.get(candidate.status.id);
+      const consumed = consumedMap?.get(tupleKey) ?? 0;
+      if (totalExisting > consumed) {
+        const nextMap = consumedMap ?? new Map<string, number>();
+        nextMap.set(tupleKey, consumed + 1);
+        consumedExistingTupleCount.set(candidate.status.id, nextMap);
+        existingMatchCandidate = candidate;
+        break;
+      }
+    }
+
+    const availableTies = sameCardTies.filter(
+      (c) => (remainingCentsByStatusId.get(c.status.id) ?? 0) > 0
     );
-    const chosen = sameCardTies.find((c) => !c.status.isCompleted) ?? top;
+    const chosen =
+      existingMatchCandidate ??
+      availableTies.find((c) => (remainingCentsByStatusId.get(c.status.id) ?? 0) === lineCents) ??
+      availableTies[0] ??
+      sameCardTies.find((c) => !c.status.isCompleted) ??
+      top;
+
+    const isSemanticDuplicate = existingMatchCandidate !== null;
+    if (!isSemanticDuplicate) {
+      const prevRem = remainingCentsByStatusId.get(chosen.status.id) ?? 0;
+      remainingCentsByStatusId.set(chosen.status.id, Math.max(0, prevRem - lineCents));
+    }
 
     const group = groupedMatches.get(chosen.status.id) ?? {
       status: chosen.status,
@@ -422,8 +521,10 @@ export function reconcileStatementCredits(input: {
       lines: [],
     };
     if (chosen.confidence === 'high') group.confidence = 'high';
-    group.reasons.add(chosen.reason);
-    group.lines.push({ ...line, alreadyReconciled: false });
+    group.reasons.add(
+      isSemanticDuplicate ? 'Previously reconciled statement credit' : chosen.reason
+    );
+    group.lines.push({ ...line, alreadyReconciled: isSemanticDuplicate });
     groupedMatches.set(chosen.status.id, group);
   }
 
@@ -436,33 +537,33 @@ export function reconcileStatementCredits(input: {
     if (status.benefit.creditCard?.id) {
       matchedCardIds.add(status.benefit.creditCard.id);
     }
-    const maxAmount = Math.max(0, status.benefit.maxAmount ?? 0);
-    const currentUsedAmount = Math.max(0, status.usedAmount ?? 0);
-    const remainingCapacity = status.isCompleted
+    const maxCents = Math.max(0, toCents(status.benefit.maxAmount));
+    const currentUsedCents = Math.max(0, toCents(status.usedAmount));
+    const remainingCapacityCents = status.isCompleted
       ? 0
-      : Math.max(0, Math.round((maxAmount - currentUsedAmount) * 100) / 100);
+      : Math.max(0, maxCents - currentUsedCents);
 
-    const rawUnseenSum = lines
+    const rawUnseenCents = lines
       .filter((l) => !l.alreadyReconciled)
-      .reduce((sum, l) => sum + l.amount, 0);
+      .reduce((sum, l) => sum + toCents(l.amount), 0);
 
-    const claimableDeltaAmount = status.isCompleted
+    const claimableDeltaCents = status.isCompleted
       ? 0
-      : Math.round(Math.min(remainingCapacity, rawUnseenSum) * 100) / 100;
-    const proposedUsedAmount = status.isCompleted
-      ? Math.max(currentUsedAmount, maxAmount)
-      : Math.round(Math.min(maxAmount, currentUsedAmount + claimableDeltaAmount) * 100) / 100;
-    const willComplete = maxAmount > 0 && proposedUsedAmount >= maxAmount - 0.005;
-    const alreadyClaimed = status.isCompleted || claimableDeltaAmount <= 0;
+      : Math.min(remainingCapacityCents, rawUnseenCents);
+    const proposedUsedCents = status.isCompleted
+      ? Math.max(currentUsedCents, maxCents)
+      : Math.min(maxCents, currentUsedCents + claimableDeltaCents);
+    const willComplete = maxCents > 0 && proposedUsedCents >= maxCents;
+    const alreadyClaimed = status.isCompleted || claimableDeltaCents <= 0;
 
     const entry: ReconcilerMatchedBenefit = {
       benefitStatusId: status.id,
       benefitDescription: status.benefit.description,
       category: status.benefit.category,
-      maxAmount,
-      currentUsedAmount,
-      claimableDeltaAmount,
-      proposedUsedAmount,
+      maxAmount: fromCents(maxCents),
+      currentUsedAmount: fromCents(currentUsedCents),
+      claimableDeltaAmount: fromCents(claimableDeltaCents),
+      proposedUsedAmount: fromCents(proposedUsedCents),
       willComplete,
       alreadyClaimed,
       cycleStartDate: new Date(status.cycleStartDate).toISOString(),
@@ -518,28 +619,25 @@ export function reconcileStatementCredits(input: {
   const fullySatisfiedByStatementIds = new Set(
     matchedBenefits.filter((m) => m.willComplete).map((m) => m.benefitStatusId)
   );
-  const partialDeltaByStatusId = new Map(
-    matchedBenefits.map((m) => [m.benefitStatusId, m.claimableDeltaAmount])
+  const partialDeltaCentsByStatusId = new Map(
+    matchedBenefits.map((m) => [m.benefitStatusId, toCents(m.claimableDeltaAmount)])
   );
 
   const missingCredits: ReconcilerMissingBenefit[] = missingScopeStatuses
     .filter((status) => !fullySatisfiedByStatementIds.has(status.id))
     .map((status) => {
-      const maxAmount = Math.max(0, status.benefit.maxAmount ?? 0);
-      const currentUsedAmount = Math.max(0, status.usedAmount ?? 0);
-      const pendingDelta = partialDeltaByStatusId.get(status.id) ?? 0;
-      const remainingAmount = Math.max(
-        0,
-        Math.round((maxAmount - currentUsedAmount - pendingDelta) * 100) / 100
-      );
+      const maxCents = Math.max(0, toCents(status.benefit.maxAmount));
+      const currentUsedCents = Math.max(0, toCents(status.usedAmount));
+      const pendingDeltaCents = partialDeltaCentsByStatusId.get(status.id) ?? 0;
+      const remainingCents = Math.max(0, maxCents - currentUsedCents - pendingDeltaCents);
       return {
         benefitStatusId: status.id,
         benefitDescription: status.benefit.description,
         category: status.benefit.category,
         frequency: status.benefit.frequency,
-        maxAmount,
-        currentUsedAmount: Math.round((currentUsedAmount + pendingDelta) * 100) / 100,
-        remainingAmount,
+        maxAmount: fromCents(maxCents),
+        currentUsedAmount: fromCents(currentUsedCents + pendingDeltaCents),
+        remainingAmount: fromCents(remainingCents),
         cycleStartDate: new Date(status.cycleStartDate).toISOString(),
         cycleEndDate: new Date(status.cycleEndDate).toISOString(),
         closesDec31: computeCycleClosesDec31(status.cycleEndDate),
@@ -555,11 +653,13 @@ export function reconcileStatementCredits(input: {
         b.remainingAmount - a.remainingAmount
     );
 
-  const claimableTotalAmount =
-    Math.round(matchedBenefits.reduce((sum, m) => sum + m.claimableDeltaAmount, 0) * 100) / 100;
+  const claimableTotalAmount = fromCents(
+    matchedBenefits.reduce((sum, m) => sum + toCents(m.claimableDeltaAmount), 0)
+  );
   const missingDec31 = missingCredits.filter((m) => m.closesDec31);
-  const missingDec31Amount =
-    Math.round(missingDec31.reduce((sum, m) => sum + m.remainingAmount, 0) * 100) / 100;
+  const missingDec31Amount = fromCents(
+    missingDec31.reduce((sum, m) => sum + toCents(m.remainingAmount), 0)
+  );
 
   return {
     metadata: input.metadata,

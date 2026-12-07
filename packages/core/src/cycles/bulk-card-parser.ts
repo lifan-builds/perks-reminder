@@ -48,10 +48,32 @@ const CARD_ALIASES: Record<string, string> = {
   'marriott business': 'Marriott Bonvoy Business American Express Card',
   'bonvoy biz': 'Marriott Bonvoy Business American Express Card',
   'bonvoy business': 'Marriott Bonvoy Business American Express Card',
+  'marriott bevy': 'Marriott Bonvoy Bevy American Express Card',
+  'bonvoy bevy': 'Marriott Bonvoy Bevy American Express Card',
+  bevy: 'Marriott Bonvoy Bevy American Express Card',
+  green: 'American Express Green Card',
+  'amex green': 'American Express Green Card',
+  'schwab plat': 'American Express Platinum Card for Charles Schwab',
+  'schwab platinum': 'American Express Platinum Card for Charles Schwab',
+  'amex schwab': 'American Express Platinum Card for Charles Schwab',
+  'cs plat': 'American Express Platinum Card for Charles Schwab',
+  bcp: 'Blue Cash Preferred Card from American Express',
+  'blue cash preferred': 'Blue Cash Preferred Card from American Express',
+  bce: 'Blue Cash Everyday Card from American Express',
+  'blue cash everyday': 'Blue Cash Everyday Card from American Express',
+  graphite: 'American Express Graphite Business Cash Unlimited Card',
+  'amex graphite': 'American Express Graphite Business Cash Unlimited Card',
   'delta gold': 'Delta SkyMiles Gold American Express Card',
+  'delta gold biz': 'Delta SkyMiles Gold Business American Express Card',
+  'delta gold business': 'Delta SkyMiles Gold Business American Express Card',
   'delta plat': 'Delta SkyMiles Platinum American Express Card',
   'delta platinum': 'Delta SkyMiles Platinum American Express Card',
+  'delta plat biz': 'Delta SkyMiles Platinum Business American Express Card',
+  'delta platinum biz': 'Delta SkyMiles Platinum Business American Express Card',
+  'delta platinum business': 'Delta SkyMiles Platinum Business American Express Card',
   'delta reserve': 'Delta SkyMiles Reserve American Express Card',
+  'delta reserve biz': 'Delta SkyMiles Reserve Business American Express Card',
+  'delta reserve business': 'Delta SkyMiles Reserve Business American Express Card',
 
   // Chase
   csr: 'Chase Sapphire Reserve',
@@ -72,20 +94,39 @@ const CARD_ALIASES: Record<string, string> = {
   boundless: 'Marriott Bonvoy Boundless Credit Card',
   'marriott boundless': 'Marriott Bonvoy Boundless Credit Card',
   'bonvoy boundless': 'Marriott Bonvoy Boundless Credit Card',
+  bountiful: 'Marriott Bonvoy Bountiful Credit Card',
+  'bonvoy bountiful': 'Marriott Bonvoy Bountiful Credit Card',
   ritz: 'The Ritz-Carlton Credit Card',
   'ritz carlton': 'The Ritz-Carlton Credit Card',
   'ihg premier': 'IHG One Rewards Premier Credit Card',
-  'ihg biz': 'IHG One Rewards Premier Business Credit Card',
-  'ihg business': 'IHG One Rewards Premier Business Credit Card',
-  'ihg premier biz': 'IHG One Rewards Premier Business Credit Card',
+  'ihg select': 'IHG One Rewards Premier Select Credit Card',
+  'ihg premier select': 'IHG One Rewards Premier Select Credit Card',
+  'ihg biz': 'IHG One Rewards Business Credit Card',
+  'ihg business': 'IHG One Rewards Business Credit Card',
+  'ihg premier biz': 'IHG One Rewards Business Credit Card',
+  hyatt: 'World of Hyatt Credit Card',
+  woh: 'World of Hyatt Credit Card',
+  'world of hyatt': 'World of Hyatt Credit Card',
+  'hyatt biz': 'World of Hyatt Business Credit Card',
+  'hyatt business': 'World of Hyatt Business Credit Card',
+  'woh biz': 'World of Hyatt Business Credit Card',
   'united explorer': 'Chase United Explorer Card',
   'united quest': 'Chase United Quest Card',
+  'united club': 'United Club Card',
+  'united club biz': 'United Club Business Card',
+  'united club business': 'United Club Business Card',
   'united biz': 'Chase United Business Card',
   'united business': 'Chase United Business Card',
+  aeroplan: 'Air Canada Aeroplan Card',
+  'british airways': 'British Airways Visa Signature Card',
+  'aer lingus': 'Aer Lingus Visa Signature Card',
+  iberia: 'Iberia Visa Signature Card',
   'sw plus': 'Chase Southwest Rapid Rewards Plus Card',
   'southwest plus': 'Chase Southwest Rapid Rewards Plus Card',
   'sw premier': 'Southwest Rapid Rewards Premier Credit Card',
   'southwest premier': 'Southwest Rapid Rewards Premier Credit Card',
+  'sw premier biz': 'Southwest Rapid Rewards Premier Business Credit Card',
+  'southwest premier biz': 'Southwest Rapid Rewards Premier Business Credit Card',
   'sw priority': 'Southwest Rapid Rewards Priority Credit Card',
   'southwest priority': 'Southwest Rapid Rewards Priority Credit Card',
   'sw biz': 'Southwest Rapid Rewards Performance Business Card',
@@ -96,6 +137,14 @@ const CARD_ALIASES: Record<string, string> = {
   vx: 'Capital One Venture X',
   venturex: 'Capital One Venture X',
   'venture x': 'Capital One Venture X',
+  'vx biz': 'Capital One Venture X Business',
+  'venture x biz': 'Capital One Venture X Business',
+  'venture x business': 'Capital One Venture X Business',
+  'venture biz': 'Capital One Venture Business',
+  'venture business': 'Capital One Venture Business',
+  'venture rewards': 'Capital One Venture Rewards',
+  'spark cash': 'Capital One Spark Cash Plus',
+  'spark cash plus': 'Capital One Spark Cash Plus',
 
   // Bank of America / Alaska / Atmos
   atmos: 'Atmos Rewards Summit Visa Infinite Card',
@@ -106,27 +155,57 @@ const CARD_ALIASES: Record<string, string> = {
   'atmos business': 'Atmos Rewards Visa Business Card',
   alaska: 'Alaska Airlines Visa Signature® credit card',
   'alaska visa': 'Alaska Airlines Visa Signature® credit card',
+  'bofa pr': 'Bank of America® Premium Rewards® Credit Card',
+  'premium rewards': 'Bank of America® Premium Rewards® Credit Card',
+  'bofa pre': 'Bank of America® Premium Rewards® Elite Credit Card',
+  'premium rewards elite': 'Bank of America® Premium Rewards® Elite Credit Card',
+  'air france': 'Air France KLM Visa Signature® Credit Card',
+  'air france klm': 'Air France KLM Visa Signature® Credit Card',
 
   // Citi
   'strata premier': 'Citi Strata Premier',
   'citi strata premier': 'Citi Strata Premier',
   'strata elite': 'Citi Strata Elite',
   'citi strata elite': 'Citi Strata Elite',
+  'citi strata': 'Citi Strata Card',
+  'custom cash': 'Citi Custom Cash Card',
+  'citi custom cash': 'Citi Custom Cash Card',
+  'costco visa': 'Costco Anywhere Visa Card by Citi',
+  'citi costco': 'Costco Anywhere Visa Card by Citi',
   'aa mileup': 'American Airlines AAdvantage MileUp Card',
   'aa plat': 'Citi / AAdvantage Platinum Select World Elite Mastercard',
   'aa platinum select': 'Citi / AAdvantage Platinum Select World Elite Mastercard',
-  'aa exec': 'Citi / AAdvantage Executive World Elite Mastercard',
-  'aa executive': 'Citi / AAdvantage Executive World Elite Mastercard',
+  'aa exec': 'Citi / AAdvantage Executive World Legend Mastercard',
+  'aa executive': 'Citi / AAdvantage Executive World Legend Mastercard',
   'aa biz': 'Citi / AAdvantage Business World Elite Mastercard',
   'aa business': 'Citi / AAdvantage Business World Elite Mastercard',
   'aa globe': 'Citi / AAdvantage Globe Mastercard',
 
-  // Bilt, HSBC, Discover
+  // Bilt, HSBC, Discover & Other Issuers
   'bilt blue': 'Bilt Blue Card',
   'bilt obsidian': 'Bilt Obsidian Card',
   'bilt palladium': 'Bilt Palladium Card',
   'hsbc elite': 'HSBC Elite Credit Card',
   'discover it': 'Discover it Cash Back',
+  uar: 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'altitude reserve': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'altitude connect': 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'shopper cash': 'U.S. Bank Shopper Cash Rewards® Visa Signature® Card',
+  'autograph journey': 'Wells Fargo Autograph Journey℠ Card',
+  'one key': 'One Key+™ Card',
+  onekey: 'One Key+™ Card',
+  'one key plus': 'One Key+™ Card',
+  'choice select': 'Choice Privileges® Select Mastercard®',
+  'wyndham biz': 'Wyndham Rewards Earner® Business Card',
+  'wyndham business': 'Wyndham Rewards Earner® Business Card',
+  'wyndham plus': 'Wyndham Rewards Earner® Plus Card',
+  'wyndham premier': 'Wyndham Rewards Earner® Premier Card',
+  'jetblue plus': 'JetBlue Plus Card',
+  'jetblue premier': 'JetBlue Premier Card',
+  'robinhood plat': 'Robinhood Platinum Card',
+  'robinhood platinum': 'Robinhood Platinum Card',
+  pathfinder: 'PenFed Pathfinder® Rewards Visa Signature® Card',
+  'penfed pathfinder': 'PenFed Pathfinder® Rewards Visa Signature® Card',
 };
 
 const QUERY_TOKEN_EXPANSIONS: Record<string, string[]> = {
@@ -150,16 +229,30 @@ function expandQueryTokens(words: string[]): string[] {
   return words.flatMap((word) => QUERY_TOKEN_EXPANSIONS[word] ?? [word]);
 }
 
-function parseToken(rawToken: string): { query: string; count: number } {
+const MAX_BULK_COPIES = 50;
+
+function parseToken(rawToken: string): { query: string; count: number; error?: string } {
   const trimmed = rawToken.trim();
-  const match = trimmed.match(/^(.*?)\s*(?:x|\*)\s*(\d{1,2})$/i);
+  const match =
+    trimmed.match(/^(.*?)\s+x(\d+)$/i) ??
+    trimmed.match(/^(.*?)\s*\*\s*(\d+)$/i);
   if (!match) {
     return { query: trimmed, count: 1 };
   }
 
+  const query = match[1].trim();
+  const rawCount = Number.parseInt(match[2], 10);
+  if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_BULK_COPIES) {
+    return {
+      query,
+      count: 1,
+      error: `Invalid copy count "${match[2]}" for "${query}"; expected an integer from 1 to ${MAX_BULK_COPIES}.`,
+    };
+  }
+
   return {
-    query: match[1].trim(),
-    count: Math.max(1, Math.min(50, Number.parseInt(match[2], 10))),
+    query,
+    count: rawCount,
   };
 }
 
@@ -236,6 +329,18 @@ export function parseBulkCardInput(input: string, catalog: BulkCardCatalogItem[]
 
   return tokens.flatMap((token) => {
     const parsed = parseToken(token);
+    if (parsed.error) {
+      return [
+        {
+          input: parsed.query,
+          copyIndex: 1,
+          totalCopies: 1,
+          matchedCard: null,
+          candidates: [],
+          error: parsed.error,
+        },
+      ];
+    }
     const resolved = resolveCard(parsed.query, catalog);
 
     return Array.from({ length: parsed.count }, (_, index) => ({

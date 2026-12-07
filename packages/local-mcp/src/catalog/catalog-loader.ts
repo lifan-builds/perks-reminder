@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  assertCatalogLifecycle,
   BenefitCycleAlignmentSchema,
   BenefitFrequencySchema,
   createCatalogIndexFromSnapshot,
@@ -17,6 +18,14 @@ import { getDefaultConfigDir } from '../storage/config.js';
 
 export const DEFAULT_CATALOG_URL = 'https://www.perks-reminder.com/catalog.json';
 export const CATALOG_CACHE_FILENAME = 'catalog-cache.json';
+
+const SnapshotScheduledChangeSchema = z.object({
+  effectiveOn: z.string().min(1),
+  summary: z.string().min(1),
+  annualFee: z.number().finite().nonnegative().optional(),
+  maxAmount: z.number().finite().nonnegative().optional(),
+  sourceUrl: z.string().min(1).optional(),
+});
 
 const SnapshotBenefitSchema = z
   .object({
@@ -32,6 +41,12 @@ const SnapshotBenefitSchema = z
     fixedCycleStartMonth: z.number().int().min(1).max(12).optional(),
     fixedCycleDurationMonths: z.number().int().min(1).optional(),
     occurrencesInCycle: z.number().int().min(1).max(12).optional(),
+    issuerSourceUrl: z.string().optional(),
+    lastVerifiedAt: z.string().optional(),
+    effectiveFrom: z.string().optional(),
+    sunsetAfter: z.string().optional(),
+    upcomingChanges: z.array(SnapshotScheduledChangeSchema).optional(),
+    openDrift: z.string().optional(),
   })
   .passthrough();
 
@@ -44,6 +59,12 @@ const SnapshotCardSchema = z
     annualFee: z.number().finite().nonnegative(),
     imageUrl: z.string().nullable().default(null),
     benefits: z.array(SnapshotBenefitSchema),
+    issuerSourceUrl: z.string().optional(),
+    lastVerifiedAt: z.string().optional(),
+    effectiveFrom: z.string().optional(),
+    sunsetAfter: z.string().optional(),
+    upcomingChanges: z.array(SnapshotScheduledChangeSchema).optional(),
+    openDrift: z.string().optional(),
   })
   .passthrough();
 
@@ -147,13 +168,32 @@ function catalogCounts(catalog: CatalogIndex): {
 
 /**
  * Compares catalog versions (ISO dates such as `2026-11-22`, or semver-like strings).
+ * Compares numeric segments numerically so `"1.10.0" > "1.9.0"`.
  * Returns > 0 if `a` is strictly newer than `b`.
  */
 export function compareCatalogVersions(a: string, b: string): number {
-  const normA = a.trim();
-  const normB = b.trim();
+  const normA = a.trim().replace(/^v/i, '');
+  const normB = b.trim().replace(/^v/i, '');
   if (normA === normB) return 0;
-  return normA > normB ? 1 : -1;
+
+  const segsA = normA.split(/[.\-+]/);
+  const segsB = normB.split(/[.\-+]/);
+  const len = Math.max(segsA.length, segsB.length);
+  for (let i = 0; i < len; i += 1) {
+    const sa = segsA[i] ?? '0';
+    const sb = segsB[i] ?? '0';
+    if (sa === sb) continue;
+    const isNumA = /^\d+$/.test(sa);
+    const isNumB = /^\d+$/.test(sb);
+    if (isNumA && isNumB) {
+      const diff = Number(sa) - Number(sb);
+      if (diff !== 0) return diff > 0 ? 1 : -1;
+    } else {
+      const cmp = sa.localeCompare(sb, 'en', { numeric: true });
+      if (cmp !== 0) return cmp > 0 ? 1 : -1;
+    }
+  }
+  return 0;
 }
 
 export function validateCatalogSnapshot(raw: unknown): {
@@ -170,6 +210,12 @@ export function validateCatalogSnapshot(raw: unknown): {
   const catalog = createCatalogIndexFromSnapshot(snapshot);
   if (catalog.cards.length === 0) {
     throw new Error('Invalid catalog snapshot: cards list is empty.');
+  }
+  for (const card of catalog.cards) {
+    assertCatalogLifecycle(card.catalogKey, card);
+    for (const benefit of card.benefits) {
+      assertCatalogLifecycle(benefit.catalogKey, benefit);
+    }
   }
   return { snapshot, catalog };
 }
@@ -204,15 +250,15 @@ function readValidCacheFile(cachePath: string): {
 /**
  * Offline-first catalog loader. Never performs network I/O.
  * Returns the cached snapshot from `~/.perks-reminder/catalog-cache.json` if it is
- * valid and strictly newer than the bundled `@perks-reminder/core` catalog;
- * otherwise returns the bundled catalog.
+ * valid and at least as new as (`>= 0`) the bundled `@perks-reminder/core` catalog
+ * so same-day catalog hotfixes are preserved; otherwise returns the bundled catalog.
  */
 export function loadCatalog(options: LoadCatalogOptions = {}): LoadedCatalog {
   const cachePath = getCatalogCachePath(options);
   const bundled = getDefaultCatalogIndex();
   const cached = readValidCacheFile(cachePath);
 
-  if (cached && compareCatalogVersions(cached.catalog.version, bundled.version) > 0) {
+  if (cached && compareCatalogVersions(cached.catalog.version, bundled.version) >= 0) {
     return {
       catalog: cached.catalog,
       source: 'cache',

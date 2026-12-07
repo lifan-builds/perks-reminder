@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import type { CatalogIndex } from '../catalog/catalog-index.js';
+import type { StaticPredefinedCard } from '../catalog/static-catalog.js';
 import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
 import { generateCardDisplayNames } from '../cycles/cardDisplayUtils.js';
 import {
@@ -15,6 +16,7 @@ import type {
 } from '../repository/ledger-schema.js';
 import type { TrackingTarget, WalletState } from '../repository/types.js';
 import {
+  CardLifecycleStatus,
   PerksCoreError,
   PerksErrorCode,
   type AmbiguousBenefitCandidate,
@@ -31,6 +33,7 @@ export interface CardSelectorInput {
   cardQuery?: string;
   playerLabel?: string;
   lastFourDigits?: string;
+  includeInactiveCards?: boolean;
 }
 
 export interface BenefitSelectorInput extends CardSelectorInput {
@@ -38,6 +41,8 @@ export interface BenefitSelectorInput extends CardSelectorInput {
   benefitCatalogKey?: string;
   benefitQuery?: string;
   customBenefitId?: string;
+  occurrenceIndex?: number;
+  preferClaimed?: boolean;
 }
 
 export function normalizeQuery(value: string): string {
@@ -45,6 +50,15 @@ export function normalizeQuery(value: string): string {
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9+$]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeCatalogToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -59,6 +73,81 @@ export function digitsMatch(cardDigits: string | null | undefined, filterDigits:
     (cleanCard.length === 5 && cleanFilter.length === 4 && cleanCard.endsWith(cleanFilter)) ||
     (cleanFilter.length === 5 && cleanCard.length === 4 && cleanFilter.endsWith(cleanCard))
   );
+}
+
+export type SharedCatalogCardResolution =
+  | { kind: 'matched'; card: StaticPredefinedCard }
+  | { kind: 'ambiguous'; candidates: StaticPredefinedCard[]; input: string }
+  | { kind: 'unresolved'; suggestions: StaticPredefinedCard[]; input: string; error?: string };
+
+/**
+ * Shared deterministic catalog card resolver used by both `addCards` and `ingestBenefitStatus`.
+ */
+export function resolveCatalogCardToken(
+  rawQuery: string,
+  catalog: CatalogIndex
+): SharedCatalogCardResolution {
+  const trimmed = rawQuery.trim();
+  const byKey = catalog.getCardByKey(trimmed);
+  if (byKey) return { kind: 'matched', card: byKey };
+
+  const byName = catalog.getCardByName(trimmed);
+  if (byName) return { kind: 'matched', card: byName };
+
+  const bulkCatalog = catalog.cards.map((c) => ({
+    id: c.catalogKey,
+    name: c.name,
+    issuer: c.issuer,
+  }));
+  const parsed = parseBulkCardInput(trimmed, bulkCatalog);
+  if (parsed.length !== 1) {
+    return {
+      kind: 'unresolved',
+      suggestions: catalog.listCards({ query: trimmed }).slice(0, 5),
+      input: trimmed,
+    };
+  }
+
+  const item = parsed[0];
+  if (item.error && !item.matchedCard && item.candidates.length === 0) {
+    return {
+      kind: 'unresolved',
+      suggestions: catalog.listCards({ query: item.input }).slice(0, 5),
+      input: item.input,
+      error: item.error,
+    };
+  }
+
+  const normInput = normalizeCatalogToken(item.input);
+  const isExactName =
+    item.matchedCard !== null && normalizeCatalogToken(item.matchedCard.name) === normInput;
+  const tiedSubstringCandidates =
+    !isExactName && item.candidates.length > 1
+      ? item.candidates.filter((c) => normalizeCatalogToken(c.name).includes(normInput))
+      : [];
+  const isAmbiguous = !item.matchedCard || tiedSubstringCandidates.length > 1;
+
+  if (!isAmbiguous && item.matchedCard) {
+    const found = catalog.getCardByKey(item.matchedCard.id);
+    if (found) return { kind: 'matched', card: found };
+  }
+
+  if (item.candidates.length > 0) {
+    const list = tiedSubstringCandidates.length > 1 ? tiedSubstringCandidates : item.candidates;
+    const cards = list
+      .map((c) => catalog.getCardByKey(c.id))
+      .filter((c): c is StaticPredefinedCard => Boolean(c));
+    if (cards.length > 0) {
+      return { kind: 'ambiguous', candidates: cards, input: item.input };
+    }
+  }
+
+  return {
+    kind: 'unresolved',
+    suggestions: catalog.listCards({ query: item.input }).slice(0, 5),
+    input: item.input,
+    error: item.error,
+  };
 }
 
 export function enrichCardsWithDisplayNames(cards: readonly CardRecord[]): EnrichedCardRecord[] {
@@ -99,9 +188,6 @@ function scoreCardQueryMatch(
   const normIssuer = normalizeQuery(card.issuer);
   const cleanDigits = (card.lastFourDigits ?? '').replace(/\D/g, '');
 
-  // Exact nickname or disambiguated displayName (e.g. "Schwab", "Biz-B", "Biz-C", "Hotel-A",
-  // or "American Express Business Platinum Card #1") must strictly outrank generic
-  // catalog aliases and substring hits.
   if (normNick && normNick === normQuery) {
     return 125;
   }
@@ -109,7 +195,6 @@ function scoreCardQueryMatch(
     return 125;
   }
 
-  // Direct 4- or 5-digit card code query (e.g. "12345", "54321", "1008")
   if (/^\d{4,5}$/.test(normQuery) && cleanDigits && digitsMatch(cleanDigits, normQuery)) {
     return 120;
   }
@@ -118,8 +203,6 @@ function scoreCardQueryMatch(
     return 115;
   }
 
-  // Check canonical shorthand alias (e.g. "plat", "biz plat", "vx", "csr", "aspire", "delta gold")
-  // only when the query does not carry an explicit physical copy disambiguator (#N or 4-5 digits).
   const hasCopyDisambiguator = /#\d+\b/.test(trimmed) || /\b\d{4,5}\b/.test(trimmed);
   if (!hasCopyDisambiguator) {
     const bulkCatalog = catalog.cards.map((c) => ({
@@ -158,7 +241,11 @@ function scoreCardQueryMatch(
     return 95;
   }
 
-  if (normDisplay.includes(normQuery) || normName.includes(normQuery) || (normNick && normNick.includes(normQuery))) {
+  if (
+    normDisplay.includes(normQuery) ||
+    normName.includes(normQuery) ||
+    (normNick && normNick.includes(normQuery))
+  ) {
     return 85;
   }
 
@@ -177,7 +264,11 @@ export function filterMatchingCards(
     return cards.filter((c) => c.id === selector.cardId);
   }
 
-  let scoped = [...cards];
+  // C3: Default queries exclude CLOSED / PRODUCT_CHANGED cards unless caller opts in.
+  let scoped = selector.includeInactiveCards
+    ? [...cards]
+    : cards.filter((c) => c.lifecycleStatus === CardLifecycleStatus.ACTIVE);
+
   if (selector.playerLabel) {
     scoped = scoped.filter((c) => matchesPlayerFilter(c, selector.playerLabel));
   }
@@ -195,7 +286,6 @@ export function filterMatchingCards(
 
   if (scored.length === 0) return [];
   const topScore = scored[0].score;
-  // Keep close top-tier matches so ambiguous shorthand/queries never silently pick one card.
   return scored.filter((entry) => topScore - entry.score <= 15).map((entry) => entry.card);
 }
 
@@ -212,7 +302,7 @@ export function resolveCardSelector(
       PerksErrorCode.NOT_FOUND,
       selector.cardId
         ? `Card not found: ${selector.cardId}`
-        : `No card in wallet matched selector (${[
+        : `No active card in wallet matched selector (${[
             selector.cardQuery && `cardQuery="${selector.cardQuery}"`,
             selector.playerLabel && `playerLabel="${selector.playerLabel}"`,
             selector.lastFourDigits && `lastFourDigits="${selector.lastFourDigits}"`,
@@ -336,24 +426,6 @@ export function resolveBenefitStatusSelector(
   const cardById = new Map(enrichedCards.map((c) => [c.id, c]));
   const customById = new Map(state.customBenefits.map((b) => [b.id, b]));
 
-  if (selector.benefitStatusId) {
-    const found = state.benefitStatuses.find((s) => s.id === selector.benefitStatusId);
-    if (!found) {
-      throw new PerksCoreError(
-        PerksErrorCode.NOT_FOUND,
-        `Benefit status not found: ${selector.benefitStatusId}`
-      );
-    }
-    const described = describeStatus(found, cardById, customById, catalog);
-    if (!described) {
-      throw new PerksCoreError(
-        PerksErrorCode.NOT_FOUND,
-        `Benefit definition not found for status: ${selector.benefitStatusId}`
-      );
-    }
-    return described;
-  }
-
   const hasCardSelector = Boolean(
     selector.cardId || selector.cardQuery || selector.playerLabel || selector.lastFourDigits
   );
@@ -378,16 +450,47 @@ export function resolveBenefitStatusSelector(
     allowedCardIds = new Set(matchingCards.map((c) => c.id));
   }
 
-  // Prefer currently active cycles; fall back to latest statuses only if none active.
-  const activeStatuses = state.benefitStatuses.filter((s) => isStatusCurrentAt(s, now));
-  const pool = activeStatuses.length > 0 ? activeStatuses : state.benefitStatuses;
+  if (selector.benefitStatusId) {
+    const found = state.benefitStatuses.find((s) => s.id === selector.benefitStatusId);
+    if (!found) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit status not found: ${selector.benefitStatusId}`
+      );
+    }
+    // M8: Enforce explicit card constraint even when benefitStatusId is also passed.
+    if (allowedCardIds && (!found.creditCardId || !allowedCardIds.has(found.creditCardId))) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit status ${selector.benefitStatusId} does not belong to the selected card.`
+      );
+    }
+    const described = describeStatus(found, cardById, customById, catalog);
+    if (!described) {
+      throw new PerksCoreError(
+        PerksErrorCode.NOT_FOUND,
+        `Benefit definition not found for status: ${selector.benefitStatusId}`
+      );
+    }
+    return described;
+  }
 
-  const describedPool = pool
+  // M8 & C3: Restrict natural-query resolution strictly to currently active cycles (never
+  // falling back to historical/future cycles) and to ACTIVE cards unless explicit cardId.
+  const activeStatuses = state.benefitStatuses.filter((s) => isStatusCurrentAt(s, now));
+
+  const describedPool = activeStatuses
     .map((s) => describeStatus(s, cardById, customById, catalog))
     .filter((item): item is ResolvedStatusDescriptor => item !== null)
     .filter((item) => {
       if (allowedCardIds) {
         if (!item.card || !allowedCardIds.has(item.card.id)) return false;
+      } else if (
+        item.card &&
+        !selector.includeInactiveCards &&
+        item.card.lifecycleStatus !== CardLifecycleStatus.ACTIVE
+      ) {
+        return false;
       }
       if (selector.benefitCatalogKey) {
         return item.status.benefitCatalogKey === selector.benefitCatalogKey;
@@ -425,6 +528,10 @@ export function resolveBenefitStatusSelector(
     candidates = describedPool;
   }
 
+  if (selector.occurrenceIndex !== undefined) {
+    candidates = candidates.filter((c) => c.status.occurrenceIndex === selector.occurrenceIndex);
+  }
+
   if (candidates.length === 0) {
     throw new PerksCoreError(
       PerksErrorCode.NOT_FOUND,
@@ -432,7 +539,7 @@ export function resolveBenefitStatusSelector(
     );
   }
 
-  // Deduplicate multi-occurrence rows for the exact same (card, benefit) by preferring the first open occurrence.
+  // Group multi-occurrence rows for the same (card, benefit) and pick occurrence based on mutation intent (H4).
   const groupedByBenefit = new Map<string, ResolvedStatusDescriptor[]>();
   for (const cand of candidates) {
     const groupKey = `${cand.status.creditCardId ?? 'standalone'}|${cand.status.benefitCatalogKey ?? cand.status.customBenefitId}`;
@@ -443,6 +550,14 @@ export function resolveBenefitStatusSelector(
 
   const distinctBenefits = Array.from(groupedByBenefit.values()).map((group) => {
     const sorted = [...group].sort((a, b) => a.status.occurrenceIndex - b.status.occurrenceIndex);
+    if (selector.preferClaimed) {
+      return (
+        [...sorted]
+          .reverse()
+          .find((g) => g.status.isCompleted || g.status.usedAmount > 0 || g.status.isNotUsable) ??
+        sorted[sorted.length - 1]
+      );
+    }
     return sorted.find((g) => !g.status.isCompleted && !g.status.isNotUsable) ?? sorted[0];
   });
 
@@ -450,7 +565,6 @@ export function resolveBenefitStatusSelector(
     return distinctBenefits[0];
   }
 
-  // If ambiguity spans multiple distinct physical cards for the same perk, surface AMBIGUOUS_CARD.
   const distinctCardMap = new Map<string, EnrichedCardRecord>();
   for (const item of distinctBenefits) {
     if (item.card) distinctCardMap.set(item.card.id, item.card);
@@ -531,7 +645,7 @@ export function resolveTrackingTargetSelector(
     if (matchingCards.length === 0) {
       throw new PerksCoreError(
         PerksErrorCode.NOT_FOUND,
-        `No card in wallet holds ${selector.benefitCatalogKey}.`
+        `No active card in wallet holds ${selector.benefitCatalogKey}.`
       );
     }
     if (matchingCards.length > 1) {
@@ -548,7 +662,6 @@ export function resolveTrackingTargetSelector(
     };
   }
 
-  // Fall back to resolving via benefit status selector (handles cardQuery + benefitQuery).
   const resolved = resolveBenefitStatusSelector(state, catalog, now, selector);
   return {
     creditCardId: resolved.status.creditCardId,

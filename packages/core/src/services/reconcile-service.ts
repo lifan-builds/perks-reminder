@@ -3,10 +3,13 @@
 
 import { inferBenefitUsageWaySlug } from '../catalog/benefit-usage-matching.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
+import { catalogDay, catalogLifecycleState } from '../catalog/lifecycle.js';
+import { toCents } from '../cycles/benefit-status-transitions.js';
 import {
   buildBenefitTrackingModeMap,
   resolveBenefitTrackingMode,
 } from '../cycles/benefit-tracking-modes.js';
+import { endOfUtcDay, isValidIsoCalendarDate } from '../cycles/dateUtils.js';
 import {
   reconcileStatementCredits,
   type ReconcilableBenefitStatusInput,
@@ -15,7 +18,7 @@ import { parseStatementContent } from '../reconciler/parser.js';
 import {
   computeLineFingerprint,
   computeLineFingerprintBaseKey,
-  isValidIsoCalendarDate,
+  normalizeFingerprintDescription,
 } from '../reconciler/parsing-primitives.js';
 import type {
   ParsedStatementCreditLine,
@@ -29,7 +32,7 @@ import type {
   StatementSourceFormat,
 } from '../reconciler/types.js';
 import type { AuditMeta, LedgerRepository } from '../repository/types.js';
-import { PerksCoreError, PerksErrorCode } from '../types/index.js';
+import { CardLifecycleStatus, PerksCoreError, PerksErrorCode } from '../types/index.js';
 import { enrichCardsWithDisplayNames } from './selectors.js';
 
 export interface StructuredStatementLineInput {
@@ -49,6 +52,7 @@ export interface ReconcileStatementLinesInput {
   mode?: 'apply' | 'preview';
   playerFilter?: string | null;
   creditCardId?: string | null;
+  expectedRevision?: number;
   idempotencyKey?: string;
   audit?: AuditMeta;
   now?: Date;
@@ -193,6 +197,7 @@ export async function reconcileStatementLines(
 
   await repo.ensureCyclesMaterialized(now, catalog);
   const state = await repo.loadWalletState(now);
+  const today = catalogDay(now);
 
   const enrichedCards = enrichCardsWithDisplayNames(state.cards);
   const cardById = new Map(enrichedCards.map((c) => [c.id, c]));
@@ -218,29 +223,60 @@ export async function reconcileStatementLines(
     if (trackingMode === 'IGNORE') continue;
 
     const card = status.creditCardId ? (cardById.get(status.creditCardId) ?? null) : null;
+    // C3: Do not match credits against closed or product-changed cards unless explicitly targeted.
+    if (card && card.lifecycleStatus !== CardLifecycleStatus.ACTIVE && !input.creditCardId) {
+      continue;
+    }
+
     let benefitMeta: {
       id: string;
       category: string;
       description: string;
       frequency: string;
       maxAmount: number | null;
+      reimbursementMechanism?: string | null;
     } | null = null;
     let usageWaySlug: string | null = null;
+    let effectiveCycleEndIso = status.cycleEndDate;
 
     if (status.benefitCatalogKey) {
       const found = catalog.getUsageWayForBenefit(status.benefitCatalogKey);
       if (!found) continue;
+      if (
+        catalogLifecycleState(found.card, today) !== 'active' ||
+        catalogLifecycleState(found.benefit, today) !== 'active'
+      ) {
+        continue;
+      }
+      const upperBound = [found.benefit.sunsetAfter, found.card.sunsetAfter]
+        .filter((x): x is string => Boolean(x))
+        .sort()[0];
+      if (upperBound) {
+        if (status.cycleStartDate.slice(0, 10) > upperBound) continue;
+        const boundIso = endOfUtcDay(upperBound).toISOString();
+        if (boundIso < effectiveCycleEndIso) effectiveCycleEndIso = boundIso;
+      }
       benefitMeta = {
         id: found.benefit.catalogKey,
         category: found.benefit.category,
         description: found.benefit.description,
         frequency: found.benefit.frequency,
         maxAmount: found.benefit.maxAmount,
+        reimbursementMechanism:
+          (found.benefit as { reimbursementMechanism?: string }).reimbursementMechanism ?? null,
       };
       usageWaySlug = found.usageWay?.slug ?? found.usageWaySlug;
     } else if (status.customBenefitId) {
       const custom = customById.get(status.customBenefitId);
       if (!custom) continue;
+      if (today < custom.startDate || (custom.endDate && today > custom.endDate)) {
+        continue;
+      }
+      if (custom.endDate) {
+        if (status.cycleStartDate.slice(0, 10) > custom.endDate) continue;
+        const boundIso = endOfUtcDay(custom.endDate).toISOString();
+        if (boundIso < effectiveCycleEndIso) effectiveCycleEndIso = boundIso;
+      }
       benefitMeta = {
         id: custom.id,
         category: custom.category,
@@ -264,7 +300,8 @@ export async function reconcileStatementLines(
     reconcilableStatuses.push({
       id: status.id,
       cycleStartDate: status.cycleStartDate,
-      cycleEndDate: status.cycleEndDate,
+      cycleEndDate: effectiveCycleEndIso,
+      occurrenceIndex: status.occurrenceIndex,
       isCompleted: status.isCompleted,
       isNotUsable: status.isNotUsable,
       usedAmount: status.usedAmount,
@@ -287,11 +324,18 @@ export async function reconcileStatementLines(
   }
 
   const existingClaimsByStatusId = new Map<string, Set<string>>();
+  const existingClaimTupleCountsByStatusId = new Map<string, Map<string, number>>();
   for (const claim of state.statementClaims) {
     if (!activeClaimedStatusIds.has(claim.benefitStatusId)) continue;
     const set = existingClaimsByStatusId.get(claim.benefitStatusId) ?? new Set<string>();
     set.add(claim.lineFingerprint);
     existingClaimsByStatusId.set(claim.benefitStatusId, set);
+
+    const tupleKey = `${claim.postedDate ?? 'undated'}|${normalizeFingerprintDescription(claim.description)}|${toCents(claim.amount)}`;
+    const tupleMap =
+      existingClaimTupleCountsByStatusId.get(claim.benefitStatusId) ?? new Map<string, number>();
+    tupleMap.set(tupleKey, (tupleMap.get(tupleKey) ?? 0) + 1);
+    existingClaimTupleCountsByStatusId.set(claim.benefitStatusId, tupleMap);
   }
 
   const parsed = hasLines
@@ -308,6 +352,7 @@ export async function reconcileStatementLines(
     creditLines: parsed.creditLines,
     statuses: reconcilableStatuses,
     existingClaimsByStatusId,
+    existingClaimTupleCountsByStatusId,
     playerFilter: input.playerFilter ?? null,
     creditCardId: input.creditCardId ?? null,
     referenceDate: now,
@@ -348,6 +393,7 @@ export async function reconcileStatementLines(
     .filter((selection) => selection.lines.length > 0);
 
   const applied = await repo.applyReconciledClaims(selections, {
+    expectedRevision: input.expectedRevision,
     idempotencyKey: input.idempotencyKey,
     audit,
     now,

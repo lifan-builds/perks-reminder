@@ -12,7 +12,6 @@ import {
   ingestBenefitStatus,
   IngestBenefitStatusInputSchema,
   isPerksCoreError,
-  parseBulkCardInput,
   PERKS_REMINDER_ATTRIBUTION,
   PERKS_REMINDER_VERSION,
   PerksCoreError,
@@ -84,6 +83,7 @@ const VALUE_FLAGS = new Set([
   '--last5',
   '--nickname',
   '--amount',
+  '--occurrence',
   '--idempotency-key',
   '--out',
   '--mode',
@@ -275,7 +275,7 @@ function formatHelpText(): string {
     '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, vx, csr")',
     '      [--last4 1234|12345] [--nickname N] [--json]',
     '  use <card> <benefit> [--amount N | --complete |        Record benefit cycle usage',
-    '      --unused | --not-usable] [--card <id>] [--player P] [--last4 1234|12345] [--idempotency-key K] [--json]',
+    '      --unused | --not-usable] [--card <id>] [--player P] [--last4 1234|12345] [--occurrence N] [--idempotency-key K] [--json]',
     '  use <benefitStatusId> [--amount N | --complete |       Update a specific benefit status by ID',
     '      --unused | --not-usable] [--idempotency-key K] [--json]',
     '  ingest <file.json|-> [--dry-run] [--no-create-missing] One-shot structured card/benefit/statement ingest',
@@ -287,7 +287,7 @@ function formatHelpText(): string {
     '             [--no-open] [--timeout <sec>] [--json]',
     '  auth status [--web <url>] [--json]                     Verify connected Web account & token status',
     '  auth logout [--web <url>] [--json]                     Revoke PAT on Web & remove local credentials',
-    '  pull [--mode replace|merge] [--web <url>] [--json]     Pull Web ledger into local ledger (default: replace)',
+    '  pull [--mode merge|replace] [--web <url>] [--json]     Pull Web ledger into local ledger (default: merge)',
     '  push [--mode merge|replace] [--web <url>] [--json]     Push local ledger to Web account (default: merge)',
     '  export [--out <file>]                                  Export lossless ledger.json v2.0',
     '  import <file|-> [--mode merge|replace] [--json]        Import ledger.json v2.0 (default: merge)',
@@ -428,15 +428,6 @@ function formatIngestSummary(result: IngestBenefitStatusResult, dryRun: boolean)
 
 function formatVersionText(): string {
   return `perks-reminder ${PERKS_REMINDER_VERSION}\n${PERKS_REMINDER_ATTRIBUTION}\n`;
-}
-
-function normalizeShorthandToken(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 export async function runCli(
@@ -966,10 +957,22 @@ export async function runCli(
         if (summary.benefitStatuses.length === 0) {
           lines.push('No matching benefit cycles.');
         } else {
+          const occurrenceTotals = new Map<string, number>();
+          for (const item of summary.benefitStatuses) {
+            const occKey = `${item.creditCardId ?? 'standalone'}|${item.benefitCatalogKey ?? item.customBenefitId ?? item.description}|${item.cycleStartDate.slice(0, 10)}`;
+            occurrenceTotals.set(occKey, (occurrenceTotals.get(occKey) ?? 0) + 1);
+          }
+
           lines.push('');
           for (const item of summary.benefitStatuses) {
             const cardTag = item.cardDisplayName ?? 'Custom';
             const playerTag = item.playerLabel ? `[${item.playerLabel}] ` : '';
+            const occKey = `${item.creditCardId ?? 'standalone'}|${item.benefitCatalogKey ?? item.customBenefitId ?? item.description}|${item.cycleStartDate.slice(0, 10)}`;
+            const occTotal = occurrenceTotals.get(occKey) ?? 1;
+            const occTag =
+              occTotal > 1 || item.occurrenceIndex > 0
+                ? ` (${item.occurrenceIndex + 1}/${Math.max(occTotal, item.occurrenceIndex + 1)})`
+                : '';
             const slowTag = item.slowPosting ? ' [slow-posting 7d]' : '';
             const sunsetTag = item.sunsetAfter ? ` [last chance: ${item.sunsetAfter}]` : '';
             const isNonMonetary = item.maxAmount === null || item.maxAmount === 0;
@@ -985,7 +988,7 @@ export async function runCli(
                   ? `completed (${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)})`
                   : `${formatUsd(item.remainingAmount)} left (used ${formatUsd(item.usedAmount)}/${formatUsd(item.maxAmount)})`;
             lines.push(
-              `- ${playerTag}${cardTag} · ${item.description}: ${progressText} — safe by ${item.safeByDate} (${item.daysUntilCycleEnd}d left)${slowTag}${sunsetTag}`
+              `- ${playerTag}${cardTag} · ${item.description}${occTag}: ${progressText} — safe by ${item.safeByDate} (${item.daysUntilCycleEnd}d left)${slowTag}${sunsetTag}`
             );
           }
         }
@@ -1009,60 +1012,15 @@ export async function runCli(
       const nickname = parsed.values.get('--nickname');
       const audit = { actor: 'human' as const, toolName: 'add_cards' };
 
-      let result;
-      if (nickname !== undefined) {
-        const bulkCatalog = catalog.cards.map((c) => ({
-          id: c.catalogKey,
-          name: c.name,
-          issuer: c.issuer,
-        }));
-        const parsedItems = parseBulkCardInput(shorthand, bulkCatalog);
-        const allUnambiguous =
-          parsedItems.length > 0 &&
-          parsedItems.every((item) => {
-            if (!item.matchedCard) return false;
-            const normInput = normalizeShorthandToken(item.input);
-            const isExact = normalizeShorthandToken(item.matchedCard.name) === normInput;
-            const tied =
-              !isExact && item.candidates.length > 1
-                ? item.candidates.filter((c) => normalizeShorthandToken(c.name).includes(normInput))
-                : [];
-            return tied.length <= 1;
-          });
-
-        if (allUnambiguous) {
-          result = await addCards(repo, catalog, {
-            cards: parsedItems.map((item) => ({
-              cardCatalogKey: item.matchedCard!.id,
-              openedDate: openedDate ?? null,
-              lastFourDigits: parsedItems.length === 1 ? (lastFourDigits ?? null) : null,
-              nickname,
-              playerLabel: playerLabel ?? null,
-            })),
-            audit,
-            now: getNow(),
-          });
-        } else {
-          // Delegate to addCards(shorthand) to produce canonical AMBIGUOUS_CARD / NOT_FOUND error.
-          result = await addCards(repo, catalog, {
-            shorthand,
-            playerLabel,
-            openedDate,
-            lastFourDigits,
-            audit,
-            now: getNow(),
-          });
-        }
-      } else {
-        result = await addCards(repo, catalog, {
-          shorthand,
-          playerLabel,
-          openedDate,
-          lastFourDigits,
-          audit,
-          now: getNow(),
-        });
-      }
+      const result = await addCards(repo, catalog, {
+        shorthand,
+        nickname,
+        playerLabel,
+        openedDate,
+        lastFourDigits,
+        audit,
+        now: getNow(),
+      });
 
       if (jsonMode) {
         writeStdout(`${JSON.stringify(result, null, 2)}\n`);
@@ -1113,6 +1071,15 @@ export async function runCli(
       const amountRaw = parsed.values.get('--amount');
       const usedAmount =
         amountRaw !== undefined ? parseNonNegativeUsd(amountRaw, '--amount') : undefined;
+      const occRaw = parsed.values.get('--occurrence');
+      const occurrenceIndex =
+        occRaw !== undefined ? parseNonNegativeInt(occRaw, '--occurrence') : undefined;
+      if (occurrenceIndex !== undefined && occurrenceIndex > 11) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          `Invalid --occurrence "${occRaw}"; expected an integer from 0 to 11.`
+        );
+      }
       const markComplete = parsed.booleans.has('--complete') || undefined;
       const markUnused = parsed.booleans.has('--unused') || undefined;
       const markNotUsable = parsed.booleans.has('--not-usable') || undefined;
@@ -1125,6 +1092,7 @@ export async function runCli(
         benefitQuery,
         playerLabel: parsed.values.get('--player'),
         lastFourDigits: explicitDigits,
+        occurrenceIndex,
         usedAmount,
         markComplete,
         markUnused,
@@ -1508,11 +1476,11 @@ export async function runCli(
     }
 
     if (command === 'pull') {
-      const modeRaw = parsed.values.get('--mode') ?? 'replace';
+      const modeRaw = parsed.values.get('--mode') ?? 'merge';
       if (modeRaw !== 'replace' && modeRaw !== 'merge') {
         throw new PerksCoreError(
           PerksErrorCode.VALIDATION_ERROR,
-          `Invalid --mode "${modeRaw}"; expected replace or merge.`
+          `Invalid --mode "${modeRaw}"; expected merge or replace.`
         );
       }
 

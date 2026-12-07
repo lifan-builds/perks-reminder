@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import { catalogDay, catalogLifecycleState } from '../catalog/lifecycle.js';
 import type { PublicStaticBenefit, PublicStaticCard } from '../catalog/static-catalog.js';
 
 /** A credit family drawn across one calendar year: each window is [startMonth, endMonth], 1-12 inclusive. */
@@ -7,6 +8,7 @@ export interface LedgerRow {
   key: string;
   label: string;
   perWindow: number;
+  perWindowMax?: number;
   annual: number;
   windows: Array<{ start: number; end: number }>;
   cadence: string;
@@ -22,11 +24,25 @@ function familyLabel(description: string): string {
 }
 
 function windowsFor(benefit: PublicStaticBenefit): Array<{ start: number; end: number }> | null {
-  const fixed = benefit.cycleAlignment === 'CALENDAR_FIXED' && benefit.fixedCycleStartMonth && benefit.fixedCycleDurationMonths
-    && benefit.fixedCycleDurationMonths <= 12;
-  if (benefit.frequency === 'MONTHLY') return Array.from({ length: 12 }, (_, index) => ({ start: index + 1, end: index + 1 }));
+  const fixed =
+    benefit.cycleAlignment === 'CALENDAR_FIXED' &&
+    benefit.fixedCycleStartMonth != null &&
+    benefit.fixedCycleDurationMonths != null &&
+    benefit.fixedCycleDurationMonths <= 12;
+
+  if (benefit.frequency === 'MONTHLY') {
+    if (fixed) {
+      const start = benefit.fixedCycleStartMonth!;
+      const end = start + benefit.fixedCycleDurationMonths! - 1;
+      return end <= 12 ? [{ start, end }] : null;
+    }
+    return Array.from({ length: 12 }, (_, index) => ({ start: index + 1, end: index + 1 }));
+  }
   if (benefit.frequency === 'QUARTERLY') {
-    const offset = fixed && benefit.fixedCycleDurationMonths === 3 ? (benefit.fixedCycleStartMonth! - 1) % 3 : 0;
+    const offset =
+      fixed && benefit.fixedCycleDurationMonths === 3
+        ? (benefit.fixedCycleStartMonth! - 1) % 3
+        : 0;
     if (offset !== 0) return null;
     return [1, 4, 7, 10].map((start) => ({ start, end: start + 2 }));
   }
@@ -48,20 +64,44 @@ function cadenceFor(windows: Array<{ start: number; end: number }>): string {
 }
 
 /** Calendar-cycle credits of one card, merged into families (H1+H2, Q1-Q4) and ranked by annual value. */
-export function buildCycleLedger(card: PublicStaticCard, limit = 6): LedgerRow[] {
+export function buildCycleLedger(
+  card: PublicStaticCard,
+  limit = 6,
+  referenceDate?: Date
+): LedgerRow[] {
+  const today = referenceDate ? catalogDay(referenceDate) : null;
+  if (today && catalogLifecycleState(card, today) !== 'active') {
+    return [];
+  }
+
   const families = new Map<string, LedgerRow>();
   for (const benefit of card.benefits) {
+    if (today && catalogLifecycleState(benefit, today) !== 'active') continue;
     const windows = windowsFor(benefit);
     if (!windows || benefit.maxAmount <= 0) continue;
     const label = familyLabel(benefit.description);
     const occurrences = benefit.occurrencesInCycle ?? 1;
-    const existing = families.get(label);
     const perWindow = benefit.maxAmount * occurrences;
-    if (existing) {
+    const existing = families.get(label);
+    if (existing && existing.perWindow === perWindow) {
       existing.windows.push(...windows);
       existing.annual += perWindow * windows.length;
     } else {
-      families.set(label, { key: benefit.catalogKey, label, perWindow, annual: perWindow * windows.length, windows: [...windows], cadence: '' });
+      const familyKey = existing ? `${label}__${perWindow}` : label;
+      const sameKey = families.get(familyKey);
+      if (sameKey) {
+        sameKey.windows.push(...windows);
+        sameKey.annual += perWindow * windows.length;
+      } else {
+        families.set(familyKey, {
+          key: benefit.catalogKey,
+          label,
+          perWindow,
+          annual: perWindow * windows.length,
+          windows: [...windows],
+          cadence: '',
+        });
+      }
     }
   }
   return Array.from(families.values())

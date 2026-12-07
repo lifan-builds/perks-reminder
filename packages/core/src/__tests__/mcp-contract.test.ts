@@ -200,26 +200,26 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       const preRev = (await harness.callTool('get_wallet_summary', {})).data.revision;
       const firstWrite = await harness.callTool('set_benefit_usage', {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
+        benefitQuery: 'Lululemon',
         playerLabel: 'P1',
         lastFourDigits: '1008',
-        usedAmount: 50,
+        usedAmount: 75,
         expectedRevision: preRev,
-        idempotencyKey: 'chat-2026-12-05-plat-1008-saks-50',
+        idempotencyKey: 'chat-2026-12-05-plat-1008-lululemon-75',
       });
       expect(firstWrite.isError).toBe(false);
       expect(firstWrite.data.replayed).toBe(false);
-      expect(firstWrite.data.benefitStatus.usedAmount).toBe(50);
+      expect(firstWrite.data.benefitStatus.usedAmount).toBe(75);
       expect(firstWrite.data.benefitStatus.isCompleted).toBe(true);
 
       const replayWrite = await harness.callTool('set_benefit_usage', {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
+        benefitQuery: 'Lululemon',
         playerLabel: 'P1',
         lastFourDigits: '1008',
-        usedAmount: 50,
+        usedAmount: 75,
         expectedRevision: preRev,
-        idempotencyKey: 'chat-2026-12-05-plat-1008-saks-50',
+        idempotencyKey: 'chat-2026-12-05-plat-1008-lululemon-75',
       });
       expect(replayWrite.isError).toBe(false);
       expect(replayWrite.data.replayed).toBe(true);
@@ -230,7 +230,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       const batch = await harness.callTool('batch_set_benefit_usage', {
         updates: [
           { cardQuery: 'plat', playerLabel: 'P1', lastFourDigits: '1008', benefitQuery: 'Resy', markComplete: true },
-          { cardQuery: 'plat', playerLabel: 'P2', lastFourDigits: '2009', benefitQuery: 'Saks', usedAmount: 25 },
+          { cardQuery: 'plat', playerLabel: 'P2', lastFourDigits: '2009', benefitQuery: 'Lululemon', usedAmount: 25 },
         ],
         idempotencyKey: 'batch-dec-05',
       });
@@ -258,11 +258,11 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         cardId: plat2.id,
         status: 'all',
       });
-      const p2Saks = postUndo.data.benefitStatuses.find((s: any) =>
-        s.description.includes('Saks')
+      const p2Lululemon = postUndo.data.benefitStatuses.find((s: any) =>
+        s.description.toLowerCase().includes('lululemon')
       );
-      expect(p2Saks.usedAmount).toBe(0);
-      expect(p2Saks.isCompleted).toBe(false);
+      expect(p2Lululemon.usedAmount).toBe(0);
+      expect(p2Lululemon.isCompleted).toBe(false);
     } finally {
       await harness.close();
     }
@@ -287,19 +287,19 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       const reconcile1 = await harness.callTool('reconcile_statement_lines', {
         lines: [
           { postedDate: '2026-12-03', description: 'AMEX RESY CREDIT', amount: 100, cardDigitsHint: '1008' },
-          { postedDate: '2026-12-04', description: 'SAKS FIFTH AVENUE CREDIT', amount: 50, cardDigitsHint: '1008' },
+          { postedDate: '2026-12-04', description: 'AMEX LULULEMON CREDIT', amount: 75, cardDigitsHint: '1008' },
         ],
       });
       expect(reconcile1.isError).toBe(false);
       expect(reconcile1.data.applied).toHaveLength(2);
-      expect(reconcile1.data.summary.totalRecordedAmount).toBe(150);
+      expect(reconcile1.data.summary.totalRecordedAmount).toBe(175);
       expect(reconcile1.data.auditId).toMatch(/^aud_/);
 
       // Re-running the EXACT same lines (even without idempotencyKey) skips via SHA-256 lineFingerprint dedupe!
       const reconcile2 = await harness.callTool('reconcile_statement_lines', {
         lines: [
           { postedDate: '2026-12-03', description: 'AMEX RESY CREDIT', amount: 100, cardDigitsHint: '1008' },
-          { postedDate: '2026-12-04', description: 'SAKS FIFTH AVENUE CREDIT', amount: 50, cardDigitsHint: '1008' },
+          { postedDate: '2026-12-04', description: 'AMEX LULULEMON CREDIT', amount: 75, cardDigitsHint: '1008' },
         ],
       });
       expect(reconcile2.isError).toBe(false);
@@ -363,8 +363,8 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(restoredWallet.data.isEmpty).toBe(false);
       expect(restoredWallet.data.cards).toHaveLength(1);
       expect(restoredWallet.data.cards[0].id).toBe(platId);
-      // Previously reconciled $150 credits were restored along with the card!
-      expect(restoredWallet.data.totals.claimedUsd).toBe(150);
+      // Previously reconciled $175 credits were restored along with the card!
+      expect(restoredWallet.data.totals.claimedUsd).toBe(175);
     } finally {
       await harness.close();
     }
@@ -389,7 +389,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       // Raw CSV without card digits -> ambiguousCredits across P1 and P2 Platinum cards
       const csvText = [
         'Date,Description,Amount',
-        '12/04/2026,SAKS FIFTH AVENUE CREDIT,-50.00',
+        '12/04/2026,AMEX LULULEMON CREDIT,-75.00',
       ].join('\n');
       const preview = await harness.callTool('reconcile_statement_lines', {
         text: csvText,
@@ -479,7 +479,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
             benefits: [
               { benefit: 'Monthly Uber Cash', trackingMode: 'AUTO_CLAIM' },
               { benefit: 'Equinox', trackingMode: 'IGNORE' },
-              { benefit: 'Saks', status: 'completed' },
+              { benefit: 'Lululemon', status: 'completed' },
               { benefit: 'Resy', usedAmount: 40 },
             ],
           },
@@ -515,9 +515,9 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(ingest1.data.statementReconciliation.totalRecordedAmount).toBe(200);
       expect(ingest1.data.needsDisambiguation).toEqual([]);
       expect(ingest1.data.unresolved).toEqual([]);
-      // $15 Monthly Uber Cash (AUTO) + $50 Saks + $40 Resy + $200 Airline Fee = $305
+      // $15 Monthly Uber Cash (AUTO) + $75 Lululemon + $40 Resy + $200 Airline Fee = $330
       expect(ingest1.data.walletTotals.cardCount).toBe(2);
-      expect(ingest1.data.walletTotals.claimedUsd).toBe(305);
+      expect(ingest1.data.walletTotals.claimedUsd).toBe(330);
 
       // Idempotent replay
       const ingestReplay = await harness.callTool('ingest_benefit_status', {

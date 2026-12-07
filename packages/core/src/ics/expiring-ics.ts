@@ -31,6 +31,7 @@ export interface ExpiringCreditIcsItem {
   category: string;
   remainingAmount: number;
   maxAmount: number;
+  cycleStartDate?: string; // optional ISO string or YYYY-MM-DD lower clamp
   cycleEndDate: string; // ISO string or YYYY-MM-DD
   usageGuide: { slug: string; title: string } | null;
   triggerInstructions?: string | null;
@@ -48,20 +49,55 @@ export interface BuildExpiringCreditsIcsOptions {
 
 /**
  * Computes the safe-by UTC day (`YYYY-MM-DD`) to charge a credit before a
- * cycle's closing day (`cycleEndIso`, e.g. `2026-12-31T23:59:59.999Z`).
+ * cycle's closing day (`cycleEndIso`, e.g. `2026-12-31T23:59:59.999Z`),
+ * clamped against `today` and `cycleStartIso` so `.ics` reminders never emit
+ * past `DTSTART` events when a buffer has already elapsed or on short weekly cycles.
  */
 export function computeSafeByDateForCycleEnd(
   cycleEndIso: string,
   credit: { description: string; usageGuide: { slug: string; title: string } | null },
-  baseBufferDays: number = DEFAULT_POSTING_BUFFER_DAYS
-): { safeByDate: string; bufferDays: number; slowPosting: boolean; cycleEndDay: string } {
+  baseBufferDays: number = DEFAULT_POSTING_BUFFER_DAYS,
+  options?: { now?: Date; cycleStartIso?: string | null }
+): {
+  safeByDate: string;
+  idealSafeByDate: string;
+  bufferPassed: boolean;
+  bufferDays: number;
+  slowPosting: boolean;
+  cycleEndDay: string;
+} {
   const cycleEndDay = cycleEndIso.slice(0, 10);
   const slowPosting = isSlowPostingCredit(credit);
   const bufferDays = creditPostingBufferDays(credit, baseBufferDays);
   const endDate = new Date(`${cycleEndDay}T00:00:00Z`);
   endDate.setUTCDate(endDate.getUTCDate() - bufferDays);
-  const safeByDate = endDate.toISOString().slice(0, 10);
-  return { safeByDate, bufferDays, slowPosting, cycleEndDay };
+  const idealSafeByDate = endDate.toISOString().slice(0, 10);
+
+  let safeByDate = idealSafeByDate;
+  if (options?.cycleStartIso) {
+    const startDay = options.cycleStartIso.slice(0, 10);
+    if (startDay > safeByDate && startDay <= cycleEndDay) {
+      safeByDate = startDay;
+    }
+  }
+  if (options?.now) {
+    const todayDay = options.now.toISOString().slice(0, 10);
+    if (todayDay > safeByDate && todayDay <= cycleEndDay) {
+      safeByDate = todayDay;
+    }
+  }
+  if (safeByDate > cycleEndDay) {
+    safeByDate = cycleEndDay;
+  }
+
+  return {
+    safeByDate,
+    idealSafeByDate,
+    bufferPassed: safeByDate > idealSafeByDate,
+    bufferDays,
+    slowPosting,
+    cycleEndDay,
+  };
 }
 
 /**
@@ -88,13 +124,22 @@ export function buildExpiringCreditsIcs({
   ];
 
   for (const item of items) {
-    const { safeByDate, bufferDays, slowPosting, cycleEndDay } = computeSafeByDateForCycleEnd(
+    const {
+      safeByDate,
+      idealSafeByDate,
+      bufferPassed,
+      bufferDays,
+      slowPosting,
+      cycleEndDay,
+    } = computeSafeByDateForCycleEnd(
       item.cycleEndDate,
       { description: item.description, usageGuide: item.usageGuide },
-      baseBufferDays
+      baseBufferDays,
+      { now, cycleStartIso: item.cycleStartDate }
     );
     const safeDayEnd = nextIsoDay(safeByDate);
     const safeDayShort = formatShortUtcDay(safeByDate);
+    const idealSafeDayShort = formatShortUtcDay(idealSafeByDate);
     const endDayShort = formatShortUtcDay(cycleEndDay);
     const endYear = cycleEndDay.slice(0, 4);
     const amountLabel = item.remainingAmount > 0 ? formatRescueMoney(item.remainingAmount) : 'Perk';
@@ -104,12 +149,16 @@ export function buildExpiringCreditsIcs({
 
     const summary = `${playerPrefix}Use ${amountLabel} — ${shortCard}${digitsSuffix}: ${item.description}`;
 
+    const postingLine = bufferPassed
+      ? `Charge immediately (ideal ${bufferDays}-day posting buffer passed on ${idealSafeDayShort}); cycle closes ${endDayShort}, ${endYear}.`
+      : slowPosting
+        ? `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day slow-posting buffer so the charge posts before cycle close).`
+        : `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day posting buffer so the charge posts before cycle close).`;
+
     const descriptionParts: string[] = [
       `Card: ${item.cardDisplayName ?? item.cardName}${item.playerLabel ? ` (${item.playerLabel})` : ''}${digitsSuffix}`,
       `Remaining: ${amountLabel} of ${item.maxAmount > 0 ? formatRescueMoney(item.maxAmount) : 'Perk'} — cycle closes ${endDayShort}, ${endYear}`,
-      slowPosting
-        ? `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day slow-posting buffer so the charge posts before cycle close).`
-        : `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day posting buffer so the charge posts before cycle close).`,
+      postingLine,
       item.triggerInstructions
         ? `How to trigger: ${item.triggerInstructions}`
         : 'How to trigger: Enroll if required, pay directly with the eligible card, and keep your receipt until the credit posts.',

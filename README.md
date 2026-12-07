@@ -2,7 +2,7 @@
 
 **Your AI remembers every credit card perk.**
 
-Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP server, and catalog; **MIT** for the Agent Skill) memory and context for AI agents — shipping a runtime-agnostic domain engine (`@perks-reminder/core`), a canonical 45-card / 166-credit / 34-guide catalog, a zero-login local stdio MCP server & CLI (`perks-reminder`), and an Agent Skill (`SKILL.md`).
+Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP server, and catalog; **MIT** for the Agent Skill) memory and context for AI agents — shipping a runtime-agnostic domain engine (`@perks-reminder/core`), a canonical 88-card / 376-credit / 44-guide catalog, a zero-login local stdio MCP server & CLI (`perks-reminder`), and an Agent Skill (`SKILL.md`).
 
 [Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [npm (`@perks-reminder/core`)](https://www.npmjs.com/package/@perks-reminder/core) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
@@ -12,7 +12,7 @@ Manual credit card trackers always fall out of date, and binding bank credential
 
 - **Native agent memory, not another dashboard to maintain.** Tell your AI which cards you hold, paste a messy statement CSV/PDF/screenshot, or ask what expires this month. Every write is deterministic, idempotent, and backed by a full snapshot for 1-click undo.
 - **Zero bank logins.** No Plaid and no banking passwords. Run privately against a local `~/.perks-reminder/ledger.json` file, or optionally sync with your [Perks Reminder Web](https://www.perks-reminder.com) account over OAuth 2.1 or browser-approved tokens.
-- **45 U.S. cards, 166 credits, and 34 usage guides built in.** Exact calendar, anniversary, semi-annual, quarterly, monthly, and 48-month cycle rules plus safe-by posting buffers (4-day default, 7-day slow-posting floor) and `.ics` calendar exports.
+- **88 U.S. cards, 376 credits, and 44 usage guides built in.** Exact calendar, anniversary, semi-annual, quarterly, monthly, and 48-month cycle rules plus safe-by posting buffers (4-day default, 7-day slow-posting floor) and `.ics` calendar exports.
 
 ## 10-Second Setup: Paste One Prompt
 
@@ -86,7 +86,7 @@ Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://ww
 | Tool | Kind | Purpose |
 | --- | --- | --- |
 | `list_catalog` | Read | Browse or search canonical cards, benefits, and lifecycle metadata (`lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`) |
-| `get_benefit_guide` | Read | Fetch enrollment steps, qualifying merchants, posting-lag caveats, and usage tips across 34 guides |
+| `get_benefit_guide` | Read | Fetch enrollment steps, qualifying merchants, posting-lag caveats, and usage tips across 44 guides |
 | `get_wallet_summary` | Read | Read active cycles, claimed vs. remaining USD, annual-fee ROI, P1/P2 splits, and expiring queue |
 | `add_cards` | Write | Add physical cards via shorthand (`"plat x2, csr, aspire"`) or structured `cards[]` and materialize cycles |
 | `update_card` | Write | Update `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status, or timeline events |

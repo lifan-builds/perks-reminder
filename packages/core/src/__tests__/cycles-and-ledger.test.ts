@@ -29,7 +29,7 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
   it('handles Feb 29 leap-day card opening for 12-month, 48-month, ONE_TIME, and annual fee due dates', () => {
     const leapOpened = new Date('2024-02-29T00:00:00.000Z');
 
-    // 48-month Global Entry cycle anchored on leap-day opening
+    // H2: 48-month Global Entry cycle preserves exact leap-day day-of-month
     const cycle0 = calculateBenefitCycle(
       BenefitFrequency.YEARLY,
       new Date('2026-12-05T12:00:00.000Z'),
@@ -38,10 +38,10 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
       null,
       48
     );
-    expect(cycle0.cycleStartDate.toISOString()).toBe('2024-02-01T00:00:00.000Z');
-    expect(cycle0.cycleEndDate.toISOString()).toBe('2028-01-31T23:59:59.999Z');
+    expect(cycle0?.cycleStartDate.toISOString()).toBe('2024-02-29T00:00:00.000Z');
+    expect(cycle0?.cycleEndDate.toISOString()).toBe('2028-02-28T23:59:59.999Z');
 
-    // Second 48-month window starts cleanly in Feb 2028
+    // Second 48-month window starts cleanly on Feb 29, 2028
     const cycle1 = calculateBenefitCycle(
       BenefitFrequency.YEARLY,
       new Date('2028-03-01T00:00:00.000Z'),
@@ -50,8 +50,8 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
       null,
       48
     );
-    expect(cycle1.cycleStartDate.toISOString()).toBe('2028-02-01T00:00:00.000Z');
-    expect(cycle1.cycleEndDate.toISOString()).toBe('2032-01-31T23:59:59.999Z');
+    expect(cycle1?.cycleStartDate.toISOString()).toBe('2028-02-29T00:00:00.000Z');
+    expect(cycle1?.cycleEndDate.toISOString()).toBe('2032-02-28T23:59:59.999Z');
 
     // ONE_TIME 10-year lifetime clamps Feb 29 -> Feb 28 in non-leap year 2034
     const lifetime = calculateOneTimeBenefitLifetime(leapOpened);
@@ -92,8 +92,8 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     const geAfter = afterSummary.benefitStatuses.find((s) =>
       s.benefitCatalogKey?.includes('global-entry')
     );
-    expect(geAfter?.cycleStartDate.slice(0, 10)).toBe('2024-02-01');
-    expect(geAfter?.cycleEndDate.slice(0, 10)).toBe('2028-01-31');
+    expect(geAfter?.cycleStartDate.slice(0, 10)).toBe('2024-02-29');
+    expect(geAfter?.cycleEndDate.slice(0, 10)).toBe('2028-02-28');
   });
 
   it('enforces CAS expectedRevision with structured CONFLICT_REVISION error', async () => {
@@ -105,7 +105,7 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     await expect(
       setBenefitUsage(repo, catalog, {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
+        benefitQuery: 'Lululemon',
         usedAmount: 25,
         expectedRevision: rev + 5,
         now,
@@ -199,7 +199,7 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     });
     await setBenefitUsage(sourceRepo, catalog, {
       cardQuery: 'plat',
-      benefitQuery: 'Saks',
+      benefitQuery: 'Lululemon',
       markComplete: true,
       now,
     });
@@ -223,10 +223,12 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     const targetRepo = new InMemoryLedgerRepository({ catalog, now: () => now });
     await importLedgerV2(targetRepo, exported, 'replace');
     const targetSummary = await getWalletSummary(targetRepo, catalog, { status: 'all', now });
-    const saks = targetSummary.benefitStatuses.find((s) => s.description.includes('Saks'));
+    const lululemon = targetSummary.benefitStatuses.find((s) =>
+      s.description.toLowerCase().includes('lululemon')
+    );
     const equinox = targetSummary.benefitStatuses.find((s) => s.description.includes('Equinox'));
-    expect(saks?.isCompleted).toBe(true);
-    expect(saks?.usedAmount).toBe(50);
+    expect(lululemon?.isCompleted).toBe(true);
+    expect(lululemon?.usedAmount).toBe(75);
     expect(equinox?.trackingMode).toBe('IGNORE');
 
     // Merge import does not duplicate existing cards or statuses

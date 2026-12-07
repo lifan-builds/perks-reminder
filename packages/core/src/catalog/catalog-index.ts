@@ -4,15 +4,19 @@
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import {
   benefitUsageWays,
+  CATALOG_TRANSITION_MAP,
   getPublicStaticCards,
   predefinedCardsData,
+  retiredBenefitsData,
   STATIC_CATALOG_UPDATED_AT,
+  type CatalogTransitionEntry,
   type PublicStaticCard,
+  type RetiredCatalogBenefit,
   type StaticBenefitUsageWay,
   type StaticPredefinedBenefit,
   type StaticPredefinedCard,
 } from './static-catalog.js';
-import { validateStaticCatalog } from './validation.js';
+import { validateRetiredBenefitsAndTransitions, validateStaticCatalog } from './validation.js';
 
 export interface CatalogBenefitLookup {
   card: StaticPredefinedCard;
@@ -48,6 +52,8 @@ export interface CatalogSnapshotJson {
   };
   cards: PublicStaticCard[];
   usageWays: StaticBenefitUsageWay[];
+  retiredBenefits?: RetiredCatalogBenefit[];
+  transitions?: CatalogTransitionEntry[];
 }
 
 function normalizeSearchText(value: string): string {
@@ -62,23 +68,31 @@ export class CatalogIndex {
   public readonly version: string;
   public readonly cards: readonly StaticPredefinedCard[];
   public readonly usageWays: readonly StaticBenefitUsageWay[];
+  public readonly retiredBenefits: readonly RetiredCatalogBenefit[];
+  public readonly transitions: readonly CatalogTransitionEntry[];
 
   private readonly cardByKey: Map<string, StaticPredefinedCard>;
   private readonly cardByLowerName: Map<string, StaticPredefinedCard>;
   private readonly benefitByKey: Map<string, CatalogBenefitLookup>;
+  private readonly retiredBenefitByKey: Map<string, RetiredCatalogBenefit>;
   private readonly usageWayBySlug: Map<string, StaticBenefitUsageWay>;
 
   constructor(
     cards: readonly StaticPredefinedCard[],
     usageWays: readonly StaticBenefitUsageWay[],
-    version: string = STATIC_CATALOG_UPDATED_AT
+    version: string = STATIC_CATALOG_UPDATED_AT,
+    retiredBenefits: readonly RetiredCatalogBenefit[] = retiredBenefitsData,
+    transitions: readonly CatalogTransitionEntry[] = CATALOG_TRANSITION_MAP
   ) {
     this.version = version;
     this.cards = cards;
     this.usageWays = usageWays;
+    this.retiredBenefits = retiredBenefits;
+    this.transitions = transitions;
     this.cardByKey = new Map();
     this.cardByLowerName = new Map();
     this.benefitByKey = new Map();
+    this.retiredBenefitByKey = new Map();
     this.usageWayBySlug = new Map();
 
     for (const way of usageWays) {
@@ -92,6 +106,10 @@ export class CatalogIndex {
         this.benefitByKey.set(benefit.catalogKey, { card, benefit });
       }
     }
+
+    for (const retired of retiredBenefits) {
+      this.retiredBenefitByKey.set(retired.catalogKey, retired);
+    }
   }
 
   getCardByKey(cardCatalogKey: string): StaticPredefinedCard | undefined {
@@ -102,8 +120,28 @@ export class CatalogIndex {
     return this.cardByLowerName.get(name.trim().toLowerCase());
   }
 
-  getBenefitByKey(benefitCatalogKey: string): CatalogBenefitLookup | undefined {
-    return this.benefitByKey.get(benefitCatalogKey);
+  getRetiredBenefitByKey(benefitCatalogKey: string): RetiredCatalogBenefit | undefined {
+    return this.retiredBenefitByKey.get(benefitCatalogKey);
+  }
+
+  getBenefitByKey(
+    benefitCatalogKey: string,
+    options?: { includeRetired?: boolean }
+  ): CatalogBenefitLookup | undefined {
+    const active = this.benefitByKey.get(benefitCatalogKey);
+    if (active) return active;
+
+    if (options?.includeRetired) {
+      const retired = this.retiredBenefitByKey.get(benefitCatalogKey);
+      if (retired) {
+        const card = this.cardByKey.get(retired.cardCatalogKey);
+        if (card) {
+          return { card, benefit: retired };
+        }
+      }
+    }
+
+    return undefined;
   }
 
   getUsageWayBySlug(slug: string): StaticBenefitUsageWay | undefined {
@@ -111,9 +149,10 @@ export class CatalogIndex {
   }
 
   getUsageWayForBenefit(
-    benefitCatalogKey: string
+    benefitCatalogKey: string,
+    options?: { includeRetired?: boolean }
   ): (CatalogBenefitLookup & { usageWay: StaticBenefitUsageWay | null; usageWaySlug: string }) | undefined {
-    const found = this.benefitByKey.get(benefitCatalogKey);
+    const found = this.getBenefitByKey(benefitCatalogKey, options);
     if (!found) return undefined;
     const slug = inferBenefitUsageWaySlug({
       category: found.benefit.category,
@@ -180,7 +219,7 @@ export class CatalogIndex {
     query?: string;
   }): CatalogUsageGuideMatch[] {
     if (input.benefitCatalogKey) {
-      const resolved = this.getUsageWayForBenefit(input.benefitCatalogKey.trim());
+      const resolved = this.getUsageWayForBenefit(input.benefitCatalogKey.trim(), { includeRetired: true });
       if (!resolved || !resolved.usageWay) return [];
       return [
         {
@@ -280,13 +319,21 @@ let cachedDefaultCatalogIndex: CatalogIndex | null = null;
 export function createCatalogIndex(
   cards: readonly StaticPredefinedCard[] = predefinedCardsData,
   usageWays: readonly StaticBenefitUsageWay[] = benefitUsageWays,
-  version: string = STATIC_CATALOG_UPDATED_AT
+  version: string = STATIC_CATALOG_UPDATED_AT,
+  retiredBenefits: readonly RetiredCatalogBenefit[] = retiredBenefitsData,
+  transitions: readonly CatalogTransitionEntry[] = CATALOG_TRANSITION_MAP
 ): CatalogIndex {
-  return new CatalogIndex(cards, usageWays, version);
+  return new CatalogIndex(cards, usageWays, version, retiredBenefits, transitions);
 }
 
 export function createCatalogIndexFromSnapshot(snapshot: CatalogSnapshotJson): CatalogIndex {
-  return new CatalogIndex(snapshot.cards, snapshot.usageWays, snapshot.catalogVersion);
+  return new CatalogIndex(
+    snapshot.cards,
+    snapshot.usageWays,
+    snapshot.catalogVersion,
+    snapshot.retiredBenefits ?? [],
+    snapshot.transitions ?? []
+  );
 }
 
 export function getDefaultCatalogIndex(): CatalogIndex {
@@ -294,7 +341,9 @@ export function getDefaultCatalogIndex(): CatalogIndex {
     cachedDefaultCatalogIndex = createCatalogIndex(
       predefinedCardsData,
       benefitUsageWays,
-      STATIC_CATALOG_UPDATED_AT
+      STATIC_CATALOG_UPDATED_AT,
+      retiredBenefitsData,
+      CATALOG_TRANSITION_MAP
     );
   }
   return cachedDefaultCatalogIndex;
@@ -304,6 +353,11 @@ export function buildCatalogSnapshotJson(options?: {
   generatedAt?: Date | string;
 }): CatalogSnapshotJson {
   validateStaticCatalog(predefinedCardsData);
+  validateRetiredBenefitsAndTransitions(
+    predefinedCardsData,
+    retiredBenefitsData,
+    CATALOG_TRANSITION_MAP
+  );
   const cards = getPublicStaticCards();
   const benefitCount = cards.reduce((sum, card) => sum + card.benefits.length, 0);
   const generatedAt =
@@ -327,5 +381,7 @@ export function buildCatalogSnapshotJson(options?: {
       ...way,
       tips: [...way.tips],
     })),
+    retiredBenefits: retiredBenefitsData.map((benefit) => ({ ...benefit })),
+    transitions: CATALOG_TRANSITION_MAP.map((transition) => ({ ...transition })),
   };
 }

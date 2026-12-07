@@ -54,7 +54,7 @@ export function validateQuarterlyBenefit(
     };
   }
   
-  if (benefit.fixedCycleDurationMonths !== null && benefit.fixedCycleDurationMonths !== 3) {
+  if (benefit.fixedCycleDurationMonths != null && benefit.fixedCycleDurationMonths !== 3) {
     return {
       isValid: false,
       error: `Q${quarter} benefit should have fixedCycleDurationMonths=3, got ${benefit.fixedCycleDurationMonths}`

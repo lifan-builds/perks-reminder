@@ -5,8 +5,13 @@ import {
   AMEX_PERIOD_KEYS,
   type AmexSourceSemantics,
 } from "./amex-catalog/catalog-registry.js";
-import type { StaticPredefinedBenefit, StaticPredefinedCard } from "./static-catalog.js";
-import { assertCatalogLifecycle } from "./lifecycle.js";
+import type {
+  CatalogTransitionEntry,
+  RetiredCatalogBenefit,
+  StaticPredefinedBenefit,
+  StaticPredefinedCard,
+} from "./static-catalog.js";
+import { assertCatalogLifecycle, isCatalogIsoDate } from "./lifecycle.js";
 
 const CATALOG_KEY_PATTERN = /^(?:card|benefit):[a-z0-9]+(?:[a-z0-9-]*)(?::[a-z0-9]+(?:[a-z0-9-]*))*$/;
 const POSITIONAL_KEY_SEGMENT_PATTERN = /^(?:benefit|card|item|row)?-?\d+$/;
@@ -93,6 +98,9 @@ export function validateStaticCatalog(
       assertCatalogKey(benefit.catalogKey, "benefit");
       if (allKeys.has(benefit.catalogKey)) throw new Error(`Duplicate catalog key: ${benefit.catalogKey}.`);
       allKeys.add(benefit.catalogKey);
+      if (benefit.replacesCatalogKey !== undefined) {
+        assertCatalogKey(benefit.replacesCatalogKey, "benefit");
+      }
       assertCatalogLifecycle(benefit.catalogKey, benefit);
       if (benefit.parentCatalogKey !== card.catalogKey) {
         throw new Error(`Catalog parent mismatch for ${benefit.catalogKey}.`);
@@ -153,7 +161,7 @@ export function validateStaticCatalog(
   if (seenRegistryProducts.size !== registryProducts.size) {
     throw new Error("AMEX registry contains products missing from the static catalog.");
   }
-  if (amexCards !== 12 || amexBenefits !== 59 || amexWritableBenefits !== 50) {
+  if (amexCards !== 21 || amexBenefits !== 123 || amexWritableBenefits !== 92) {
     throw new Error(`AMEX catalog invariant failed: ${amexCards} products, ${amexBenefits} benefits, ${amexWritableBenefits} writable.`);
   }
 
@@ -164,4 +172,79 @@ export function validateStaticCatalog(
     amexBenefits,
     amexWritableBenefits,
   };
+}
+
+export function validateRetiredBenefitsAndTransitions(
+  cards: readonly StaticPredefinedCard[],
+  retiredBenefits: readonly RetiredCatalogBenefit[],
+  transitions: readonly CatalogTransitionEntry[],
+): void {
+  const cardByKey = new Map(cards.map((card) => [card.catalogKey, card]));
+  const activeBenefitByKey = new Map<string, { card: StaticPredefinedCard; benefit: StaticPredefinedBenefit }>();
+  for (const card of cards) {
+    for (const benefit of card.benefits) {
+      activeBenefitByKey.set(benefit.catalogKey, { card, benefit });
+    }
+  }
+
+  const retiredByKey = new Map<string, RetiredCatalogBenefit>();
+  for (const retired of retiredBenefits) {
+    assertCatalogKey(retired.catalogKey, "benefit");
+    if (retiredByKey.has(retired.catalogKey)) {
+      throw new Error(`Duplicate retired benefit catalog key: ${retired.catalogKey}.`);
+    }
+    if (activeBenefitByKey.has(retired.catalogKey)) {
+      throw new Error(`Retired benefit key is still active in predefinedCardsData: ${retired.catalogKey}.`);
+    }
+    if (!isCatalogIsoDate(retired.retiredAt)) {
+      throw new Error(`Invalid retiredAt date for ${retired.catalogKey}; expected YYYY-MM-DD.`);
+    }
+    if (retired.cardCatalogKey !== retired.parentCatalogKey || !cardByKey.has(retired.cardCatalogKey)) {
+      throw new Error(`Invalid retired benefit parent card for ${retired.catalogKey}.`);
+    }
+    assertCatalogLifecycle(retired.catalogKey, retired);
+    if (retired.replacedByCatalogKey !== undefined) {
+      const active = activeBenefitByKey.get(retired.replacedByCatalogKey);
+      if (!active || active.card.catalogKey !== retired.cardCatalogKey) {
+        throw new Error(`Missing replacement benefit ${retired.replacedByCatalogKey} for ${retired.catalogKey}.`);
+      }
+      if (active.benefit.replacesCatalogKey !== retired.catalogKey) {
+        throw new Error(`Replacement benefit ${retired.replacedByCatalogKey} lacks matching replacesCatalogKey.`);
+      }
+    }
+    retiredByKey.set(retired.catalogKey, retired);
+  }
+
+  const transitionPairKeys = new Set<string>();
+  for (const transition of transitions) {
+    const retired = retiredByKey.get(transition.oldCatalogKey);
+    const active = activeBenefitByKey.get(transition.newCatalogKey);
+    if (!retired) {
+      throw new Error(`Transition oldCatalogKey not found in retiredBenefitsData: ${transition.oldCatalogKey}.`);
+    }
+    if (!active || active.card.catalogKey !== transition.cardCatalogKey) {
+      throw new Error(`Transition newCatalogKey not found on ${transition.cardCatalogKey}: ${transition.newCatalogKey}.`);
+    }
+    if (retired.replacedByCatalogKey !== transition.newCatalogKey) {
+      throw new Error(`Transition mismatch for ${transition.oldCatalogKey} -> ${transition.newCatalogKey}.`);
+    }
+    if (active.benefit.replacesCatalogKey !== transition.oldCatalogKey) {
+      throw new Error(`Active benefit ${transition.newCatalogKey} replacesCatalogKey mismatch.`);
+    }
+    if (!transition.reason.trim()) {
+      throw new Error(`Transition missing reason for ${transition.oldCatalogKey}.`);
+    }
+    transitionPairKeys.add(`${transition.oldCatalogKey}->${transition.newCatalogKey}`);
+  }
+
+  for (const retired of retiredBenefits) {
+    if (retired.replacedByCatalogKey && !transitionPairKeys.has(`${retired.catalogKey}->${retired.replacedByCatalogKey}`)) {
+      throw new Error(`Retired benefit ${retired.catalogKey} replacement missing from CATALOG_TRANSITION_MAP.`);
+    }
+  }
+  for (const { benefit } of activeBenefitByKey.values()) {
+    if (benefit.replacesCatalogKey && !transitionPairKeys.has(`${benefit.replacesCatalogKey}->${benefit.catalogKey}`)) {
+      throw new Error(`Active benefit ${benefit.catalogKey} replacesCatalogKey missing from CATALOG_TRANSITION_MAP.`);
+    }
+  }
 }

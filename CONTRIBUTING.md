@@ -4,7 +4,7 @@ Card catalog updates, benefit usage guides, bug fixes, MCP/CLI improvements, and
 
 ## Updating the Credit Card & Benefit Catalog
 
-The canonical catalog lives in `packages/core/src/catalog/static-catalog.ts` (45 U.S. cards, 166 credits, and 34 usage guides in `packages/core/src/catalog/benefit-usage-ways.ts`).
+The canonical catalog lives in `packages/core/src/catalog/static-catalog.ts` (88 U.S. cards, 376 credits, and 44 usage guides).
 
 When updating or adding cards and benefits:
 

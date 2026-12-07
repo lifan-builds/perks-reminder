@@ -31,6 +31,7 @@ export interface AuditMeta {
   toolName: string;
   summary?: string;
   idempotencyKey?: string;
+  requestHash?: string;
 }
 
 export interface WalletState {
@@ -54,6 +55,7 @@ export interface CreateCardInput {
   playerLabel?: string | null;
   annualFeeAmount?: number | null;
   annualFeeDueDate?: string | null;
+  syncKey?: string;
 }
 
 export interface AppendCardEventInput {
@@ -92,6 +94,7 @@ export interface CreateCustomBenefitInput {
   fixedCycleStartMonth?: number | null;
   fixedCycleDurationMonths?: number | null;
   occurrencesInCycle?: number;
+  syncKey?: string;
 }
 
 export interface BenefitUsageWrite {
@@ -155,6 +158,19 @@ export interface RunAtomicBatchResult<T> {
   mutated: boolean;
 }
 
+export interface RepoMutationOptions {
+  expectedRevision?: number;
+  now?: Date;
+}
+
+export interface UpdateCardRepoOptions extends RepoMutationOptions {
+  catalog?: CatalogIndex;
+}
+
+export interface UndoAuditRepoOptions extends RepoMutationOptions {
+  force?: boolean;
+}
+
 /**
  * Storage-agnostic repository contract implemented identically by:
  * - `InMemoryLedgerRepository` (`@perks-reminder/core` reference/tests)
@@ -164,34 +180,49 @@ export interface RunAtomicBatchResult<T> {
 export interface LedgerRepository {
   getRevision(): Promise<number>;
 
+  findIdempotentReplay?(
+    operation: string,
+    idempotencyKey: string
+  ): Promise<{
+    auditId: string;
+    revision: number;
+    replayPayload: unknown;
+    requestHash?: string;
+  } | null>;
+
   ensureCyclesMaterialized(now: Date, catalog: CatalogIndex): Promise<{ inserted: number }>;
 
   loadWalletState(now: Date): Promise<WalletState>;
 
   createCards(
     items: CreateCardInput[],
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ cards: CardRecord[]; auditId: string; revision: number }>;
 
   updateCard(
     cardId: string,
     patch: UpdateCardInput,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: UpdateCardRepoOptions
   ): Promise<{ card: CardRecord; auditId: string; revision: number }>;
 
   deleteCard(
     cardId: string,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ deletedCardId: string; auditId: string; revision: number }>;
 
   createCustomBenefit(
     input: CreateCustomBenefitInput,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ benefit: CustomBenefitRecord; auditId: string; revision: number }>;
 
   deleteCustomBenefit(
     benefitId: string,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ deletedBenefitId: string; auditId: string; revision: number }>;
 
   applyBenefitUsageUpdates(
@@ -214,7 +245,8 @@ export interface LedgerRepository {
     mode: BenefitTrackingMode,
     now: Date,
     audit: AuditMeta,
-    catalog?: CatalogIndex
+    catalog?: CatalogIndex,
+    opts?: { expectedRevision?: number }
   ): Promise<{
     trackingPreference: TrackingPreferenceRecord;
     updatedOpenStatus: BenefitStatusRecord | null;
@@ -226,6 +258,7 @@ export interface LedgerRepository {
   applyReconciledClaims(
     claims: ReconcileClaimSelection[],
     opts: {
+      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -240,14 +273,19 @@ export interface LedgerRepository {
 
   listAuditLog(limit: number): Promise<AuditLogEntry[]>;
 
-  undoAuditEntry(auditId: string, audit: AuditMeta): Promise<UndoAuditResult>;
+  undoAuditEntry(
+    auditId: string,
+    audit: AuditMeta,
+    opts?: UndoAuditRepoOptions
+  ): Promise<UndoAuditResult>;
 
   exportLedgerV2(): Promise<LedgerDocumentV2>;
 
   importLedgerV2(
     doc: LedgerDocumentV2,
     mode: ImportLedgerMode,
-    audit?: AuditMeta
+    audit?: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<ImportLedgerResult>;
 
   /**

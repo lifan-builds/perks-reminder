@@ -4,11 +4,11 @@
 import { z } from 'zod';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import type { StaticPredefinedCard } from '../catalog/static-catalog.js';
+import { applyBenefitUsageMutation } from '../cycles/benefit-status-transitions.js';
 import {
   buildBenefitTrackingModeMap,
   resolveBenefitTrackingMode,
 } from '../cycles/benefit-tracking-modes.js';
-import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
 import { validateCardDigits } from '../cycles/cardDisplayUtils.js';
 import { matchesPlayerFilter, normalizePlayerLabel } from '../cycles/household-players.js';
 import { InMemoryLedgerRepository } from '../repository/in-memory-repository.js';
@@ -44,6 +44,7 @@ import {
   filterMatchingCards,
   normalizeQuery,
   resolveBenefitStatusSelector,
+  resolveCatalogCardToken,
   resolveTrackingTargetSelector,
   toAmbiguousCardCandidate,
   type EnrichedCardRecord,
@@ -63,6 +64,13 @@ export const IngestBenefitItemSchema = z.object({
     .string()
     .optional()
     .describe('Immutable catalog benefit key (benefit:...).'),
+  occurrenceIndex: z
+    .number()
+    .int()
+    .min(0)
+    .max(11)
+    .optional()
+    .describe('Optional 0-based occurrence index when a benefit has multiple slots per cycle.'),
   status: IngestBenefitStatusValueSchema.optional().describe(
     'Direct cycle status: "completed", "unused", or "not_usable" (works for both monetary and non-monetary perks).'
   ),
@@ -298,15 +306,6 @@ function roundUsd(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function normalizeToken(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function validateOptionalIsoDate(
   value: string | undefined,
   field: string
@@ -322,6 +321,48 @@ function validateOptionalIsoDate(
     );
   }
   return parsed.data;
+}
+
+/**
+ * H8: Extract embedded 4- or 5-digit card numbers without mistaking bare calendar years
+ * (`"CSR 2026"`) for card digits. Accepts explicit markers (`••1008`, `ending in 1008`,
+ * `x1008`, `*1008`, `#1008` excluded for copy syntax) or trailing 5-digit / non-year 4-digit suffixes.
+ */
+function extractEmbeddedCardDigits(rawCard: string | null): {
+  digits: string | null;
+  stripped: string | null;
+} {
+  if (!rawCard) return { digits: null, stripped: null };
+  const trimmed = rawCard.trim();
+  if (/^\d{4,5}$/.test(trimmed) || /#\d+\b/.test(trimmed)) {
+    return { digits: null, stripped: null };
+  }
+
+  const explicitMatch = trimmed.match(
+    /(?:^|\s)(?:ending(?:\s+in)?\s+|•+|[*x])(\d{4,5})(?=$|\s)/i
+  );
+  if (explicitMatch && explicitMatch[1]) {
+    const stripped = trimmed
+      .replace(explicitMatch[0], ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { digits: explicitMatch[1], stripped: stripped || null };
+  }
+
+  const bareTrailingMatch = trimmed.match(/(?:^|\s)(\d{4,5})(?=$|\s)/);
+  if (bareTrailingMatch && bareTrailingMatch[1]) {
+    const candidate = bareTrailingMatch[1];
+    const isLikelyCalendarYear = candidate.length === 4 && /^(?:19|20)\d{2}$/.test(candidate);
+    if (!isLikelyCalendarYear) {
+      const stripped = trimmed
+        .replace(bareTrailingMatch[0], ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return { digits: candidate, stripped: stripped || null };
+    }
+  }
+
+  return { digits: null, stripped: null };
 }
 
 function resolveCatalogCardForIngest(
@@ -342,68 +383,28 @@ function resolveCatalogCardForIngest(
     return { kind: 'none' };
   }
 
-  const byKey = catalog.getCardByKey(rawCard);
-  if (byKey) {
-    return { kind: 'matched', card: byKey };
+  const direct = resolveCatalogCardToken(rawCard, catalog);
+  if (direct.kind === 'matched') {
+    return { kind: 'matched', card: direct.card };
   }
 
-  const byName = catalog.getCardByName(rawCard);
-  if (byName) {
-    return { kind: 'matched', card: byName };
-  }
-
-  const bulkCatalog = catalog.cards.map((c) => ({
-    id: c.catalogKey,
-    name: c.name,
-    issuer: c.issuer,
-  }));
-
-  const tryBulkResolve = (query: string): CatalogCardResolution | null => {
-    const parsed = parseBulkCardInput(query, bulkCatalog);
-    if (parsed.length !== 1) return null;
-    const item = parsed[0];
-    const normInput = normalizeToken(item.input);
-    const isExactName =
-      item.matchedCard !== null && normalizeToken(item.matchedCard.name) === normInput;
-    const tiedSubstringCandidates =
-      !isExactName && item.candidates.length > 1
-        ? item.candidates.filter((c) => normalizeToken(c.name).includes(normInput))
-        : [];
-    const isAmbiguous = !item.matchedCard || tiedSubstringCandidates.length > 1;
-
-    if (!isAmbiguous && item.matchedCard) {
-      const card = catalog.getCardByKey(item.matchedCard.id);
-      if (card) return { kind: 'matched', card };
+  // H8: Try stripped embedded card digits ("Amex Plat 10001", "plat ••1008") before falling back.
+  const embedded = extractEmbeddedCardDigits(rawCard);
+  if (embedded.stripped && embedded.stripped !== rawCard.trim()) {
+    const stripped = resolveCatalogCardToken(embedded.stripped, catalog);
+    if (stripped.kind === 'matched') {
+      return { kind: 'matched', card: stripped.card };
     }
-
-    if (item.candidates.length > 0) {
-      const list = tiedSubstringCandidates.length > 1 ? tiedSubstringCandidates : item.candidates;
-      const cards = list
-        .map((c) => catalog.getCardByKey(c.id))
-        .filter((c): c is StaticPredefinedCard => Boolean(c));
-      if (cards.length > 0) {
-        return { kind: 'ambiguous', candidates: cards };
-      }
+    if (stripped.kind === 'ambiguous') {
+      return { kind: 'ambiguous', candidates: stripped.candidates };
     }
-
-    return null;
-  };
-
-  const direct = tryBulkResolve(rawCard);
-  if (direct) return direct;
-
-  // Handle inputs like "Amex Plat 10001" or "Amex Plat ••1008" where digits were appended
-  const strippedDigits = rawCard
-    .replace(/(?:^|\s)•*\d{4,5}(?=$|\s)/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (strippedDigits && strippedDigits !== rawCard) {
-    const strippedMatch = tryBulkResolve(strippedDigits);
-    if (strippedMatch) return strippedMatch;
   }
 
-  const suggestions = catalog.listCards({ query: rawCard }).slice(0, 5);
-  return { kind: 'unresolved', suggestions };
+  if (direct.kind === 'ambiguous') {
+    return { kind: 'ambiguous', candidates: direct.candidates };
+  }
+
+  return { kind: 'unresolved', suggestions: direct.suggestions };
 }
 
 function suggestCardBenefits(
@@ -460,7 +461,12 @@ function narrowByPlayerIfHelpful(
 
 function computeIngestBenefitWrite(
   statusId: string,
-  currentUsedAmount: number,
+  currentState: {
+    usedAmount: number;
+    isCompleted: boolean;
+    claimSource: 'USER' | 'AUTO' | null;
+  },
+  trackingMode: BenefitTrackingMode,
   maxAmount: number | null,
   item: IngestBenefitItem,
   now: Date
@@ -471,76 +477,44 @@ function computeIngestBenefitWrite(
       'Cannot combine status "unused" with a positive usedAmount.'
     );
   }
-
-  const rawMax = maxAmount !== null && Number.isFinite(maxAmount) && maxAmount > 0 ? maxAmount : 0;
-  const hasMonetaryMax = rawMax > 0;
-
-  if (item.status === 'unused') {
-    return {
-      benefitStatusId: statusId,
-      usedAmount: 0,
-      isCompleted: false,
-      completedAt: null,
-      isNotUsable: false,
-      claimSource: 'USER',
-    };
+  if (item.status === undefined && item.usedAmount === undefined) {
+    throw new PerksCoreError(
+      PerksErrorCode.VALIDATION_ERROR,
+      'Provide status, usedAmount, or trackingMode for each benefit entry.'
+    );
   }
 
-  if (item.status === 'not_usable') {
-    const usedAmount =
-      item.usedAmount !== undefined
-        ? roundUsd(hasMonetaryMax ? Math.min(item.usedAmount, rawMax) : item.usedAmount)
-        : roundUsd(Math.max(0, currentUsedAmount));
-    return {
-      benefitStatusId: statusId,
-      usedAmount,
-      isCompleted: false,
-      completedAt: null,
-      isNotUsable: true,
-      claimSource: 'USER',
-    };
-  }
+  const mappedStatus =
+    item.status === 'unused'
+      ? 'open'
+      : item.status === 'not_usable'
+        ? 'not_usable'
+        : item.status === 'completed'
+          ? 'completed'
+          : undefined;
 
-  if (item.status === 'completed') {
-    const usedAmount = hasMonetaryMax
-      ? roundUsd(rawMax)
-      : item.usedAmount !== undefined
-        ? roundUsd(item.usedAmount)
-        : roundUsd(Math.max(0, currentUsedAmount));
-    return {
-      benefitStatusId: statusId,
-      usedAmount,
-      isCompleted: true,
-      completedAt: now.toISOString(),
-      isNotUsable: false,
-      claimSource: 'USER',
-    };
-  }
-
-  if (item.usedAmount !== undefined) {
-    if (!Number.isFinite(item.usedAmount) || item.usedAmount < 0) {
-      throw new PerksCoreError(
-        PerksErrorCode.VALIDATION_ERROR,
-        'usedAmount must be a finite number >= 0.'
-      );
-    }
-    const clamped = hasMonetaryMax ? Math.min(item.usedAmount, rawMax) : item.usedAmount;
-    const rounded = roundUsd(clamped);
-    const isCompleted = hasMonetaryMax && rounded >= rawMax - 0.005;
-    return {
-      benefitStatusId: statusId,
-      usedAmount: rounded,
-      isCompleted,
-      completedAt: isCompleted ? now.toISOString() : null,
-      isNotUsable: false,
-      claimSource: 'USER',
-    };
-  }
-
-  throw new PerksCoreError(
-    PerksErrorCode.VALIDATION_ERROR,
-    'Provide status, usedAmount, or trackingMode for each benefit entry.'
+  const mutation = applyBenefitUsageMutation(
+    {
+      usedAmount: currentState.usedAmount,
+      isCompleted: currentState.isCompleted,
+      maxAmount,
+      trackingMode,
+    },
+    {
+      ...(mappedStatus !== undefined ? { status: mappedStatus } : {}),
+      ...(item.usedAmount !== undefined ? { usedAmount: item.usedAmount } : {}),
+    },
+    now
   );
+
+  return {
+    benefitStatusId: statusId,
+    usedAmount: mutation.usedAmount,
+    isCompleted: mutation.isCompleted,
+    completedAt: mutation.completedAt ? mutation.completedAt.toISOString() : null,
+    isNotUsable: mutation.isNotUsable,
+    claimSource: mutation.claimSource,
+  };
 }
 
 interface PendingCreatedCard {
@@ -732,6 +706,8 @@ export async function ingestBenefitStatus(
           cardId: targetCard?.id,
           benefitCatalogKey: explicitBenefitKey,
           benefitQuery: rawBenefitQuery,
+          occurrenceIndex: bItem.occurrenceIndex,
+          preferClaimed: bItem.status === 'unused',
         };
 
         // 1. Apply trackingMode first (so subsequent usage edits override AUTO_CLAIM cleanly)
@@ -840,9 +816,28 @@ export async function ingestBenefitStatus(
             throw error;
           }
 
+          const latestTrackingMap = buildBenefitTrackingModeMap(
+            state.trackingPreferences.map((pref) => ({
+              creditCardId: pref.creditCardId,
+              benefitCatalogKey: pref.benefitCatalogKey,
+              customBenefitId: pref.customBenefitId,
+              mode: pref.mode,
+            }))
+          );
+          const resolvedTrackingMode = resolveBenefitTrackingMode(latestTrackingMap, {
+            creditCardId: resolved.status.creditCardId,
+            benefitCatalogKey: resolved.status.benefitCatalogKey,
+            customBenefitId: resolved.status.customBenefitId,
+          });
+
           const write = computeIngestBenefitWrite(
             resolved.status.id,
-            resolved.status.usedAmount,
+            {
+              usedAmount: resolved.status.usedAmount,
+              isCompleted: resolved.status.isCompleted,
+              claimSource: resolved.status.claimSource,
+            },
+            resolvedTrackingMode,
             resolved.maxAmount,
             bItem,
             now
@@ -900,6 +895,9 @@ export async function ingestBenefitStatus(
       const normDigits = item.lastFourDigits?.trim() || null;
       const normPlayer = normalizePlayerLabel(item.playerLabel);
       const normOpenedDate = validateOptionalIsoDate(item.openedDate, 'openedDate');
+      const embeddedDigits =
+        !explicitCardId && !normDigits ? extractEmbeddedCardDigits(rawCard).digits : null;
+      const effectiveDigits = normDigits ?? embeddedDigits;
       const cardQueryLabel =
         rawCard ?? rawCatalogKey ?? normNickname ?? normDigits ?? explicitCardId ?? 'card';
 
@@ -972,19 +970,10 @@ export async function ingestBenefitStatus(
                 ? catalogRes.suggestions.map((c) => ({ key: c.catalogKey, label: c.name }))
                 : [];
 
-        // 3. Smart existing wallet matching
+        // 3. Smart existing wallet matching (explicit/embedded `effectiveDigits` computed above)
         let ambiguousCandidates: EnrichedCardRecord[] | null = null;
         let skipCreationBecauseDigitsOnly = false;
         let skipCopyFallback = false;
-
-        // If digits were embedded in `card` (e.g. "Amex Plat 10001" or "plat ••1008")
-        // rather than passed via `lastFourDigits`, honor them during matching so we never
-        // falsely merge into a different physical copy.
-        const embeddedDigits =
-          !normDigits && rawCard && !/^\d{4,5}$/.test(rawCard) && !/#\d+\b/.test(rawCard)
-            ? (rawCard.match(/(?:^|\s|•)(\d{4,5})(?=$|\s)/)?.[1] ?? null)
-            : null;
-        const effectiveDigits = normDigits ?? embeddedDigits;
 
         if (effectiveDigits) {
           let digitMatches = activeCards.filter((c) =>
@@ -1035,6 +1024,23 @@ export async function ingestBenefitStatus(
               resolvedCard = nickMatches[0];
             } else if (nickMatches.length > 1) {
               ambiguousCandidates = nickMatches;
+            }
+          } else if (resolvedCatalogCard) {
+            // H8: If digits had 0 matches, check existing digitless active cards of the same catalog card
+            // so we enrich an existing card instead of silently creating a duplicate.
+            let digitlessMatches = activeCards.filter(
+              (c) => c.cardCatalogKey === resolvedCatalogCard.catalogKey && !c.lastFourDigits
+            );
+            if (normPlayer) {
+              digitlessMatches = narrowByPlayerIfHelpful(
+                digitlessMatches.filter((c) => matchesPlayerOrUnlabeled(c, normPlayer)),
+                normPlayer
+              );
+            }
+            if (digitlessMatches.length === 1) {
+              resolvedCard = digitlessMatches[0];
+            } else if (digitlessMatches.length > 1) {
+              ambiguousCandidates = digitlessMatches;
             }
           }
         } else if (normNickname) {
@@ -1266,15 +1272,15 @@ export async function ingestBenefitStatus(
         const patch: UpdateCardInput = {};
         let hasPatch = false;
 
-        if (normDigits && normDigits !== resolvedCard.lastFourDigits) {
-          const check = validateCardDigits(normDigits, resolvedCard.issuer);
+        if (effectiveDigits && effectiveDigits !== resolvedCard.lastFourDigits) {
+          const check = validateCardDigits(effectiveDigits, resolvedCard.issuer);
           if (!check.valid) {
             throw new PerksCoreError(
               PerksErrorCode.VALIDATION_ERROR,
               `${resolvedCard.name}: ${check.error ?? 'Invalid lastFourDigits.'}`
             );
           }
-          patch.lastFourDigits = normDigits;
+          patch.lastFourDigits = effectiveDigits;
           hasPatch = true;
         }
         if (normNickname && normNickname !== resolvedCard.nickname) {
@@ -1487,14 +1493,32 @@ export async function ingestBenefitStatus(
     };
   };
 
+  const effectiveIdempotencyKey = input.idempotencyKey ?? audit.idempotencyKey;
+  if (!dryRun && effectiveIdempotencyKey && typeof repo.findIdempotentReplay === 'function') {
+    const prior = await repo.findIdempotentReplay(audit.toolName, effectiveIdempotencyKey);
+    if (prior && prior.replayPayload && typeof prior.replayPayload === 'object') {
+      return {
+        applied: true,
+        replayed: true,
+        auditId: prior.auditId,
+        revision: prior.revision,
+        ...(prior.replayPayload as IngestReceiptBody),
+      };
+    }
+  }
+
   const batchOpts: RunAtomicBatchOptions = {
     expectedRevision: input.expectedRevision,
-    idempotencyKey: input.idempotencyKey ?? audit.idempotencyKey,
+    idempotencyKey: effectiveIdempotencyKey,
     dryRun,
     audit,
     now,
     catalog,
   };
+
+  if (!dryRun) {
+    await repo.ensureCyclesMaterialized(now, catalog);
+  }
 
   let batchResult: RunAtomicBatchResult<IngestReceiptBody>;
   if (typeof repo.runAtomicBatch === 'function') {
@@ -1511,7 +1535,10 @@ export async function ingestBenefitStatus(
     if (!dryRun && batchResult.mutated && !batchResult.replayed) {
       const nextDoc = await fallbackRepo.exportLedgerV2();
       nextDoc.revision = baseDoc.revision;
-      const imported = await repo.importLedgerV2(nextDoc, 'replace');
+      const imported = await repo.importLedgerV2(nextDoc, 'replace', undefined, {
+        expectedRevision: baseDoc.revision,
+        now,
+      });
       batchResult = {
         ...batchResult,
         revision: imported.revision,

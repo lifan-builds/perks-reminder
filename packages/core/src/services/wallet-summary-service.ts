@@ -3,12 +3,18 @@
 
 import { inferBenefitUsageWaySlug } from '../catalog/benefit-usage-matching.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
-import type { CatalogScheduledChange } from '../catalog/lifecycle.js';
+import {
+  catalogDay,
+  catalogLifecycleState,
+  type CatalogScheduledChange,
+} from '../catalog/lifecycle.js';
 import {
   buildBenefitTrackingModeMap,
   resolveBenefitTrackingMode,
   type BenefitTrackingMode,
 } from '../cycles/benefit-tracking-modes.js';
+import { fromCents, toCents } from '../cycles/benefit-status-transitions.js';
+import { endOfUtcDay } from '../cycles/dateUtils.js';
 import {
   matchesPlayerFilter,
   summarizeHouseholdPlayers,
@@ -17,6 +23,7 @@ import {
 import { computeSafeByDateForCycleEnd } from '../ics/expiring-ics.js';
 import { daysUntil, DEFAULT_POSTING_BUFFER_DAYS } from '../ics/year-end-rescue.js';
 import type { LedgerRepository } from '../repository/types.js';
+import type { BenefitStatusRecord, StatementClaimRecord } from '../repository/ledger-schema.js';
 import {
   BenefitCycleAlignment,
   BenefitFrequency,
@@ -128,6 +135,52 @@ function roundUsd(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * Computes single-year YTD claimed USD for one status record (C7):
+ * - Single-calendar-year cycles count in that year.
+ * - Multi-year (48/54m), ONE_TIME, and cross-year CARD_ANNIVERSARY cycles
+ *   attribute value to `completedAt`'s year, `statementClaims` posted year,
+ *   or fallback to `cycleStartDate`'s year — never counting once per overlapping year.
+ */
+function computeYtdClaimedForStatus(
+  status: BenefitStatusRecord,
+  effectiveClaimed: number,
+  effectiveEndMs: number,
+  currentYear: number,
+  claimsByStatusId: ReadonlyMap<string, readonly StatementClaimRecord[]>
+): number {
+  const startMs = Date.parse(status.cycleStartDate);
+  const startYear = new Date(startMs).getUTCFullYear();
+  const endYear = new Date(effectiveEndMs).getUTCFullYear();
+
+  if (startYear === endYear) {
+    return startYear === currentYear ? effectiveClaimed : 0;
+  }
+
+  if (status.completedAt) {
+    const completedMs = Date.parse(status.completedAt);
+    if (!Number.isNaN(completedMs)) {
+      return new Date(completedMs).getUTCFullYear() === currentYear ? effectiveClaimed : 0;
+    }
+  }
+
+  const claims = claimsByStatusId.get(status.id);
+  if (claims && claims.length > 0) {
+    let claimCentsInYear = 0;
+    for (const claim of claims) {
+      const claimYear = claim.postedDate
+        ? Number.parseInt(claim.postedDate.slice(0, 4), 10)
+        : new Date(Date.parse(claim.createdAt)).getUTCFullYear();
+      if (claimYear === currentYear) {
+        claimCentsInYear += toCents(claim.amount);
+      }
+    }
+    return fromCents(Math.min(toCents(effectiveClaimed), claimCentsInYear));
+  }
+
+  return startYear === currentYear ? effectiveClaimed : 0;
+}
+
 export async function getWalletSummary(
   repo: LedgerRepository,
   catalog: CatalogIndex,
@@ -181,6 +234,13 @@ export async function getWalletSummary(
   const enrichedCards = enrichCardsWithDisplayNames(state.cards);
   const cardById = new Map<string, EnrichedCardRecord>(enrichedCards.map((c) => [c.id, c]));
   const customById = new Map(state.customBenefits.map((b) => [b.id, b]));
+  const claimsByStatusId = new Map<string, StatementClaimRecord[]>();
+  for (const claim of state.statementClaims) {
+    const arr = claimsByStatusId.get(claim.benefitStatusId) ?? [];
+    arr.push(claim);
+    claimsByStatusId.set(claim.benefitStatusId, arr);
+  }
+
   const trackingModeMap = buildBenefitTrackingModeMap(
     state.trackingPreferences.map((pref) => ({
       creditCardId: pref.creditCardId,
@@ -201,9 +261,11 @@ export async function getWalletSummary(
   });
   const scopedCardIds = new Set(scopedCards.map((c) => c.id));
 
+  const today = catalogDay(now);
+  const currentYear = now.getUTCFullYear();
   const nowMs = now.getTime();
-  const yearStartMs = Date.UTC(now.getUTCFullYear(), 0, 1, 0, 0, 0, 0);
-  const yearEndMs = Date.UTC(now.getUTCFullYear(), 11, 31, 23, 59, 59, 999);
+  const yearStartMs = Date.UTC(currentYear, 0, 1, 0, 0, 0, 0);
+  const yearEndMs = Date.UTC(currentYear, 11, 31, 23, 59, 59, 999);
   const activeItems: WalletSummaryBenefitStatus[] = [];
   const ytdClaimedByKey = new Map<string, number>();
 
@@ -214,40 +276,79 @@ export async function getWalletSummary(
       continue;
     }
 
-    const isActiveNow = nowMs >= startMs && nowMs <= endMs;
-    const overlapsCurrentYear = startMs <= yearEndMs && endMs >= yearStartMs;
-    if (!isActiveNow && !overlapsCurrentYear) {
-      continue;
-    }
-
     const card = status.creditCardId ? (cardById.get(status.creditCardId) ?? null) : null;
     if (input.cardId && status.creditCardId !== input.cardId) continue;
     if (input.playerLabel) {
       if (!card || !scopedCardIds.has(card.id)) continue;
     }
 
+    const cardIsActive = !card || card.lifecycleStatus === CardLifecycleStatus.ACTIVE;
+
     let description = '';
     let category = '';
     let frequency: BenefitFrequency = BenefitFrequency.YEARLY;
     let maxAmount = 0;
     let sunsetAfter: string | undefined;
+    let effectiveFrom: string | undefined;
     let upcomingChanges: readonly CatalogScheduledChange[] | undefined;
     let usageWaySlug: string | null = null;
     let usageGuide: { slug: string; title: string } | null = null;
+    let upperBoundDay: string | null = null;
+    let lifecycleBlockedOnRead = false;
 
     if (status.benefitCatalogKey) {
       const lookup = catalog.getUsageWayForBenefit(status.benefitCatalogKey);
-      if (!lookup) continue;
-      description = lookup.benefit.description;
-      category = lookup.benefit.category;
-      frequency = lookup.benefit.frequency;
-      maxAmount = Math.max(0, lookup.benefit.maxAmount ?? 0);
-      sunsetAfter = lookup.benefit.sunsetAfter;
-      upcomingChanges = lookup.benefit.upcomingChanges;
-      usageWaySlug = lookup.usageWay?.slug ?? lookup.usageWaySlug;
-      usageGuide = lookup.usageWay
-        ? { slug: lookup.usageWay.slug, title: lookup.usageWay.title }
-        : null;
+      if (lookup) {
+        description = lookup.benefit.description;
+        category = lookup.benefit.category;
+        frequency = lookup.benefit.frequency;
+        maxAmount = Math.max(0, lookup.benefit.maxAmount ?? 0);
+        sunsetAfter = lookup.benefit.sunsetAfter;
+        effectiveFrom = lookup.benefit.effectiveFrom;
+        upcomingChanges = lookup.benefit.upcomingChanges;
+        usageWaySlug = lookup.usageWay?.slug ?? lookup.usageWaySlug;
+        usageGuide = lookup.usageWay
+          ? { slug: lookup.usageWay.slug, title: lookup.usageWay.title }
+          : null;
+
+        const catalogCard = catalog.getCardByKey(lookup.card.catalogKey);
+        const cardState = catalogCard ? catalogLifecycleState(catalogCard, today) : 'active';
+        const benState = catalogLifecycleState(lookup.benefit, today);
+        if (cardState !== 'active' || benState !== 'active') {
+          lifecycleBlockedOnRead = true;
+        }
+        const bounds = [lookup.benefit.sunsetAfter, catalogCard?.sunsetAfter].filter(
+          (x): x is string => Boolean(x)
+        );
+        if (bounds.length > 0) {
+          upperBoundDay = bounds.sort()[0];
+        }
+      } else {
+        const retiredLookup = catalog.getUsageWayForBenefit(status.benefitCatalogKey, {
+          includeRetired: true,
+        });
+        const retiredBenefit = retiredLookup?.benefit ?? catalog.getRetiredBenefitByKey(status.benefitCatalogKey);
+        if (retiredBenefit) {
+          description = retiredBenefit.description;
+          category = retiredBenefit.category;
+          frequency = retiredBenefit.frequency;
+          maxAmount = Math.max(0, retiredBenefit.maxAmount ?? 0);
+          sunsetAfter = retiredBenefit.sunsetAfter;
+          upcomingChanges = retiredBenefit.upcomingChanges;
+          usageWaySlug = retiredLookup?.usageWay?.slug ?? retiredLookup?.usageWaySlug ?? null;
+          usageGuide = retiredLookup?.usageWay
+            ? { slug: retiredLookup.usageWay.slug, title: retiredLookup.usageWay.title }
+            : null;
+        } else if (status.isCompleted || status.usedAmount > 0) {
+          description = status.benefitCatalogKey;
+          category = 'Retired';
+          frequency = BenefitFrequency.YEARLY;
+          maxAmount = Math.max(0, status.usedAmount);
+        } else {
+          continue;
+        }
+        lifecycleBlockedOnRead = true;
+      }
     } else if (status.customBenefitId) {
       const custom = customById.get(status.customBenefitId);
       if (!custom) continue;
@@ -255,6 +356,14 @@ export async function getWalletSummary(
       category = custom.category;
       frequency = custom.frequency;
       maxAmount = Math.max(0, custom.maxAmount ?? 0);
+      sunsetAfter = custom.endDate ?? undefined;
+      effectiveFrom = custom.startDate;
+      if (today < custom.startDate || (custom.endDate && today > custom.endDate)) {
+        lifecycleBlockedOnRead = true;
+      }
+      if (custom.endDate) {
+        upperBoundDay = custom.endDate;
+      }
       const slug = inferBenefitUsageWaySlug({
         category: custom.category,
         description: custom.description,
@@ -267,6 +376,32 @@ export async function getWalletSummary(
       continue;
     }
 
+    // Clamp cycleEndDate on read to sunsetAfter / custom.endDate (H1)
+    let effectiveEndMs = endMs;
+    let effectiveCycleEndIso = status.cycleEndDate;
+    if (upperBoundDay) {
+      const upperEndMs = endOfUtcDay(upperBoundDay).getTime();
+      if (upperEndMs < effectiveEndMs) {
+        effectiveEndMs = upperEndMs;
+        effectiveCycleEndIso = new Date(upperEndMs).toISOString();
+      }
+    }
+    const cycleStartDay = status.cycleStartDate.slice(0, 10);
+    if (upperBoundDay && cycleStartDay > upperBoundDay) {
+      lifecycleBlockedOnRead = true;
+    }
+
+    const overlapsCurrentYear = startMs <= yearEndMs && effectiveEndMs >= yearStartMs;
+    const isActiveNow =
+      !lifecycleBlockedOnRead &&
+      nowMs >= startMs &&
+      nowMs <= effectiveEndMs &&
+      effectiveEndMs > startMs;
+
+    if (!isActiveNow && !overlapsCurrentYear) {
+      continue;
+    }
+
     const trackingMode = resolveBenefitTrackingMode(trackingModeMap, {
       creditCardId: status.creditCardId,
       benefitCatalogKey: status.benefitCatalogKey,
@@ -275,34 +410,50 @@ export async function getWalletSummary(
 
     const usedAmount = roundUsd(Math.max(0, status.usedAmount));
 
-    // Accumulate year-to-date claimed value across all cycles overlapping the
-    // current calendar year (matching Web Dashboard "Claimed this year" / Net ROI),
-    // excluding IGNORE benefits and not-usable rows.
-    if (overlapsCurrentYear && trackingMode !== 'IGNORE' && !status.isNotUsable) {
+    // C7 + M2: Count YTD claimed ROI (preserving partial usedAmount > 0 on markNotUsable,
+    // closed cards, retired benefits, and attributing multi-year cycles to ONE year only).
+    if (overlapsCurrentYear && trackingMode !== 'IGNORE') {
       const effectiveClaimed =
-        status.isCompleted && usedAmount === 0 ? maxAmount : usedAmount;
+        !status.isNotUsable && status.isCompleted && usedAmount === 0
+          ? maxAmount
+          : usedAmount;
       if (effectiveClaimed > 0) {
-        const ytdKey = `${status.creditCardId ?? 'standalone'}|${status.benefitCatalogKey ?? status.customBenefitId}|${status.cycleStartDate.slice(0, 10)}|${status.occurrenceIndex}`;
-        const prev = ytdClaimedByKey.get(ytdKey) ?? 0;
-        if (effectiveClaimed > prev) {
-          ytdClaimedByKey.set(ytdKey, effectiveClaimed);
+        const ytdValue = computeYtdClaimedForStatus(
+          status,
+          effectiveClaimed,
+          effectiveEndMs,
+          currentYear,
+          claimsByStatusId
+        );
+        if (ytdValue > 0) {
+          const ytdKey = `${status.creditCardId ?? 'standalone'}|${status.benefitCatalogKey ?? status.customBenefitId}|${status.cycleStartDate.slice(0, 10)}|${status.occurrenceIndex}`;
+          const prev = ytdClaimedByKey.get(ytdKey) ?? 0;
+          if (ytdValue > prev) {
+            ytdClaimedByKey.set(ytdKey, ytdValue);
+          }
         }
       }
     }
 
-    if (!isActiveNow) {
+    // For CLOSED / PRODUCT_CHANGED cards or expired offers, suppress uncompleted open items while keeping claimed items visible in completed/all.
+    const hasClaimOrArchive = status.isCompleted || usedAmount > 0 || status.isNotUsable;
+    if (!isActiveNow && !(hasClaimOrArchive && statusFilter !== 'open' && overlapsCurrentYear)) {
+      continue;
+    }
+    if (!cardIsActive && !hasClaimOrArchive) {
       continue;
     }
 
     const remainingAmount =
-      status.isCompleted || status.isNotUsable
+      !cardIsActive || status.isCompleted || status.isNotUsable || lifecycleBlockedOnRead
         ? 0
         : roundUsd(Math.max(0, maxAmount - usedAmount));
 
     const { safeByDate, bufferDays, slowPosting, cycleEndDay } = computeSafeByDateForCycleEnd(
-      status.cycleEndDate,
+      effectiveCycleEndIso,
       { description, usageGuide },
-      DEFAULT_POSTING_BUFFER_DAYS
+      DEFAULT_POSTING_BUFFER_DAYS,
+      { now, cycleStartIso: status.cycleStartDate }
     );
     const daysUntilCycleEnd = daysUntil(now, cycleEndDay);
 
@@ -328,7 +479,7 @@ export async function getWalletSummary(
       claimSource: status.claimSource,
       trackingMode,
       cycleStartDate: status.cycleStartDate,
-      cycleEndDate: status.cycleEndDate,
+      cycleEndDate: effectiveCycleEndIso,
       occurrenceIndex: status.occurrenceIndex,
       daysUntilCycleEnd,
       safeByDate,
@@ -340,14 +491,14 @@ export async function getWalletSummary(
     });
   }
 
-  // Totals: claimedUsd sums all non-ignored cycles overlapping the current year;
-  // remainingUsd sums open active cycles; annualFeesUsd excludes closed cards.
   let claimedUsd = 0;
   for (const claimed of ytdClaimedByKey.values()) {
     claimedUsd += claimed;
   }
   let remainingUsd = 0;
   for (const item of activeItems) {
+    const ownerCard = item.creditCardId ? cardById.get(item.creditCardId) : null;
+    if (ownerCard && ownerCard.lifecycleStatus !== CardLifecycleStatus.ACTIVE) continue;
     if (item.trackingMode === 'IGNORE') continue;
     if (!item.isCompleted && !item.isNotUsable) {
       remainingUsd += item.remainingAmount;
@@ -362,12 +513,16 @@ export async function getWalletSummary(
       annualFeesUsd += annualFeeAmount;
     }
     const needsOpenedDate =
+      card.lifecycleStatus === CardLifecycleStatus.ACTIVE &&
       card.openedDate === null &&
       Boolean(
         catalogCard?.benefits.some(
           (b) =>
-            b.frequency === BenefitFrequency.YEARLY &&
-            b.cycleAlignment !== BenefitCycleAlignment.CALENDAR_FIXED
+            catalogLifecycleState(b, today) === 'active' &&
+            ((b.frequency === BenefitFrequency.YEARLY &&
+              b.cycleAlignment !== BenefitCycleAlignment.CALENDAR_FIXED) ||
+              (b.frequency === BenefitFrequency.QUARTERLY &&
+                b.cycleAlignment === BenefitCycleAlignment.CARD_ANNIVERSARY))
         )
       );
     return {
@@ -394,14 +549,18 @@ export async function getWalletSummary(
 
   const expiringHorizon = input.expiringWithinDays ?? 30;
   const expiringQueue: WalletSummaryExpiringItem[] = activeItems
-    .filter(
-      (item) =>
+    .filter((item) => {
+      const ownerCard = item.creditCardId ? cardById.get(item.creditCardId) : null;
+      if (ownerCard && ownerCard.lifecycleStatus !== CardLifecycleStatus.ACTIVE) return false;
+      return (
         item.trackingMode !== 'IGNORE' &&
         !item.isCompleted &&
         !item.isNotUsable &&
+        item.remainingAmount > 0 &&
         item.daysUntilCycleEnd >= 0 &&
         item.daysUntilCycleEnd <= expiringHorizon
-    )
+      );
+    })
     .sort(
       (a, b) =>
         a.daysUntilCycleEnd - b.daysUntilCycleEnd ||
@@ -422,8 +581,11 @@ export async function getWalletSummary(
 
   const filteredStatuses = activeItems
     .filter((item) => {
+      const ownerCard = item.creditCardId ? cardById.get(item.creditCardId) : null;
+      const ownerActive = !ownerCard || ownerCard.lifecycleStatus === CardLifecycleStatus.ACTIVE;
       switch (statusFilter) {
         case 'open':
+          if (!ownerActive) return false;
           if (item.trackingMode === 'IGNORE' || item.isCompleted || item.isNotUsable) {
             return false;
           }
@@ -434,7 +596,7 @@ export async function getWalletSummary(
           }
           return true;
         case 'completed':
-          return item.trackingMode !== 'IGNORE' && item.isCompleted;
+          return item.trackingMode !== 'IGNORE' && (item.isCompleted || item.usedAmount > 0);
         case 'ignored':
           return item.trackingMode === 'IGNORE' || item.isNotUsable;
         case 'all':
@@ -463,7 +625,9 @@ export async function getWalletSummary(
       annualFeesUsd,
       netRoiUsd: roundUsd(claimedUsd - annualFeesUsd),
     },
-    players: summarizeHouseholdPlayers(enrichedCards),
+    players: summarizeHouseholdPlayers(
+      enrichedCards.filter((c) => c.lifecycleStatus === CardLifecycleStatus.ACTIVE)
+    ),
     cards: summaryCards,
     benefitStatuses: filteredStatuses,
     expiringQueue,

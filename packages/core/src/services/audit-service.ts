@@ -8,7 +8,10 @@ import { PerksCoreError, PerksErrorCode } from '../types/index.js';
 export interface UndoOrListAuditInput {
   auditId?: string;
   listRecentLimit?: number;
+  expectedRevision?: number;
+  force?: boolean;
   audit?: AuditMeta;
+  now?: Date;
 }
 
 export async function undoOrListAuditEntries(
@@ -20,7 +23,11 @@ export async function undoOrListAuditEntries(
       actor: 'agent',
       toolName: 'undo_audit_entry',
     };
-    return repo.undoAuditEntry(input.auditId.trim(), audit);
+    return repo.undoAuditEntry(input.auditId.trim(), audit, {
+      expectedRevision: input.expectedRevision,
+      force: input.force,
+      now: input.now,
+    });
   }
 
   const limit = input.listRecentLimit ?? 10;

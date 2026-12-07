@@ -25,13 +25,16 @@ import {
   type LedgerDocumentV2,
   type LedgerRepository,
   type ReconcileClaimSelection,
+  type RepoMutationOptions,
   type RunAtomicBatchOptions,
   type RunAtomicBatchResult,
   type StatementReconcileApplyResult,
   type TrackingPreferenceRecord,
   type TrackingTarget,
+  type UndoAuditRepoOptions,
   type UndoAuditResult,
   type UpdateCardInput,
+  type UpdateCardRepoOptions,
   type WalletState,
 } from '@perks-reminder/core';
 import { atomicWriteFileSync, createFileExclusiveSync } from './atomic-write.js';
@@ -41,6 +44,7 @@ export interface JsonLedgerRepositoryOptions {
   /** Explicit ledger path; falls back to `resolveLedgerPath()` precedence if omitted. */
   ledgerPath?: string;
   catalog?: CatalogIndex;
+  getCatalog?: () => CatalogIndex;
   maxAuditEntries?: number;
   now?: () => Date;
   env?: Record<string, string | undefined>;
@@ -62,7 +66,7 @@ export interface JsonLedgerRepositoryOptions {
  */
 export class JsonLedgerRepository implements LedgerRepository {
   public readonly ledgerPath: string;
-  private readonly catalog: CatalogIndex;
+  private readonly getCatalog: () => CatalogIndex;
   private readonly maxAuditEntries?: number;
   private readonly nowProvider: () => Date;
   private writeQueue: Promise<unknown> = Promise.resolve();
@@ -75,7 +79,8 @@ export class JsonLedgerRepository implements LedgerRepository {
           homeDir: options.homeDir,
           configPath: options.configPath,
         }).ledgerPath;
-    this.catalog = options.catalog ?? getDefaultCatalogIndex();
+    const defaultCatalog = options.catalog ?? getDefaultCatalogIndex();
+    this.getCatalog = options.getCatalog ?? (() => defaultCatalog);
     this.maxAuditEntries = options.maxAuditEntries;
     this.nowProvider = options.now ?? (() => new Date());
   }
@@ -124,7 +129,7 @@ export class JsonLedgerRepository implements LedgerRepository {
 
     const initial = createEmptyLedgerDocumentV2({
       now: this.nowProvider(),
-      catalogVersion: this.catalog.version,
+      catalogVersion: this.getCatalog().version,
     });
     const serialized = `${JSON.stringify(initial, null, 2)}\n`;
     const created = createFileExclusiveSync(this.ledgerPath, serialized);
@@ -149,7 +154,7 @@ export class JsonLedgerRepository implements LedgerRepository {
   ): InMemoryLedgerRepository {
     return new InMemoryLedgerRepository({
       initialDocument,
-      catalog: this.catalog,
+      catalog: this.getCatalog(),
       maxAuditEntries: this.maxAuditEntries,
       now: this.nowProvider,
       onCommit,
@@ -215,38 +220,48 @@ export class JsonLedgerRepository implements LedgerRepository {
 
   async createCards(
     items: CreateCardInput[],
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ cards: CardRecord[]; auditId: string; revision: number }> {
-    return this.withWriteTransaction((repo) => repo.createCards(items, audit));
+    return this.withWriteTransaction((repo) => repo.createCards(items, audit, opts));
   }
 
   async updateCard(
     cardId: string,
     patch: UpdateCardInput,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: UpdateCardRepoOptions
   ): Promise<{ card: CardRecord; auditId: string; revision: number }> {
-    return this.withWriteTransaction((repo) => repo.updateCard(cardId, patch, audit));
+    return this.withWriteTransaction((repo) =>
+      repo.updateCard(cardId, patch, audit, {
+        ...opts,
+        catalog: opts?.catalog ?? this.getCatalog(),
+      })
+    );
   }
 
   async deleteCard(
     cardId: string,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ deletedCardId: string; auditId: string; revision: number }> {
-    return this.withWriteTransaction((repo) => repo.deleteCard(cardId, audit));
+    return this.withWriteTransaction((repo) => repo.deleteCard(cardId, audit, opts));
   }
 
   async createCustomBenefit(
     input: CreateCustomBenefitInput,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ benefit: CustomBenefitRecord; auditId: string; revision: number }> {
-    return this.withWriteTransaction((repo) => repo.createCustomBenefit(input, audit));
+    return this.withWriteTransaction((repo) => repo.createCustomBenefit(input, audit, opts));
   }
 
   async deleteCustomBenefit(
     benefitId: string,
-    audit: AuditMeta
+    audit: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<{ deletedBenefitId: string; auditId: string; revision: number }> {
-    return this.withWriteTransaction((repo) => repo.deleteCustomBenefit(benefitId, audit));
+    return this.withWriteTransaction((repo) => repo.deleteCustomBenefit(benefitId, audit, opts));
   }
 
   async applyBenefitUsageUpdates(
@@ -271,7 +286,8 @@ export class JsonLedgerRepository implements LedgerRepository {
     mode: BenefitTrackingMode,
     now: Date,
     audit: AuditMeta,
-    catalog?: CatalogIndex
+    catalog?: CatalogIndex,
+    opts?: { expectedRevision?: number }
   ): Promise<{
     trackingPreference: TrackingPreferenceRecord;
     updatedOpenStatus: BenefitStatusRecord | null;
@@ -280,13 +296,14 @@ export class JsonLedgerRepository implements LedgerRepository {
     revision: number;
   }> {
     return this.withWriteTransaction((repo) =>
-      repo.setTrackingMode(target, mode, now, audit, catalog ?? this.catalog)
+      repo.setTrackingMode(target, mode, now, audit, catalog ?? this.getCatalog(), opts)
     );
   }
 
   async applyReconciledClaims(
     claims: ReconcileClaimSelection[],
     opts: {
+      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -301,9 +318,22 @@ export class JsonLedgerRepository implements LedgerRepository {
     return this.withWriteTransaction((repo) =>
       repo.applyReconciledClaims(claims, {
         ...opts,
-        catalog: opts.catalog ?? this.catalog,
+        catalog: opts.catalog ?? this.getCatalog(),
       })
     );
+  }
+
+  async findIdempotentReplay(
+    operation: string,
+    idempotencyKey: string
+  ): Promise<{
+    auditId: string;
+    revision: number;
+    replayPayload: unknown;
+    requestHash?: string;
+  } | null> {
+    const doc = this.loadOrInitDocument();
+    return this.createMemoryRepo(doc).findIdempotentReplay(operation, idempotencyKey);
   }
 
   async listAuditLog(limit: number): Promise<AuditLogEntry[]> {
@@ -311,8 +341,12 @@ export class JsonLedgerRepository implements LedgerRepository {
     return this.createMemoryRepo(doc).listAuditLog(limit);
   }
 
-  async undoAuditEntry(auditId: string, audit: AuditMeta): Promise<UndoAuditResult> {
-    return this.withWriteTransaction((repo) => repo.undoAuditEntry(auditId, audit));
+  async undoAuditEntry(
+    auditId: string,
+    audit: AuditMeta,
+    opts?: UndoAuditRepoOptions
+  ): Promise<UndoAuditResult> {
+    return this.withWriteTransaction((repo) => repo.undoAuditEntry(auditId, audit, opts));
   }
 
   async exportLedgerV2(): Promise<LedgerDocumentV2> {
@@ -323,9 +357,10 @@ export class JsonLedgerRepository implements LedgerRepository {
   async importLedgerV2(
     doc: LedgerDocumentV2,
     mode: ImportLedgerMode,
-    audit?: AuditMeta
+    audit?: AuditMeta,
+    opts?: RepoMutationOptions
   ): Promise<ImportLedgerResult> {
-    return this.withWriteTransaction((repo) => repo.importLedgerV2(doc, mode, audit));
+    return this.withWriteTransaction((repo) => repo.importLedgerV2(doc, mode, audit, opts));
   }
 
   async runAtomicBatch<T>(
@@ -336,7 +371,7 @@ export class JsonLedgerRepository implements LedgerRepository {
       repo.runAtomicBatch(
         {
           ...opts,
-          catalog: opts.catalog ?? this.catalog,
+          catalog: opts.catalog ?? this.getCatalog(),
         },
         executor
       )

@@ -174,9 +174,9 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
 
     const usage1 = await setBenefitUsage(repo2, catalog, {
       cardId,
-      benefitQuery: 'Saks',
-      usedAmount: 50,
-      idempotencyKey: 'saks-dec-2026',
+      benefitQuery: 'Lululemon',
+      usedAmount: 75,
+      idempotencyKey: 'lulu-dec-2026',
       now: fixedNow,
     });
     expect(usage1.replayed).toBe(false);
@@ -184,9 +184,9 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
 
     const usageReplay = await setBenefitUsage(repo2, catalog, {
       cardId,
-      benefitQuery: 'Saks',
-      usedAmount: 50,
-      idempotencyKey: 'saks-dec-2026',
+      benefitQuery: 'Lululemon',
+      usedAmount: 75,
+      idempotencyKey: 'lulu-dec-2026',
       now: fixedNow,
     });
     expect(usageReplay.replayed).toBe(true);
@@ -251,7 +251,7 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
     expect(imported.counts.cards).toBe(1);
 
     const copySummary = await getWalletSummary(repoCopy, catalog, { status: 'all', now: fixedNow });
-    expect(copySummary.totals.claimedUsd).toBe(50);
+    expect(copySummary.totals.claimedUsd).toBe(75);
 
     // Confirm no stray .tmp files were left behind
     const remaining = fs.readdirSync(tmpDir);
@@ -280,8 +280,8 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
     await expect(
       setBenefitUsage(repoA, catalog, {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
-        usedAmount: 50,
+        benefitQuery: 'Lululemon',
+        usedAmount: 75,
         expectedRevision: staleRev,
         now: fixedNow,
       })

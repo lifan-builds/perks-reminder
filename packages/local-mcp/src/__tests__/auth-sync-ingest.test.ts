@@ -247,8 +247,8 @@ describe('perks-reminder CLI auth, pull, push, ingest, and non-monetary status f
     });
     await setBenefitUsage(remoteRepo, catalog, {
       cardId: addedRemote.cards[0].id,
-      benefitQuery: 'Saks',
-      usedAmount: 50,
+      benefitQuery: 'Lululemon',
+      usedAmount: 75,
       now: fixedNow,
     });
     await setTrackingMode(remoteRepo, catalog, {
@@ -467,14 +467,14 @@ describe('perks-reminder CLI auth, pull, push, ingest, and non-monetary status f
       expect(statusHuman.stdout).toContain(tokenPrefix);
       expect(statusHuman.stdout).not.toContain(rawPat);
 
-      // 4. pull downloads remote ledger & imports into local JsonLedgerRepository (default: replace)
+      // 4. pull downloads remote ledger & merges safely into local JsonLedgerRepository (default: merge)
       const pullRes = await execCli(['pull', '--ledger', ledgerPath, '--json'], { fetchImpl });
       expect(pullRes.code).toBe(0);
       const pullData = JSON.parse(pullRes.stdout);
       expect(pullData).toMatchObject({
         synced: true,
         direction: 'pull',
-        mode: 'replace',
+        mode: 'merge',
         counts: {
           cards: 1,
           trackingPreferences: 1,
@@ -482,9 +482,9 @@ describe('perks-reminder CLI auth, pull, push, ingest, and non-monetary status f
       });
       expect(pullRes.stdout).not.toContain(rawPat);
 
-      // Verify local ledger now has the pulled card & Saks $50 claimed
+      // Verify local ledger now has the pulled card & Lululemon $75 claimed
       const localStatus = await execCli(['status', '--ledger', ledgerPath, '--json']);
-      expect(JSON.parse(localStatus.stdout).totals.claimedUsd).toBe(50);
+      expect(JSON.parse(localStatus.stdout).totals.claimedUsd).toBe(75);
 
       // 5. push uploads local ledger to Web (default: merge) & prints skippedUnknownCatalogKeys
       const pushHuman = await execCli(['push', '--ledger', ledgerPath], { fetchImpl });
@@ -632,7 +632,7 @@ describe('perks-reminder CLI auth, pull, push, ingest, and non-monetary status f
           benefits: [
             { benefit: 'Monthly Uber Cash', trackingMode: 'AUTO_CLAIM' },
             { benefit: 'Equinox', trackingMode: 'IGNORE' },
-            { benefit: 'Saks', status: 'completed', usedAmount: 50 },
+            { benefit: 'Lululemon', status: 'completed', usedAmount: 75 },
             { benefit: 'Uber Cash', status: 'completed' },
           ],
         },

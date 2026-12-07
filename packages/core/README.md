@@ -2,7 +2,7 @@
 
 Runtime-agnostic shared domain engine for [Perks Reminder](https://www.perks-reminder.com):
 
-- Canonical 45-card / 166-benefit / 34-usage-guide U.S. credit card catalog (`predefinedCardsData`, `getDefaultCatalogIndex`)
+- Canonical 88-card / 376-benefit / 44-usage-guide U.S. credit card catalog (`predefinedCardsData`, `getDefaultCatalogIndex`)
 - Deterministic cycle materialization (monthly, quarterly, semi-annual, annual, anniversary, 48-month)
 - Statement credit reconciler (CSV/TSV/free-form text + SHA-256 `lineFingerprint` dedupe)
 - RFC 5545 `.ics` safe-by reminder calendar generator

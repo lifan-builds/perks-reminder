@@ -200,7 +200,7 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     const ambig = await execCli([
       'use',
       'plat',
-      'Saks',
+      'Lululemon',
       '--complete',
       '--ledger',
       ledgerPath,
@@ -213,22 +213,22 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     const use1 = await execCli([
       'use',
       'plat',
-      'Saks',
+      'Lululemon',
       '--amount',
-      '50',
+      '75',
       '--player',
       'P1',
       '--last4',
       '1008',
       '--idempotency-key',
-      'cli-saks-50',
+      'cli-lulu-75',
       '--ledger',
       ledgerPath,
       '--json',
     ]);
     expect(use1.code).toBe(0);
     const use1Data = JSON.parse(use1.stdout);
-    expect(use1Data.benefitStatus.usedAmount).toBe(50);
+    expect(use1Data.benefitStatus.usedAmount).toBe(75);
     expect(use1Data.benefitStatus.isCompleted).toBe(true);
     expect(use1Data.replayed).toBe(false);
 
@@ -236,15 +236,15 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     const useReplay = await execCli([
       'use',
       'plat',
-      'Saks',
+      'Lululemon',
       '--amount',
-      '50',
+      '75',
       '--player',
       'P1',
       '--last4',
       '1008',
       '--idempotency-key',
-      'cli-saks-50',
+      'cli-lulu-75',
       '--ledger',
       ledgerPath,
       '--json',
@@ -252,11 +252,11 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(useReplay.code).toBe(0);
     expect(JSON.parse(useReplay.stdout).replayed).toBe(true);
 
-    // Mark P2 Saks not-usable, then undo via auditId
+    // Mark P2 Lululemon not-usable, then undo via auditId
     const notUsable = await execCli([
       'use',
       'plat',
-      'Saks',
+      'Lululemon',
       '--not-usable',
       '--player',
       'P2',
@@ -291,7 +291,7 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(statusP1.code).toBe(0);
     const statusP1Data = JSON.parse(statusP1.stdout);
     expect(statusP1Data.cards).toHaveLength(1);
-    expect(statusP1Data.totals.claimedUsd).toBe(50);
+    expect(statusP1Data.totals.claimedUsd).toBe(75);
 
     // Export to file and import into a second ledger
     const exportFile = path.join(tmpDir, 'backup.json');
@@ -351,7 +351,7 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
       csvPath,
       [
         'Date,Description,Card Member,Account #,Amount',
-        '12/03/2026,PLATINUM SAKS CREDIT,ALEX LEE,-71005,-50.00',
+        '12/03/2026,AMEX LULULEMON CREDIT,ALEX LEE,-71005,-75.00',
       ].join('\n'),
       'utf8'
     );
@@ -380,7 +380,7 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(csvApply.code).toBe(0);
     const csvApplyData = JSON.parse(csvApply.stdout);
     expect(csvApplyData.applied).toHaveLength(1);
-    expect(csvApplyData.summary.totalRecordedAmount).toBe(50);
+    expect(csvApplyData.summary.totalRecordedAmount).toBe(75);
 
     // 2. Real FlateDecode PDF file reconciliation
     const pdfPath = path.join(tmpDir, 'Amex-Dec-2026.pdf');
@@ -422,9 +422,9 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(stdinData.applied).toHaveLength(1);
     expect(stdinData.summary.totalRecordedAmount).toBe(25);
 
-    // Total claimed should now be $50 + $100 + $25 = $175
+    // Total claimed should now be $75 + $100 + $25 = $200
     const finalStatus = await execCli(['status', '--ledger', ledgerPath, '--json']);
-    expect(JSON.parse(finalStatus.stdout).totals.claimedUsd).toBe(175);
+    expect(JSON.parse(finalStatus.stdout).totals.claimedUsd).toBe(200);
   });
 
   it('runs catalog refresh --url against local HTTP server with ETag', async () => {
@@ -501,11 +501,11 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     // Rewrite one status ID to a Prisma-style CUID (as exported from Web /api/ledger/export)
     // and verify `perks-reminder use <cuid> --complete` succeeds without requiring a bst_ prefix
     const rawDoc = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
-    const saksRow = rawDoc.benefitStatuses.find(
-      (s: any) => s.benefitCatalogKey === 'benefit:american-express-platinum-card:saks:calendar-half-h2'
+    const luluRow = rawDoc.benefitStatuses.find(
+      (s: any) => s.benefitCatalogKey === 'benefit:american-express-platinum-card:lululemon:calendar-quarter-q4'
     );
-    expect(saksRow).toBeTruthy();
-    saksRow.id = 'cltest0000000000000000001';
+    expect(luluRow).toBeTruthy();
+    luluRow.id = 'cltest0000000000000000001';
     fs.writeFileSync(ledgerPath, JSON.stringify(rawDoc, null, 2), 'utf8');
 
     const byCuid = await execCli([
@@ -519,7 +519,7 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(byCuid.code).toBe(0);
     expect(JSON.parse(byCuid.stdout).benefitStatus).toMatchObject({
       id: 'cltest0000000000000000001',
-      usedAmount: 50,
+      usedAmount: 75,
       isCompleted: true,
     });
   });

@@ -8,12 +8,15 @@ import path from 'node:path';
 import {
   benefitUsageWays,
   buildCatalogSnapshotJson,
+  CATALOG_TRANSITION_MAP,
   computeLineFingerprint,
   createCatalogIndexFromSnapshot,
   PERKS_REMINDER_ATTRIBUTION,
   PERKS_REMINDER_SERVER_INFO,
   predefinedCardsData,
+  retiredBenefitsData,
   sha256Hex,
+  validateRetiredBenefitsAndTransitions,
   validateStaticCatalog,
 } from '../index.js';
 
@@ -130,26 +133,38 @@ describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
     expect(PERKS_REMINDER_SERVER_INFO.description).toContain(PERKS_REMINDER_ATTRIBUTION);
   });
 
-  it('preserves all 45 cards, 166 benefits, and 34 usage guides in static catalog and catalog.json snapshot', () => {
+  it('validates canonical catalog cards, retired transitions, and catalog.json snapshot consistency', () => {
     const summary = validateStaticCatalog(predefinedCardsData);
-    expect(summary).toEqual({
-      cards: 45,
-      benefits: 166,
-      amexCards: 12,
-      amexBenefits: 59,
-      amexWritableBenefits: 50,
-    });
-    expect(benefitUsageWays).toHaveLength(34);
+    expect(summary.cards).toBe(predefinedCardsData.length);
+    expect(summary.cards).toBeGreaterThanOrEqual(45);
+    expect(summary.benefits).toBeGreaterThanOrEqual(166);
+    expect(() =>
+      validateRetiredBenefitsAndTransitions(
+        predefinedCardsData,
+        retiredBenefitsData,
+        CATALOG_TRANSITION_MAP
+      )
+    ).not.toThrow();
+    expect(benefitUsageWays.length).toBeGreaterThanOrEqual(34);
 
     const snapshot = buildCatalogSnapshotJson();
     expect(snapshot.schemaVersion).toBe('1.0');
-    expect(snapshot.counts).toEqual({ cards: 45, benefits: 166, usageWays: 34 });
+    expect(snapshot.counts).toEqual({
+      cards: summary.cards,
+      benefits: summary.benefits,
+      usageWays: benefitUsageWays.length,
+    });
 
     const rebuiltIndex = createCatalogIndexFromSnapshot(snapshot);
-    expect(rebuiltIndex.cards).toHaveLength(45);
-    expect(rebuiltIndex.usageWays).toHaveLength(34);
+    expect(rebuiltIndex.cards).toHaveLength(summary.cards);
+    expect(rebuiltIndex.usageWays).toHaveLength(benefitUsageWays.length);
     expect(rebuiltIndex.getCardByKey('card:american-express-platinum-card')?.name).toBe(
       'American Express Platinum Card'
     );
+    expect(
+      rebuiltIndex.getRetiredBenefitByKey(
+        'benefit:american-express-platinum-card:saks:calendar-half-h1'
+      )
+    ).toBeDefined();
   });
 });

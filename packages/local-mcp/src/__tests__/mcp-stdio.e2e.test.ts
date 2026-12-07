@@ -148,7 +148,7 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       // 3. AMBIGUOUS_CARD when calling set_benefit_usage without disambiguation
       const ambig = await proc1.callTool('set_benefit_usage', {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
+        benefitQuery: 'Lululemon',
         markComplete: true,
       });
       expect(ambig.isError).toBe(true);
@@ -156,17 +156,17 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       expect(ambig.data.error.candidates).toHaveLength(2);
 
       // 4. Disambiguated set_benefit_usage
-      const usedSaks = await proc1.callTool('set_benefit_usage', {
+      const usedLulu = await proc1.callTool('set_benefit_usage', {
         cardQuery: 'plat',
-        benefitQuery: 'Saks',
+        benefitQuery: 'Lululemon',
         playerLabel: 'P1',
         lastFourDigits: '1008',
-        usedAmount: 50,
-        idempotencyKey: 'e2e-saks-50',
+        usedAmount: 75,
+        idempotencyKey: 'e2e-lulu-75',
       });
-      expect(usedSaks.isError).toBe(false);
-      expect(usedSaks.data.benefitStatus.usedAmount).toBe(50);
-      expect(usedSaks.data.benefitStatus.isCompleted).toBe(true);
+      expect(usedLulu.isError).toBe(false);
+      expect(usedLulu.data.benefitStatus.usedAmount).toBe(75);
+      expect(usedLulu.data.benefitStatus.isCompleted).toBe(true);
 
       // 5. reconcile_statement_lines
       const reconciled = await proc1.callTool('reconcile_statement_lines', {
@@ -255,8 +255,8 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
         nickname: 'P1 Plat',
       });
 
-      // Saks $50 survived restart; undone Resy $100 remains reverted to $0
-      expect(persisted.data.totals.claimedUsd).toBe(50);
+      // Lululemon $75 survived restart; undone Resy $100 remains reverted to $0
+      expect(persisted.data.totals.claimedUsd).toBe(75);
 
       const p1Resy = persisted.data.benefitStatuses.find(
         (s: any) => s.creditCardId === plat1Id && s.description.toLowerCase().includes('resy')

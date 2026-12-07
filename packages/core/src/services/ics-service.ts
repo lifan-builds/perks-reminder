@@ -74,6 +74,7 @@ export async function exportExpiringIcs(
       category: item.category,
       remainingAmount: item.remainingAmount,
       maxAmount: item.maxAmount,
+      cycleStartDate: item.cycleStartDate,
       cycleEndDate: item.cycleEndDate,
       usageGuide: way ? { slug: way.slug, title: way.title } : null,
       triggerInstructions,

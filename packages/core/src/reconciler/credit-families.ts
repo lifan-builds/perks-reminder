@@ -35,17 +35,23 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
   },
   {
     id: 'resy',
-    label: 'Resy dining credit',
-    statementPattern: /\bresy\b/i,
-    benefitPattern: /\bresy\b/i,
+    label: 'Resy & Tock dining credit',
+    statementPattern: /\b(?:resy|tock)\b/i,
+    benefitPattern: /\b(?:resy|tock)\b/i,
     issuerHint: 'American Express',
   },
   {
     id: 'digital-entertainment',
-    label: 'Digital Entertainment credit',
+    label: 'Digital Entertainment / Streaming credit',
     statementPattern:
-      /\b(?:digital\s+entertainment|(?:disney\s*\+?|hulu|espn\s*\+?|peacock|nytimes|new\s+york\s+times|wsj|wall\s+street\s+journal|youtube)\s*(?:credit|rebate)?)\b/i,
-    benefitPattern: /\bdigital\s+entertainment\b/i,
+      /\b(?:digital\s+entertainment|disney\s+streaming|peacock|(?:disney\s*\+?|hulu|espn\s*\+?|nytimes|new\s+york\s+times|wsj|wall\s+street\s+journal|youtube)\s*(?:credit|rebate)?)\b/i,
+    benefitPattern: /\b(?:digital\s+entertainment|disney\s+streaming|peacock|streaming\s+services)\b/i,
+  },
+  {
+    id: 'home-chef',
+    label: 'Home Chef credit',
+    statementPattern: /\bhome\s+chef\b/i,
+    benefitPattern: /\bhome\s+chef\b/i,
     issuerHint: 'American Express',
   },
   {
@@ -119,9 +125,23 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     benefitPattern: /\b(?:chatgpt|openai)\b/i,
   },
   {
+    id: 'squarespace',
+    label: 'Squarespace credit',
+    statementPattern: /\b(?:squarespace|acuity)\b/i,
+    benefitPattern: /\bsquarespace\b/i,
+    issuerHint: 'American Express',
+  },
+  {
+    id: 'zo-membership',
+    label: 'ZO Membership credit',
+    statementPattern: /\b(?:zo\s+(?:membership|credit)|tishman\s+speyer)\b/i,
+    benefitPattern: /\bzo\s+membership\b/i,
+    issuerHint: 'American Express',
+  },
+  {
     id: 'flexible-business',
-    label: 'Flexible Business credit',
-    statementPattern: /\b(?:flexible\s+business|fedex.*credit|office\s+supply.*credit)\b/i,
+    label: 'Flexible Business / UPS credit',
+    statementPattern: /\b(?:flexible\s+business|ups\.com|\bups\b.*credit|fedex.*credit|office\s+supply.*credit)\b/i,
     benefitPattern: /\bflexible\s+business\b/i,
     issuerHint: 'American Express',
   },
@@ -134,10 +154,10 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
   },
   {
     id: 'fhr-hotel',
-    label: 'Amex FHR / THC hotel credit',
+    label: 'Amex FHR / THC Lodging credit',
     statementPattern:
-      /\b(?:platinum\s+hotel|fine\s+hotels|fhr|hotel\s+collection|amex\s+hotel\s+credit)\b/i,
-    benefitPattern: /\b(?:fhr|thc|semi-annual\s+hotel\s+credit)\b/i,
+      /\b(?:platinum\s+hotel|fine\s+hotels|fhr|hotel\s+collection|airbnb\s+luxe|lodging\s+credit|amex\s+hotel\s+credit)\b/i,
+    benefitPattern: /\b(?:fhr|thc|lodging\s+credit|semi-annual\s+hotel\s+credit)\b/i,
     issuerHint: 'American Express',
   },
   {
@@ -148,11 +168,39 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     issuerHint: 'Chase',
   },
   {
+    id: 'ritz-hotel',
+    label: 'Ritz-Carlton / St. Regis hotel credit',
+    statementPattern: /\b(?:ritz[- ]carlton|st\.?\s*regis).*(?:hotel|stay|credit)|hotel\s+credit.*(?:ritz|st\.?\s*regis)\b/i,
+    benefitPattern: /\britz[- ]carlton\b.*\bhotel\s+credit\b|\$100\s+hotel\s+credit\b/i,
+    issuerHint: 'Chase',
+  },
+  {
     id: 'hilton',
     label: 'Hilton credit',
-    statementPattern: /\bhilton\b/i,
-    benefitPattern: /\bhilton\b/i,
+    statementPattern: /\b(?:hilton|waldorf\s+astoria|conrad)\b/i,
+    benefitPattern: /\b(?:hilton|waldorf\s+astoria)\b/i,
     issuerHint: 'American Express',
+  },
+  {
+    id: 'hyatt',
+    label: 'World of Hyatt credit',
+    statementPattern: /\bhyatt\b/i,
+    benefitPattern: /\bhyatt\s+statement\s+credit\b/i,
+    issuerHint: 'Chase',
+  },
+  {
+    id: 'ihg-fb',
+    label: 'IHG Food & Beverage voucher / credit',
+    statementPattern: /\bihg\b.*\b(?:f&b|food|beverage|dining|voucher|credit)\b/i,
+    benefitPattern: /\bihg\s+food\s*&\s*beverage\b/i,
+    issuerHint: 'Chase',
+  },
+  {
+    id: 'expensify',
+    label: 'Expensify credit',
+    statementPattern: /\bexpensify\b/i,
+    benefitPattern: /\bexpensify\b/i,
+    issuerHint: 'Chase',
   },
   {
     id: 'delta-stays',
@@ -164,7 +212,7 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
   {
     id: 'stubhub',
     label: 'StubHub credit',
-    statementPattern: /\bstubhub\b/i,
+    statementPattern: /\b(?:stubhub|viagogo)\b/i,
     benefitPattern: /\bstubhub\b/i,
     issuerHint: 'Chase',
   },
@@ -173,7 +221,6 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     label: 'DoorDash credit',
     statementPattern: /\bdoordash\b/i,
     benefitPattern: /\bdoordash\b/i,
-    issuerHint: 'Chase',
   },
   {
     id: 'instacart',
@@ -183,15 +230,15 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
   },
   {
     id: 'lyft',
-    label: 'Lyft / rideshare credit',
+    label: 'Lyft credit',
     statementPattern: /\blyft\b/i,
-    benefitPattern: /\b(?:lyft|rideshare)\b/i,
+    benefitPattern: /\blyft\b/i,
   },
   {
     id: 'rideshare',
     label: 'Rideshare credit',
-    statementPattern: /\brideshare\b/i,
-    benefitPattern: /\brideshare\b/i,
+    statementPattern: /\b(?:rideshare|waymo)\b/i,
+    benefitPattern: /\b(?:rideshare|waymo)\b/i,
   },
   {
     id: 'blacklane',
@@ -208,9 +255,16 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     issuerHint: 'Citi',
   },
   {
+    id: 'inkind',
+    label: 'inKind dining credit',
+    statementPattern: /\binkind\b/i,
+    benefitPattern: /\binkind\b/i,
+    issuerHint: 'Citi',
+  },
+  {
     id: 'citi-hotel',
     label: 'Citi Travel hotel benefit',
-    statementPattern: /\b(?:citi\s+travel|annual\s+hotel\s+benefit|hotel\s+benefit)\b/i,
+    statementPattern: /\b(?:citi\s+travel|annual\s+hotel\s+benefit|citi.*hotel\s+benefit)\b/i,
     benefitPattern: /\b(?:citi\s+travel|annual\s+hotel\s+benefit)\b/i,
     issuerHint: 'Citi',
   },
@@ -228,43 +282,58 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     benefitPattern: /\bpeloton\b/i,
   },
   {
+    id: 'robinhood-health',
+    label: 'Function Health / WHOOP credit',
+    statementPattern: /\b(?:function\s+health|whoop)\b/i,
+    benefitPattern: /\b(?:function\s+health|whoop)\b/i,
+    issuerHint: 'Robinhood',
+  },
+  {
     id: 'security-screening',
     label: 'Global Entry / TSA PreCheck credit',
     statementPattern: /\b(?:global\s+entry|tsa\s+precheck|nexus|cbp\s+global)\b/i,
     benefitPattern: /\b(?:global\s+entry|tsa\s+precheck|security\s+screening)\b/i,
   },
   {
-    id: 'airline-flight',
-    label: 'Airline / flight credit',
-    statementPattern:
-      /\b(?:airline\s+fee|flight\s+credit|farelock|(?:united|delta|american|southwest|jetblue|alaska)\s+(?:airlines?|air\s+lines)?\s*(?:fee|incidental|inflight|purchase|travel)?\s*(?:credit|reimbursement))\b/i,
-    benefitPattern:
-      /\b(?:airline\s+fee|flight\s+credit|farelock|southwest\s+annual\s+travel|united\s+(?:travel|purchase)\s+credit|inflight)\b/i,
+    id: 'southwest-boarding',
+    label: 'Southwest EarlyBird / Upgraded Boardings',
+    statementPattern: /\b(?:early\s*bird|upgraded\s+boardings?)\b/i,
+    benefitPattern: /\b(?:earlybird|upgraded\s+boardings?)\b/i,
+    issuerHint: 'Chase',
   },
   {
-    id: 'dining',
-    label: 'Dining credit',
-    statementPattern:
-      /\b(?:amex\s+dining|dining\s+(?:statement\s+)?credit|fine\s+dining|sapphire\s+reserve\s+dining|(?:grubhub|cheesecake\s+factory|five\s+guys|goldbelly|wine\.com).*credit|marriott.*dining)\b/i,
-    benefitPattern: /\b(?:monthly\s+dining\s+credit|fine\s+dining\s+credit)\b/i,
-  },
-  {
-    id: 'bilt-hotel',
-    label: 'Bilt hotel / cash credit',
-    statementPattern: /\bbilt\s+(?:travel|hotel|cash)\b/i,
-    benefitPattern: /\bbilt\s+(?:travel|hotel|cash)\b/i,
-    issuerHint: 'Bilt',
+    id: 'trueblue-travel',
+    label: 'TrueBlue / JetBlue Travel credit',
+    statementPattern: /\b(?:trueblue\s+travel|jetblue\s+vacations|paisly)\b/i,
+    benefitPattern: /\b(?:trueblue\s+travel|jetblue\s+vacations)\b/i,
+    issuerHint: 'Barclays',
   },
   {
     id: 'united-hotels',
     label: 'United / Renowned Hotels credit',
     statementPattern: /\b(?:united\s+hotels?|renowned\s+hotels?)\b/i,
     benefitPattern: /\b(?:united\s+hotels?|renowned\s+hotels?)\b/i,
+    issuerHint: 'Chase',
+  },
+  {
+    id: 'united-travelbank',
+    label: 'United TravelBank credit',
+    statementPattern: /\bunited\s+travelbank\b/i,
+    benefitPattern: /\bunited\s+travelbank\b/i,
+    issuerHint: 'Chase',
+  },
+  {
+    id: 'united-farelock',
+    label: 'United FareLock credit',
+    statementPattern: /\bfarelock\b/i,
+    benefitPattern: /\bfarelock\b/i,
+    issuerHint: 'Chase',
   },
   {
     id: 'avis-budget',
     label: 'Avis / Budget rental credit',
-    statementPattern: /\b(?:avis|budget)\b/i,
+    // H9: Never match bare "budget" (which hits "BUDGET BLINDS"); require Avis or car-rental/credit context.
+    statementPattern: /\b(?:avis(?:\s+(?:car|rent|credit|travelbank))?|budget\s+(?:rent|car|credit|travelbank))\b/i,
     benefitPattern: /\b(?:avis|budget)\b/i,
   },
   {
@@ -302,14 +371,70 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     label: 'American Airlines Vacations credit',
     statementPattern: /\b(?:aa|american\s+airlines)\s+vacations\b/i,
     benefitPattern: /\bamerican\s+airlines\s+vacations\b/i,
+    issuerHint: 'Citi',
+  },
+  {
+    id: 'wyndham',
+    label: 'Wyndham Earner credit',
+    statementPattern: /\bwyndham\b/i,
+    benefitPattern: /\bwyndham\b/i,
+    issuerHint: 'Barclays',
+  },
+  {
+    id: 'bofa-lifestyle',
+    label: 'Bank of America Lifestyle credit',
+    statementPattern: /\blifestyle\s+(?:credit|benefit)\b/i,
+    benefitPattern: /\blifestyle\s+credit\b/i,
+    issuerHint: 'Bank of America',
+  },
+  // H9: Split Bilt Travel Hotel vs Bilt Cash strictly
+  {
+    id: 'bilt-travel-hotel',
+    label: 'Bilt Travel Hotel credit',
+    statementPattern: /\bbilt\s+(?:travel\s+)?hotel\b|\bbilt\s+travel\b(?!.*\bcash\b)/i,
+    benefitPattern: /\bbilt\s+(?:travel\s+)?hotel\b/i,
+    issuerHint: 'Bilt',
+  },
+  {
+    id: 'bilt-cash',
+    label: 'Bilt Cash credit',
+    statementPattern: /\bbilt\s+cash\b/i,
+    benefitPattern: /\bbilt\s+cash\b/i,
+    issuerHint: 'Bilt',
+  },
+  // H9: Split Chase Travel Hotel Credit BEFORE general Annual Travel Credit
+  {
+    id: 'chase-travel-hotel',
+    label: 'Chase Travel Hotel credit',
+    statementPattern:
+      /\b(?:select\s+chase\s+travel\s+hotel|chase\s+travel\s+hotel|hotel\s+credit.*chase\s+travel)\b/i,
+    benefitPattern:
+      /\b(?:select\s+chase\s+travel\s+hotel\s+credit|chase\s+travel\s+hotel\s+credit|hotel\s+credit\s*\(booked\s+through\s+chase\s+travel\))\b/i,
+    issuerHint: 'Chase',
+  },
+  {
+    id: 'airline-flight',
+    label: 'Airline / flight credit',
+    statementPattern:
+      /\b(?:airline\s+(?:fee|incidental|statement)|flight\s+credit|air\s+canada|aeroplan|british\s+airways.*reward\s+flight|amex\s+travel\s+flight|atmos|alaska\s+lounge|\b(?:united|delta|american|southwest|jetblue|alaska)\s+(?:airlines?|air\s+lines)?\s*(?:fee|incidental|inflight|purchase|travel)?\s*(?:credit|reimbursement))\b/i,
+    benefitPattern:
+      /\b(?:airline\s+(?:fee|incidental|statement)\s+credit|flight\s+credit|flights\s+credit|southwest\s+annual\s+travel|united\s+travel\s+credit|inflight|air\s+canada\s+statement\s+credit|reward\s+flight\s+statement\s+credit|domestic\s+air\s+ancillary)\b/i,
+  },
+  {
+    id: 'dining',
+    label: 'Dining credit',
+    statementPattern:
+      /\b(?:amex\s+dining|dining\s+(?:statement\s+)?credit|exclusive\s+tables|opentable|fine\s+dining|sapphire\s+reserve\s+dining|(?:grubhub|cheesecake\s+factory|five\s+guys|goldbelly|wine\.com|buffalo\s+wild\s+wings|wonder).*credit|marriott.*dining)\b/i,
+    benefitPattern:
+      /\b(?:monthly\s+dining\s+credit|fine\s+dining\s+credit|exclusive\s+tables\s+dining\s+credit)\b/i,
   },
   {
     id: 'travel-portal',
-    label: 'Travel credit',
+    label: 'Travel / Travel Portal credit',
     statementPattern:
-      /\b(?:annual\s+travel\s+credit|travel\s+credit|chase\s+travel.*credit|capital\s+one\s+travel.*credit|hsbc\s+travel.*credit|hotel\s+credit.*chase\s+travel)\b/i,
+      /\b(?:annual\s+travel\s+credit|sapphire\s+travel\s+credit|capital\s+one\s+(?:business\s+)?travel|hsbc\s+travel|u\.?s\.?\s*bank\s+travel\s+center|travel\s+credit)\b/i,
     benefitPattern:
-      /\b(?:annual\s+travel\s+credit|chase\s+travel\s+hotel\s+credit|annual\s+hotel\s+credit.*chase\s+travel)\b/i,
+      /\b(?:annual\s+travel\s+credit|annual\s+u\.?s\.?\s*bank\s+travel\s+center\s+credit|travel\s+credit)\b/i,
   },
 ];
 
@@ -329,13 +454,39 @@ export function significantTokens(text: string): string[] {
     .filter((tok) => tok.length >= 3 && !/^\d+$/.test(tok) && !STOP_TOKENS.has(tok));
 }
 
+const NON_STATEMENT_PERK_PATTERNS: readonly RegExp[] = [
+  /\buber\s+cash\b/i,
+  /\bone[- ]time\b.*\bpass(?:es)?\b/i,
+  /\b(?:united\s+club|admirals\s+club|delta\s+sky\s+club|alaska\s+lounge|wi-?fi)\s+(?:one-time\s+|guest\s+|globe\s+|strata\s+elite\s+)?pass(?:es)?\b/i,
+  /\banniversary\s+bonus\s+(?:points?|miles?|avios)\b/i,
+  /\bcompanion\s+pass\s+qualifying\s+points\b/i,
+  /\belite\s+night\s+credits\b/i,
+  /\bmqd\s+headstart\b/i,
+  /\bactivate\s+5%\s+quarterly\s+categories\b/i,
+  /\bselect\s+quarterly\s+6%\s+retailers\b/i,
+  /\binstant\s+travel\s+delay\b.*\bvouchers?\b/i,
+  /\bflight\s+discount\s+promo\s+code\b/i,
+  /\bdoordash\b.*\bpromos?\b/i,
+  /\binstacart\b.*\b(?:month|order|credit)\b/i,
+  /\bpriority\s+pass\b/i,
+  /\bfree\s+night\s+(?:award|reward)\b/i,
+  /\bcompanion\s+(?:fare|certificate|ticket|award)\b/i,
+  /\bpoints\s+boost\b/i,
+];
+
+/**
+ * M4: Distinguishes true bank statement reimbursements from wallet loads (Uber Cash),
+ * app promos (DoorDash/Instacart), lounge passes, points bonuses, and category activations.
+ */
 export function isStatementReimbursedBenefit(benefit: {
   maxAmount: number | null;
   description: string;
+  reimbursementMechanism?: string | null;
 }): boolean {
+  if (benefit.reimbursementMechanism) {
+    return benefit.reimbursementMechanism === 'STATEMENT_CREDIT';
+  }
   const maxAmount = benefit.maxAmount ?? 0;
   if (maxAmount <= 0) return false;
-  // Uber Cash loads directly in the Uber app wallet rather than posting on a statement
-  if (/\buber\s+cash\b/i.test(benefit.description)) return false;
-  return true;
+  return !NON_STATEMENT_PERK_PATTERNS.some((pattern) => pattern.test(benefit.description));
 }

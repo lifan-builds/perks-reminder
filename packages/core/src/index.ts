@@ -17,6 +17,7 @@ export * from './catalog/catalog-index.js';
 
 // Pure cycle engine, validation, materialization, transitions, tracking modes, household & bulk parsing
 export * from './cycles/dateUtils.js';
+export * from './cycles/cycle-engine.js';
 export * from './cycles/format-currency-date.js';
 export * from './cycles/benefit-validation.js';
 export * from './cycles/benefit-cycle.js';
@@ -46,6 +47,7 @@ export * from './ics/expiring-ics.js';
 export * from './repository/ids.js';
 export * from './repository/ledger-schema.js';
 export * from './repository/types.js';
+export * from './repository/merge.js';
 export * from './repository/in-memory-repository.js';
 
 // Domain services

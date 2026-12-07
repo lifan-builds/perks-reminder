@@ -33,6 +33,100 @@ function isBufferTooLargeError(err: unknown): boolean {
   return (err as NodeJS.ErrnoException | undefined)?.code === 'ERR_BUFFER_TOO_LARGE';
 }
 
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+/**
+ * Audit 3 M7: Reverse PDF /DecodeParms /Predictor (TIFF Predictor 2 and PNG Predictors 10–15)
+ * commonly applied to xref/object/content FlateDecode streams.
+ */
+function applyPdfPredictor(decoded: Buffer, dictHeader: string): Buffer {
+  const predictorMatch = /\/Predictor\s+(\d+)/.exec(dictHeader);
+  const predictor = predictorMatch ? Number.parseInt(predictorMatch[1], 10) : 1;
+  if (predictor <= 1) return decoded;
+
+  const columnsMatch = /\/Columns\s+(\d+)/.exec(dictHeader);
+  const colorsMatch = /\/Colors\s+(\d+)/.exec(dictHeader);
+  const bpcMatch = /\/BitsPerComponent\s+(\d+)/.exec(dictHeader);
+
+  const columns = columnsMatch ? Math.max(1, Number.parseInt(columnsMatch[1], 10)) : 1;
+  const colors = colorsMatch ? Math.max(1, Number.parseInt(colorsMatch[1], 10)) : 1;
+  const bitsPerComponent = bpcMatch ? Math.max(1, Number.parseInt(bpcMatch[1], 10)) : 8;
+
+  // TIFF Predictor 2 (horizontal differencing, 8-bit components)
+  if (predictor === 2) {
+    if (bitsPerComponent !== 8) return decoded;
+    const rowBytes = columns * colors;
+    if (rowBytes <= 0 || decoded.length % rowBytes !== 0) return decoded;
+    const out = Buffer.from(decoded);
+    for (let offset = 0; offset < out.length; offset += rowBytes) {
+      for (let i = colors; i < rowBytes; i += 1) {
+        out[offset + i] = (out[offset + i] + out[offset + i - colors]) & 0xff;
+      }
+    }
+    return out;
+  }
+
+  // PNG Predictors 10–15: each row starts with a 1-byte PNG filter type (0..4)
+  if (predictor >= 10 && predictor <= 15) {
+    const bpp = Math.max(1, Math.ceil((colors * bitsPerComponent) / 8));
+    const rowBytes = Math.ceil((columns * colors * bitsPerComponent) / 8);
+    const stride = rowBytes + 1;
+    if (rowBytes <= 0 || decoded.length === 0 || decoded.length % stride !== 0) {
+      return decoded;
+    }
+
+    const rowCount = decoded.length / stride;
+    const out = Buffer.allocUnsafe(rowCount * rowBytes);
+
+    for (let row = 0; row < rowCount; row += 1) {
+      const srcOffset = row * stride;
+      const dstOffset = row * rowBytes;
+      const filterType = decoded[srcOffset];
+      const prevOffset = dstOffset - rowBytes;
+
+      for (let i = 0; i < rowBytes; i += 1) {
+        const rawByte = decoded[srcOffset + 1 + i];
+        const left = i >= bpp ? out[dstOffset + i - bpp] : 0;
+        const up = row > 0 ? out[prevOffset + i] : 0;
+        const upLeft = row > 0 && i >= bpp ? out[prevOffset + i - bpp] : 0;
+
+        let val: number;
+        switch (filterType) {
+          case 0: // None
+            val = rawByte;
+            break;
+          case 1: // Sub
+            val = (rawByte + left) & 0xff;
+            break;
+          case 2: // Up
+            val = (rawByte + up) & 0xff;
+            break;
+          case 3: // Average
+            val = (rawByte + ((left + up) >> 1)) & 0xff;
+            break;
+          case 4: // Paeth
+            val = (rawByte + paethPredictor(left, up, upLeft)) & 0xff;
+            break;
+          default:
+            return decoded;
+        }
+        out[dstOffset + i] = val;
+      }
+    }
+    return out;
+  }
+
+  return decoded;
+}
+
 function tryDecompressStream(
   rawBytes: Buffer,
   dictHeader: string,
@@ -67,13 +161,13 @@ function tryDecompressStream(
   ]) {
     if (candidate.length === 0) continue;
     try {
-      return inflateSync(candidate, { maxOutputLength });
+      return applyPdfPredictor(inflateSync(candidate, { maxOutputLength }), dictHeader);
     } catch (err) {
       if (isBufferTooLargeError(err)) {
         return null;
       }
       try {
-        return inflateRawSync(candidate, { maxOutputLength });
+        return applyPdfPredictor(inflateRawSync(candidate, { maxOutputLength }), dictHeader);
       } catch (rawErr) {
         if (isBufferTooLargeError(rawErr)) {
           return null;
@@ -692,7 +786,15 @@ export function extractTextFromPdfBuffer(pdfBuffer: Buffer): string {
       totalDecompressedBytes < MAX_PDF_TOTAL_DECOMPRESSED_BYTES
     ) {
       streamsProcessed += 1;
-      const dictWindowStart = Math.max(0, streamMarker - 1024);
+      // Audit 3 M7: Scan back to enclosing `obj` boundary (capped at 16 KB) so large
+      // inline Font/Resource/DecodeParms dictionaries aren't truncated at 1 KB.
+      const maxDictLookback = Math.max(0, streamMarker - 16384);
+      const lastObjIdx = rawLatin1.lastIndexOf(' obj', streamMarker);
+      let dictWindowStart = maxDictLookback;
+      if (lastObjIdx >= maxDictLookback) {
+        const lineStart = rawLatin1.lastIndexOf('\n', lastObjIdx);
+        dictWindowStart = Math.max(maxDictLookback, lineStart >= 0 ? lineStart + 1 : lastObjIdx - 16);
+      }
       const dictHeader = rawLatin1.slice(dictWindowStart, streamMarker);
       const objId = findEnclosingObjId(dictHeader);
       if (objId !== null) {

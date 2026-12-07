@@ -61,6 +61,7 @@ export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
 export interface RegisterPerksToolsDeps {
   repo: LedgerRepository;
   catalog?: CatalogIndex;
+  getCatalog?: () => CatalogIndex;
   now?: () => Date;
   actor?: AuditActor;
   clientName?: string;
@@ -133,6 +134,13 @@ const benefitUsageItemShape = {
     .string()
     .optional()
     .describe('Natural benefit selector (e.g. "Uber Cash", "Saks", "Resy").'),
+  occurrenceIndex: z
+    .number()
+    .int()
+    .min(0)
+    .max(11)
+    .optional()
+    .describe('Optional 0-based occurrence index when a benefit has multiple slots per cycle.'),
   customBenefitId: z.string().optional().describe('Custom benefit ID.'),
   playerLabel: z.string().optional().describe('Household player label (e.g. "P1", "P2").'),
   lastFourDigits: z.string().optional().describe('Card last 4 (or 5 for Amex) digits.'),
@@ -179,7 +187,7 @@ const structuredStatementLineSchema = z.object({
  * Shared identically by Perks Reminder Local (stdio) and Perks Reminder Web (Streamable HTTP).
  */
 export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDeps): void {
-  const catalog = deps.catalog ?? getDefaultCatalogIndex();
+  const getCatalog = deps.getCatalog ?? (() => deps.catalog ?? getDefaultCatalogIndex());
   const getNow = deps.now ?? (() => new Date());
   const defaultActor: AuditActor = deps.actor ?? 'agent';
 
@@ -209,6 +217,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(async () => {
+        const catalog = getCatalog();
         const cards = catalog.listCards({
           query: args.query,
           issuer: args.issuer,
@@ -276,7 +285,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(async () => {
-        const matches = catalog.findUsageGuides({
+        const matches = getCatalog().findUsageGuides({
           benefitCatalogKey: args.benefitCatalogKey,
           query: args.query,
         });
@@ -326,7 +335,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        getWalletSummary(deps.repo, catalog, {
+        getWalletSummary(deps.repo, getCatalog(), {
           playerLabel: args.playerLabel,
           cardId: args.cardId,
           status: args.status,
@@ -364,6 +373,10 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .string()
           .optional()
           .describe('Optional default playerLabel applied when using shorthand.'),
+        nickname: z
+          .string()
+          .optional()
+          .describe('Optional default nickname applied when adding card(s).'),
         openedDate: z
           .string()
           .optional()
@@ -382,9 +395,10 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        addCards(deps.repo, catalog, {
+        addCards(deps.repo, getCatalog(), {
           shorthand: args.shorthand,
           cards: args.cards,
+          nickname: args.nickname,
           playerLabel: args.playerLabel,
           openedDate: args.openedDate,
           lastFourDigits: args.lastFourDigits,
@@ -437,7 +451,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        updateCard(deps.repo, catalog, {
+        updateCard(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('update_card'),
           now: getNow(),
@@ -496,7 +510,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        setBenefitUsage(deps.repo, catalog, {
+        setBenefitUsage(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('set_benefit_usage', args.idempotencyKey),
           now: getNow(),
@@ -532,7 +546,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        batchSetBenefitUsage(deps.repo, catalog, {
+        batchSetBenefitUsage(deps.repo, getCatalog(), {
           updates: args.updates,
           expectedRevision: args.expectedRevision,
           idempotencyKey: args.idempotencyKey,
@@ -569,7 +583,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        setTrackingMode(deps.repo, catalog, {
+        setTrackingMode(deps.repo, getCatalog(), {
           ...args,
           audit: makeAudit('set_tracking_mode'),
           now: getNow(),
@@ -613,6 +627,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() => {
+        const catalog = getCatalog();
         if (args.action === 'delete') {
           return manageCustomBenefit(deps.repo, catalog, {
             action: 'delete',
@@ -671,7 +686,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        reconcileStatementLines(deps.repo, catalog, {
+        reconcileStatementLines(deps.repo, getCatalog(), {
           lines: args.lines?.map((line) => ({
             postedDate: line.postedDate ?? null,
             description: line.description,
@@ -717,7 +732,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        exportExpiringIcs(deps.repo, catalog, {
+        exportExpiringIcs(deps.repo, getCatalog(), {
           horizonDays: args.horizonDays,
           playerLabel: args.playerLabel,
           baseBufferDays: args.baseBufferDays,
@@ -742,6 +757,10 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .max(500)
           .optional()
           .describe('When auditId is omitted, return the N most recent audit entries (default 10).'),
+        force: z
+          .boolean()
+          .optional()
+          .describe('Bypass conflict guard when reverting an older entry whose entities were modified later.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -755,6 +774,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         undoOrListAuditEntries(deps.repo, {
           auditId: args.auditId,
           listRecentLimit: args.listRecentLimit,
+          force: args.force,
           audit: makeAudit('undo_audit_entry'),
         })
       )
@@ -777,7 +797,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     },
     async (args) =>
       runTool(() =>
-        ingestBenefitStatus(deps.repo, catalog, {
+        ingestBenefitStatus(deps.repo, getCatalog(), {
           cards: args.cards,
           statementText: args.statementText,
           statementLines: args.statementLines,

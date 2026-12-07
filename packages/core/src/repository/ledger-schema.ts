@@ -3,12 +3,12 @@
 
 import { z } from 'zod';
 import { STATIC_CATALOG_UPDATED_AT } from '../catalog/static-catalog.js';
-import { isValidIsoCalendarDate } from '../reconciler/parsing-primitives.js';
+import { isValidIsoCalendarDate } from '../cycles/dateUtils.js';
 
 export const IsoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date.')
-  .refine(isValidIsoCalendarDate, 'Expected a valid calendar date (YYYY-MM-DD).');
+  .refine((val) => isValidIsoCalendarDate(val), 'Expected a valid calendar date (YYYY-MM-DD).');
 
 export const IsoDateTimeSchema = z
   .string()
@@ -52,6 +52,7 @@ export type CardEventRecord = z.infer<typeof CardEventRecordSchema>;
 
 export const CardRecordSchema = z.object({
   id: z.string().min(1),
+  syncKey: z.string().min(1).optional(),
   cardCatalogKey: z.string().min(1),
   name: z.string().min(1),
   issuer: z.string().min(1),
@@ -68,29 +69,66 @@ export const CardRecordSchema = z.object({
   productChangedFrom: z.string().nullable(),
   productChangedTo: z.string().nullable(),
   lifecycleNotes: z.string().nullable(),
+  createdAt: IsoDateTimeSchema.optional(),
+  updatedAt: IsoDateTimeSchema.optional(),
   events: z.array(CardEventRecordSchema),
 });
 export type CardRecord = z.infer<typeof CardRecordSchema>;
 
-export const CustomBenefitRecordSchema = z.object({
-  id: z.string().min(1),
-  creditCardId: z.string().min(1).nullable(),
-  description: z.string().min(1),
-  category: z.string().min(1),
-  maxAmount: z.number().finite().nonnegative().nullable(),
-  frequency: BenefitFrequencySchema,
-  startDate: IsoDateSchema,
-  endDate: IsoDateSchema.nullable(),
-  cycleAlignment: BenefitCycleAlignmentSchema,
-  fixedCycleStartMonth: z.number().int().min(1).max(12).nullable(),
-  fixedCycleDurationMonths: z.number().int().min(1).nullable(),
-  occurrencesInCycle: z.number().int().min(1).max(12),
-});
+export const CustomBenefitRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    syncKey: z.string().min(1).optional(),
+    creditCardId: z.string().min(1).nullable(),
+    description: z.string().min(1),
+    category: z.string().min(1),
+    maxAmount: z.number().finite().nonnegative().nullable(),
+    frequency: BenefitFrequencySchema,
+    startDate: IsoDateSchema,
+    endDate: IsoDateSchema.nullable(),
+    cycleAlignment: BenefitCycleAlignmentSchema,
+    fixedCycleStartMonth: z.number().int().min(1).max(12).nullable(),
+    fixedCycleDurationMonths: z.number().int().min(1).nullable(),
+    occurrencesInCycle: z.number().int().min(1).max(12),
+    updatedAt: IsoDateTimeSchema.optional(),
+  })
+  .superRefine((benefit, ctx) => {
+    if (benefit.endDate !== null && benefit.endDate < benefit.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endDate'],
+        message: 'Custom benefit endDate cannot be earlier than startDate.',
+      });
+    }
+    if (
+      benefit.fixedCycleDurationMonths !== null &&
+      benefit.cycleAlignment === 'CALENDAR_FIXED' &&
+      benefit.fixedCycleDurationMonths > 12
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fixedCycleDurationMonths'],
+        message: 'CALENDAR_FIXED custom benefits cannot have fixedCycleDurationMonths > 12.',
+      });
+    }
+    if (
+      benefit.fixedCycleDurationMonths !== null &&
+      benefit.fixedCycleDurationMonths > 12 &&
+      benefit.frequency !== 'YEARLY'
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fixedCycleDurationMonths'],
+        message: 'Multi-year fixedCycleDurationMonths > 12 is only supported for YEARLY benefits.',
+      });
+    }
+  });
 export type CustomBenefitRecord = z.infer<typeof CustomBenefitRecordSchema>;
 
 export const BenefitStatusRecordSchema = z
   .object({
     id: z.string().min(1),
+    syncKey: z.string().min(1).optional(),
     creditCardId: z.string().min(1).nullable(),
     benefitCatalogKey: z.string().min(1).nullable(),
     customBenefitId: z.string().min(1).nullable(),
@@ -102,6 +140,7 @@ export const BenefitStatusRecordSchema = z
     completedAt: IsoDateTimeSchema.nullable(),
     isNotUsable: z.boolean(),
     claimSource: BenefitClaimSourceSchema.nullable(),
+    updatedAt: IsoDateTimeSchema.optional(),
   })
   .refine(
     (row) => Boolean(row.benefitCatalogKey) !== Boolean(row.customBenefitId),
@@ -112,10 +151,12 @@ export type BenefitStatusRecord = z.infer<typeof BenefitStatusRecordSchema>;
 export const TrackingPreferenceRecordSchema = z
   .object({
     id: z.string().min(1),
+    syncKey: z.string().min(1).optional(),
     creditCardId: z.string().min(1).nullable(),
     benefitCatalogKey: z.string().min(1).nullable(),
     customBenefitId: z.string().min(1).nullable(),
     mode: BenefitTrackingModeSchema,
+    updatedAt: IsoDateTimeSchema.optional(),
   })
   .refine(
     (row) => Boolean(row.benefitCatalogKey) !== Boolean(row.customBenefitId),
@@ -154,6 +195,7 @@ export const AuditLogEntrySchema = z.object({
   clientName: z.string().optional(),
   toolName: z.string().min(1),
   idempotencyKey: z.string().optional(),
+  requestHash: z.string().optional(),
   summary: z.string().min(1),
   targetType: AuditTargetTypeSchema,
   targetIds: z.array(z.string()),

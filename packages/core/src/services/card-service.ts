@@ -4,7 +4,12 @@
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
 import { validateCardDigits } from '../cycles/cardDisplayUtils.js';
-import { IsoDateSchema, type CardRecord } from '../repository/ledger-schema.js';
+import {
+  CardEventTypeSchema,
+  CardLifecycleStatusSchema,
+  IsoDateSchema,
+  type CardRecord,
+} from '../repository/ledger-schema.js';
 import type {
   AuditMeta,
   CreateCardInput,
@@ -16,6 +21,7 @@ import {
   PerksErrorCode,
   type AmbiguousCardCandidate,
 } from '../types/index.js';
+import { resolveCatalogCardToken } from './selectors.js';
 
 export interface StructuredAddCardItem {
   cardCatalogKey: string;
@@ -28,9 +34,11 @@ export interface StructuredAddCardItem {
 export interface AddCardsServiceInput {
   shorthand?: string;
   cards?: StructuredAddCardItem[];
+  nickname?: string | null;
   playerLabel?: string | null;
   openedDate?: string | null;
   lastFourDigits?: string | null;
+  expectedRevision?: number;
   audit?: AuditMeta;
   now?: Date;
 }
@@ -51,7 +59,10 @@ function normalizeClearableString(
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function validateOptionalDate(value: string | null | undefined, field: string): string | null | undefined {
+function validateOptionalDate(
+  value: string | null | undefined,
+  field: string
+): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null || value === '') return null;
   const parsed = IsoDateSchema.safeParse(value);
@@ -97,54 +108,51 @@ export async function addCards(
   }
 
   const createInputs: CreateCardInput[] = [];
+  const sharedNickname = normalizeClearableString(input.nickname) ?? null;
 
   if (hasShorthand) {
+    // Expand bulk list tokens using `parseBulkCardInput` then resolve each distinct token cleanly
+    const rawTokens = input
+      .shorthand!.split(/[\n,]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
     const bulkCatalog = catalog.cards.map((c) => ({
       id: c.catalogKey,
       name: c.name,
       issuer: c.issuer,
     }));
-    const parsedItems = parseBulkCardInput(input.shorthand!, bulkCatalog);
-    const normalizeToken = (value: string) =>
-      value
-        .toLowerCase()
-        .replace(/&/g, ' and ')
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    const parsedItems = parseBulkCardInput(rawTokens.join(','), bulkCatalog);
 
     for (const item of parsedItems) {
-      const normInput = normalizeToken(item.input);
-      const isExactName =
-        item.matchedCard !== null && normalizeToken(item.matchedCard.name) === normInput;
-      // If parseBulkCardInput returned multiple equally-matching candidates (e.g. "hilton" or
-      // "sapphire") rather than a unique alias/exact match, refuse to guess.
-      const tiedSubstringCandidates =
-        !isExactName && item.candidates.length > 1
-          ? item.candidates.filter((c) => normalizeToken(c.name).includes(normInput))
-          : [];
-      const isAmbiguous = !item.matchedCard || tiedSubstringCandidates.length > 1;
-
-      if (isAmbiguous) {
-        const list = tiedSubstringCandidates.length > 1 ? tiedSubstringCandidates : item.candidates;
-        const candidates: AmbiguousCardCandidate[] = list.map((c) => ({
-          id: c.id,
-          cardCatalogKey: c.id,
+      if (item.error && !item.matchedCard && item.candidates.length === 0) {
+        if (/Invalid copy count/i.test(item.error)) {
+          throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR, item.error);
+        }
+      }
+      const res = resolveCatalogCardToken(item.input, catalog);
+      if (res.kind === 'ambiguous') {
+        const candidates: AmbiguousCardCandidate[] = res.candidates.map((c) => ({
+          id: c.catalogKey,
+          cardCatalogKey: c.catalogKey,
           displayName: c.name,
           nickname: null,
           lastFourDigits: null,
           playerLabel: null,
         }));
-        if (candidates.length > 0) {
-          throw new PerksCoreError(
-            PerksErrorCode.AMBIGUOUS_CARD,
-            `Could not unambiguously match card "${item.input}". Pick a catalog card from candidates.`,
-            { candidates }
-          );
-        }
         throw new PerksCoreError(
-          PerksErrorCode.NOT_FOUND,
-          `No catalog card matched "${item.input}". Call list_catalog to inspect supported cards.`
+          PerksErrorCode.AMBIGUOUS_CARD,
+          `Could not unambiguously match card "${item.input}". Pick a catalog card from candidates.`,
+          { candidates }
+        );
+      }
+      if (res.kind === 'unresolved') {
+        throw new PerksCoreError(
+          res.error && /Invalid copy count/i.test(res.error)
+            ? PerksErrorCode.VALIDATION_ERROR
+            : PerksErrorCode.NOT_FOUND,
+          res.error ??
+            `No catalog card matched "${item.input}". Call list_catalog to inspect supported cards.`
         );
       }
     }
@@ -174,7 +182,7 @@ export async function addCards(
         issuer: catalogCard.issuer,
         openedDate: sharedOpened,
         lastFourDigits: digits,
-        nickname: null,
+        nickname: sharedNickname,
         playerLabel: input.playerLabel ?? null,
         annualFeeAmount: catalogCard.annualFee,
       });
@@ -207,14 +215,17 @@ export async function addCards(
         issuer: catalogCard.issuer,
         openedDate,
         lastFourDigits: digits,
-        nickname: item.nickname ?? null,
+        nickname: normalizeClearableString(item.nickname) ?? sharedNickname,
         playerLabel: item.playerLabel ?? input.playerLabel ?? null,
         annualFeeAmount: catalogCard.annualFee,
       });
     }
   }
 
-  const created = await repo.createCards(createInputs, audit);
+  const created = await repo.createCards(createInputs, audit, {
+    expectedRevision: input.expectedRevision,
+    now,
+  });
   const { inserted } = await repo.ensureCyclesMaterialized(now, catalog);
 
   return {
@@ -227,6 +238,7 @@ export async function addCards(
 
 export interface UpdateCardServiceInput extends UpdateCardInput {
   cardId: string;
+  expectedRevision?: number;
   audit?: AuditMeta;
   now?: Date;
 }
@@ -248,12 +260,40 @@ export async function updateCard(
     throw new PerksCoreError(PerksErrorCode.NOT_FOUND, `Card not found: ${input.cardId}`);
   }
 
-  if (input.lastFourDigits !== undefined && input.lastFourDigits !== null && input.lastFourDigits.trim()) {
+  if (
+    input.lastFourDigits !== undefined &&
+    input.lastFourDigits !== null &&
+    input.lastFourDigits.trim()
+  ) {
     const check = validateCardDigits(input.lastFourDigits, existing.issuer);
     if (!check.valid) {
       throw new PerksCoreError(
         PerksErrorCode.VALIDATION_ERROR,
         check.error ?? 'Invalid lastFourDigits.'
+      );
+    }
+  }
+
+  // H6: Validate annualFeeAmount, lifecycleStatus, and appendEvent.eventType upfront.
+  if (input.annualFeeAmount !== undefined && input.annualFeeAmount !== null) {
+    if (
+      typeof input.annualFeeAmount !== 'number' ||
+      !Number.isFinite(input.annualFeeAmount) ||
+      input.annualFeeAmount < 0
+    ) {
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        'annualFeeAmount must be null or a finite number >= 0.'
+      );
+    }
+  }
+
+  if (input.lifecycleStatus !== undefined) {
+    const parsedStatus = CardLifecycleStatusSchema.safeParse(input.lifecycleStatus);
+    if (!parsedStatus.success) {
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        `Invalid lifecycleStatus "${String(input.lifecycleStatus)}"; expected ACTIVE, CLOSED, or PRODUCT_CHANGED.`
       );
     }
   }
@@ -299,6 +339,13 @@ export async function updateCard(
       : {}),
     ...(input.appendEvent !== undefined
       ? (() => {
+          const parsedEventType = CardEventTypeSchema.safeParse(input.appendEvent.eventType);
+          if (!parsedEventType.success) {
+            throw new PerksCoreError(
+              PerksErrorCode.VALIDATION_ERROR,
+              `Invalid appendEvent.eventType "${String(input.appendEvent.eventType)}".`
+            );
+          }
           const eventDescription = input.appendEvent.description?.trim() ?? '';
           if (!eventDescription) {
             throw new PerksCoreError(
@@ -309,6 +356,7 @@ export async function updateCard(
           return {
             appendEvent: {
               ...input.appendEvent,
+              eventType: parsedEventType.data,
               eventDate: validateRequiredDate(input.appendEvent.eventDate, 'appendEvent.eventDate'),
               description: eventDescription,
             },
@@ -317,7 +365,11 @@ export async function updateCard(
       : {}),
   };
 
-  const result = await repo.updateCard(input.cardId, patch, audit);
+  const result = await repo.updateCard(input.cardId, patch, audit, {
+    expectedRevision: input.expectedRevision,
+    now,
+    catalog,
+  });
   if (input.openedDate !== undefined || input.lifecycleStatus !== undefined) {
     await repo.ensureCyclesMaterialized(now, catalog);
   }
@@ -326,11 +378,14 @@ export async function updateCard(
 
 export async function deleteCard(
   repo: LedgerRepository,
-  input: { cardId: string; audit?: AuditMeta }
+  input: { cardId: string; expectedRevision?: number; audit?: AuditMeta; now?: Date }
 ): Promise<{ deletedCardId: string; auditId: string; revision: number }> {
   const audit: AuditMeta = input.audit ?? {
     actor: 'agent',
     toolName: 'delete_card',
   };
-  return repo.deleteCard(input.cardId, audit);
+  return repo.deleteCard(input.cardId, audit, {
+    expectedRevision: input.expectedRevision,
+    now: input.now,
+  });
 }

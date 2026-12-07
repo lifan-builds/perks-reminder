@@ -95,7 +95,7 @@ describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YT
 
     // Ambiguous queries return all 3 copies cleanly
     await expect(
-      setBenefitUsage(repo, catalog, { cardQuery: 'Amex Platinum', benefitQuery: 'Saks', markComplete: true, now })
+      setBenefitUsage(repo, catalog, { cardQuery: 'Amex Platinum', benefitQuery: 'Lululemon', markComplete: true, now })
     ).rejects.toMatchObject({
       code: PerksErrorCode.AMBIGUOUS_CARD,
       candidates: expect.arrayContaining([
@@ -117,10 +117,10 @@ describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YT
     });
 
     // Exact 5-digit & nickname selectors resolve in one call
-    const r20002 = await setBenefitUsage(repo, catalog, { lastFourDigits: '20002', benefitQuery: 'Saks', usedAmount: 25, now });
+    const r20002 = await setBenefitUsage(repo, catalog, { lastFourDigits: '20002', benefitQuery: 'Lululemon', usedAmount: 25, now });
     expect(r20002.benefitStatus.creditCardId).toBe(plat20002.id);
 
-    const rSchwab = await setBenefitUsage(repo, catalog, { cardQuery: 'Schwab', benefitQuery: 'Saks', usedAmount: 20, now });
+    const rSchwab = await setBenefitUsage(repo, catalog, { cardQuery: 'Schwab', benefitQuery: 'Lululemon', usedAmount: 20, now });
     expect(rSchwab.benefitStatus.creditCardId).toBe(platSchwab.id);
 
     const rPlat40004 = await setBenefitUsage(repo, catalog, { cardQuery: 'plat 40004', benefitQuery: 'Resy', usedAmount: 30, now });
@@ -159,7 +159,7 @@ describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YT
     const rec = await reconcileStatementLines(repo, catalog, {
       mode: 'preview',
       lines: [
-        { postedDate: '2026-12-03', description: 'SAKS FIFTH AVENUE CREDIT', amount: 25, cardDigitsHint: '20002' },
+        { postedDate: '2026-12-03', description: 'AMEX LULULEMON CREDIT', amount: 25, cardDigitsHint: '20002' },
         { postedDate: '2026-12-03', description: 'RESY STATEMENT CREDIT', amount: 100 },
       ],
       now,

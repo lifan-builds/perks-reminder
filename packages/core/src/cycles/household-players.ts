@@ -76,12 +76,13 @@ export function matchesPlayerFilter(
   card: CardWithPlayerIdentity | null | undefined,
   filter: string | null | undefined
 ): boolean {
-  if (!filter || filter === ALL_PLAYERS_FILTER) return true;
+  const trimmed = typeof filter === 'string' ? filter.trim() : '';
+  if (!trimmed || trimmed.toUpperCase() === ALL_PLAYERS_FILTER) return true;
   const resolved = resolveCardPlayerLabel(card);
-  if (filter === UNASSIGNED_PLAYER_FILTER) {
+  if (trimmed.toUpperCase() === UNASSIGNED_PLAYER_FILTER) {
     return resolved === null;
   }
-  const normalizedFilter = normalizePlayerLabel(filter);
+  const normalizedFilter = normalizePlayerLabel(trimmed);
   if (!normalizedFilter || !resolved) return false;
   return resolved.toLowerCase() === normalizedFilter.toLowerCase();
 }

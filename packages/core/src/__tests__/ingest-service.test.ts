@@ -31,7 +31,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
           benefits: [
             { benefit: 'Monthly Uber Cash', trackingMode: 'AUTO_CLAIM' },
             { benefit: 'Equinox', trackingMode: 'IGNORE' },
-            { benefit: 'Saks', status: 'completed' },
+            { benefit: 'Lululemon', status: 'completed' },
             { benefit: 'Resy', usedAmount: 40 },
           ],
         },
@@ -86,13 +86,13 @@ describe('ingest_benefit_status structured ingestion service', () => {
     ]);
 
     expect(receipt.benefitsUpdated).toHaveLength(5);
-    const saksDiff = receipt.benefitsUpdated.find((b) =>
-      b.benefitDescription.includes('Saks')
+    const luluDiff = receipt.benefitsUpdated.find((b) =>
+      b.benefitDescription.toLowerCase().includes('lululemon')
     );
-    expect(saksDiff).toMatchObject({
+    expect(luluDiff).toMatchObject({
       before: { usedAmount: 0, isCompleted: false, isNotUsable: false },
-      after: { usedAmount: 50, isCompleted: true, isNotUsable: false },
-      maxAmount: 50,
+      after: { usedAmount: 75, isCompleted: true, isNotUsable: false },
+      maxAmount: 75,
       cycleEndDate: '2026-12-31',
     });
 
@@ -125,9 +125,9 @@ describe('ingest_benefit_status structured ingestion service', () => {
 
     expect(receipt.needsDisambiguation).toEqual([]);
     expect(receipt.unresolved).toEqual([]);
-    // $15 Monthly Uber Cash (AUTO_CLAIM) + $50 Saks + $40 Resy + $300 VX Travel = $405
+    // $15 Monthly Uber Cash (AUTO_CLAIM) + $75 Lululemon + $40 Resy + $300 VX Travel = $430
     expect(receipt.walletTotals.cardCount).toBe(3);
-    expect(receipt.walletTotals.claimedUsd).toBe(405);
+    expect(receipt.walletTotals.claimedUsd).toBe(430);
     expect(receipt.walletTotals.remainingUsd).toBeGreaterThan(0);
     expect(receipt.walletTotals.expiringWithin30DaysCount).toBeGreaterThan(0);
 
@@ -162,8 +162,16 @@ describe('ingest_benefit_status structured ingestion service', () => {
       maxAmount: null,
     });
 
-    // Undo the initial onboarding auditId and verify the entire wallet reverts cleanly to empty
-    const undoRes = await undoOrListAuditEntries(repo, { auditId: receipt.auditId! });
+    // Non-latest undo of onboarding rejects cleanly without force because FNA was edited later (C5),
+    // and reverts the entire wallet cleanly when force: true is specified.
+    await expect(
+      undoOrListAuditEntries(repo, { auditId: receipt.auditId! })
+    ).rejects.toMatchObject({ code: PerksErrorCode.CONFLICT_REVISION });
+
+    const undoRes = await undoOrListAuditEntries(repo, {
+      auditId: receipt.auditId!,
+      force: true,
+    });
     expect('undoneAuditId' in undoRes && undoRes.undoneAuditId).toBe(receipt.auditId);
 
     const exported = await repo.exportLedgerV2();
@@ -254,13 +262,13 @@ describe('ingest_benefit_status structured ingestion service', () => {
         // Ambiguous: 3 Amex Plats exist — must NOT create a 4th copy or abort the batch!
         {
           card: 'Amex Platinum',
-          benefits: [{ benefit: 'Saks', status: 'completed' }],
+          benefits: [{ benefit: 'Lululemon', status: 'completed' }],
         },
         // Exact nickname match via `card` field
         {
           card: 'Schwab',
           benefits: [
-            { benefit: 'Saks', status: 'completed' },
+            { benefit: 'Lululemon', status: 'completed' },
             // Ambiguous benefit in Dec ($15 Monthly Uber Cash + $20 Additional Uber Cash)
             { benefit: 'Uber Cash', status: 'completed' },
             // Unresolved benefit on matched card
@@ -356,7 +364,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
           card: 'Amex Plat',
           lastFourDigits: '90009',
           nickname: 'MS Plat',
-          benefits: [{ benefit: 'Saks', usedAmount: 25 }],
+          benefits: [{ benefit: 'Lululemon', usedAmount: 25 }],
         },
       ],
       now,
@@ -404,7 +412,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
 
     const csvText = [
       'Date,Description,Amount',
-      '12/04/2026,SAKS FIFTH AVENUE CREDIT,-50.00',
+      '12/04/2026,AMEX LULULEMON CREDIT,-75.00',
     ].join('\n');
 
     const receipt = await ingestBenefitStatus(repo, catalog, {
@@ -451,15 +459,15 @@ describe('ingest_benefit_status structured ingestion service', () => {
     expect(receipt.trackingModesUpdated).toHaveLength(2);
     expect(receipt.benefitsUpdated).toHaveLength(1);
     expect(receipt.statementReconciliation).toMatchObject({
-      appliedCount: 2, // $200 Airline Fee (statementLines) + $50 Saks (statementText)
+      appliedCount: 2, // $200 Airline Fee (statementLines) + $75 Lululemon (statementText)
       alreadyClaimedCount: 0,
-      totalRecordedAmount: 250,
+      totalRecordedAmount: 275,
       unmatchedCount: 1,
       ambiguousCredits: [],
     });
-    // $60 Resy + $10 Gold Uber Cash (AUTO) + $200 Airline Fee + $50 Saks = $320
+    // $60 Resy + $10 Gold Uber Cash (AUTO) + $200 Airline Fee + $75 Lululemon = $345
     expect(receipt.walletTotals.cardCount).toBe(2);
-    expect(receipt.walletTotals.claimedUsd).toBe(320);
+    expect(receipt.walletTotals.claimedUsd).toBe(345);
 
     // Retry with same idempotencyKey replays without mutating
     const replay = await ingestBenefitStatus(repo, catalog, {
@@ -471,7 +479,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
     expect(replay.applied).toBe(true);
     expect(replay.auditId).toBe(receipt.auditId);
     expect(replay.revision).toBe(receipt.revision);
-    expect(replay.walletTotals.claimedUsd).toBe(320);
+    expect(replay.walletTotals.claimedUsd).toBe(345);
 
     // Single undo_audit_entry reverts created Gold card, Equinox IGNORE, Resy $60, AND both statement claims!
     await undoOrListAuditEntries(repo, { auditId: receipt.auditId! });
@@ -490,7 +498,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
         {
           card: 'Amex Plat',
           lastFourDigits: '50005',
-          benefits: [{ benefit: 'Saks', status: 'completed' }],
+          benefits: [{ benefit: 'Lululemon', status: 'completed' }],
         },
       ],
       dryRun: true,
@@ -504,7 +512,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
     expect(preview.revision).toBe(0);
     expect(preview.cardsCreated).toHaveLength(1);
     expect(preview.benefitsUpdated).toHaveLength(1);
-    expect(preview.walletTotals.claimedUsd).toBe(50);
+    expect(preview.walletTotals.claimedUsd).toBe(75);
 
     // Ledger is still completely untouched
     const summaryAfterDryRun = await getWalletSummary(repo, catalog, { now });
@@ -517,7 +525,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
         {
           card: 'Amex Plat',
           lastFourDigits: '50005',
-          benefits: [{ benefit: 'Saks', status: 'completed' }],
+          benefits: [{ benefit: 'Lululemon', status: 'completed' }],
         },
       ],
       dryRun: false,
@@ -573,7 +581,7 @@ describe('ingest_benefit_status structured ingestion service', () => {
         {
           card: 'Amex Plat',
           lastFourDigits: '50005',
-          benefits: [{ benefit: 'Saks', status: 'completed' }],
+          benefits: [{ benefit: 'Lululemon', status: 'completed' }],
         },
       ],
       idempotencyKey: 'fallback-ingest-1',

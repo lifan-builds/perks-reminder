@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import fs from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPerksMcpServer, type CatalogIndex } from '@perks-reminder/core';
-import { loadCatalog } from './catalog/catalog-loader.js';
+import { getCatalogCachePath, loadCatalog } from './catalog/catalog-loader.js';
 import { resolveLedgerPath } from './storage/config.js';
 import { JsonLedgerRepository } from './storage/json-ledger-repository.js';
 
@@ -32,6 +33,50 @@ export interface StartedStdioMcpServer {
 }
 
 /**
+ * Creates a dynamic catalog supplier that stats `catalog-cache.json`'s `mtimeMs`
+ * lazily on each MCP tool call so `perks-reminder catalog refresh` takes effect
+ * without requiring an MCP host restart.
+ */
+function createLiveCatalogSupplier(options: StartStdioMcpServerOptions): () => CatalogIndex {
+  if (options.catalog) {
+    const fixed = options.catalog;
+    return () => fixed;
+  }
+
+  const cachePath = getCatalogCachePath({
+    cacheDir: options.cacheDir,
+    homeDir: options.homeDir,
+  });
+  let cachedCatalog = loadCatalog({
+    cacheDir: options.cacheDir,
+    homeDir: options.homeDir,
+  }).catalog;
+  let lastMtimeMs: number | null = null;
+  try {
+    lastMtimeMs = fs.statSync(cachePath).mtimeMs;
+  } catch {
+    lastMtimeMs = null;
+  }
+
+  return () => {
+    let currentMtimeMs: number | null = null;
+    try {
+      currentMtimeMs = fs.statSync(cachePath).mtimeMs;
+    } catch {
+      currentMtimeMs = null;
+    }
+    if (currentMtimeMs !== lastMtimeMs) {
+      lastMtimeMs = currentMtimeMs;
+      cachedCatalog = loadCatalog({
+        cacheDir: options.cacheDir,
+        homeDir: options.homeDir,
+      }).catalog;
+    }
+    return cachedCatalog;
+  };
+}
+
+/**
  * Creates and connects the Perks Reminder Local stdio MCP server.
  * Strictly avoids writing anything to `stdout` outside the JSON-RPC transport.
  */
@@ -45,22 +90,20 @@ export async function startStdioMcpServer(
     configPath: options.configPath,
   });
 
-  const catalog =
-    options.catalog ??
-    loadCatalog({
-      cacheDir: options.cacheDir,
-      homeDir: options.homeDir,
-    }).catalog;
+  const getCatalog = createLiveCatalogSupplier(options);
+  const catalog = getCatalog();
 
   const repo = new JsonLedgerRepository({
     ledgerPath: resolved.ledgerPath,
     catalog,
+    getCatalog,
     now: options.now,
   });
 
   const server = createPerksMcpServer({
     repo,
     catalog,
+    getCatalog,
     now: options.now,
     actor: 'agent',
     clientName: options.clientName ?? 'perks-reminder-local-mcp',
