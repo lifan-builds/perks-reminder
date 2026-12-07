@@ -1,6 +1,6 @@
 {
   "name": "perks-reminder-monorepo",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Open-source credit card perks memory for AI agents: runtime-agnostic core engine, canonical 88-card catalog, local stdio MCP server & CLI, and Agent Skill.",

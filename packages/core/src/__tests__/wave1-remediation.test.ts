@@ -892,4 +892,27 @@ describe('Wave 1 core engine remediation regressions (C1-C7, H1-H10, M1-M10, L1-
     );
     expect(activeIhgLedger.length).toBeGreaterThan(0);
   });
+
+  it('does not treat hyphenated Account Ending card digits as freeform trailing dollar amounts', () => {
+    const freeform = [
+      'Account Ending 4-71005',
+      'Account Ending -82009',
+      '12/04/2026  PLATINUM LULULEMON CREDIT  -$75',
+      '12/06/2026  PLATINUM DIGITAL ENTERTAINMENT CREDIT  ($25)',
+      '12/09/2026  AMEX AIRLINE FEE REIMBURSEMENT  $100 CR',
+      '12/11/2026  AMEX DINING STATEMENT CREDIT  $10',
+    ].join('\n');
+
+    const { creditLines } = parseStatementContent({
+      text: freeform,
+      referenceDate: new Date('2026-12-15T12:00:00.000Z'),
+    });
+
+    expect(creditLines.map((l) => [l.postedDate, l.description, l.amount, l.cardDigitsHint])).toEqual([
+      ['2026-12-04', 'PLATINUM LULULEMON CREDIT', 75, '71005'],
+      ['2026-12-06', 'PLATINUM DIGITAL ENTERTAINMENT CREDIT', 25, '71005'],
+      ['2026-12-09', 'AMEX AIRLINE FEE REIMBURSEMENT', 100, '71005'],
+      ['2026-12-11', 'AMEX DINING STATEMENT CREDIT', 10, '71005'],
+    ]);
+  });
 });
