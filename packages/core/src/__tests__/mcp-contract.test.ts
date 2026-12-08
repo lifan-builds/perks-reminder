@@ -649,7 +649,16 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(recRes.isError).toBe(false);
 
       const ingRes = await harness.callTool('ingest_benefit_status', {
-        cards: [{ card: 'Nonexistent Mystery Bank Card' }],
+        cards: [
+          { card: 'Nonexistent Mystery Bank Card' },
+          {
+            card: 'Amex Plat',
+            benefits: [
+              { benefit: 'Nonexistent Space Station Credit', status: 'completed' },
+              { benefit: 'Nonexistent Moon Lounge', status: 'completed' },
+            ],
+          },
+        ],
       });
       expect(ingRes.isError).toBe(false);
 
@@ -674,7 +683,27 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(events[4].summary?.cardCount).toBe(1);
       expect(typeof events[4].summary?.expiringCount).toBe('number');
       expect(events[5].summary?.unmatchedCount).toBe(1);
-      expect(events[6].summary?.unresolvedCount).toBe(1);
+      expect(events[6].summary?.unresolvedCount).toBe(3);
+      expect(events[6].summary?.unresolvedCards).toBe(1);
+      expect(events[6].summary?.unresolvedBenefits).toBe(2);
+      // Zero PII in telemetry summary values
+      expect(JSON.stringify(events[6].summary)).not.toContain('Mystery');
+      expect(JSON.stringify(events[6].summary)).not.toContain('Space Station');
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('guides agents in tool descriptions to avoid sequential per-card list_catalog loops', async () => {
+    const harness = await createConnectedMcpHarness();
+    try {
+      const { tools } = await harness.client.listTools();
+      const listCatalogTool = tools.find((t) => t.name === 'list_catalog');
+      const ingestTool = tools.find((t) => t.name === 'ingest_benefit_status');
+
+      expect(listCatalogTool?.description).toMatch(/list_catalog ONCE/i);
+      expect(listCatalogTool?.description).toMatch(/ingest_benefit_status/i);
+      expect(ingestTool?.description).toMatch(/without pre-calling list_catalog/i);
     } finally {
       await harness.close();
     }

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import {
+  expandCardQueryTokens,
+  normalizeBulkCardToken,
+  resolveCardAliasName,
+} from '../cycles/bulk-card-parser.js';
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import {
   benefitUsageWays,
@@ -56,12 +61,84 @@ export interface CatalogSnapshotJson {
   transitions?: CatalogTransitionEntry[];
 }
 
+const ISSUER_ALIAS_MAP: Record<string, string> = {
+  amex: 'american express',
+  boa: 'bank of america',
+  bofa: 'bank of america',
+  c1: 'capital one',
+  cap1: 'capital one',
+  usb: 'us bank',
+  usbank: 'us bank',
+  'us bank': 'us bank',
+  wf: 'wells fargo',
+};
+
+const CARD_PRODUCT_TIER_TOKENS = new Set([
+  'gold',
+  'platinum',
+  'silver',
+  'green',
+  'blue',
+  'black',
+  'white',
+  'red',
+  'card',
+  'cards',
+  'credit',
+  'visa',
+  'mastercard',
+  'signature',
+  'infinite',
+  'world',
+  'legend',
+  'reserve',
+  'preferred',
+  'premier',
+  'premium',
+  'elite',
+  'select',
+  'plus',
+  'pro',
+  'business',
+  'personal',
+  'unlimited',
+  'cash',
+  'rewards',
+  'everyday',
+  'classic',
+  'sapphire',
+  'freedom',
+  'venture',
+  'strata',
+  'altitude',
+  'ink',
+  'custom',
+  'double',
+  'active',
+  'autograph',
+  'quicksilver',
+  'savor',
+  'centurion',
+]);
+
 function normalizeSearchText(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9+$]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function matchesWordBoundaryToken(
+  token: string,
+  tokenList: readonly string[],
+  tokenSet: ReadonlySet<string>
+): boolean {
+  if (tokenSet.has(token)) return true;
+  if (token.length >= 4) {
+    return tokenList.some((candidate) => candidate.startsWith(token));
+  }
+  return false;
 }
 
 export class CatalogIndex {
@@ -172,44 +249,98 @@ export class CatalogIndex {
       return exact ? [exact] : [];
     }
 
-    const issuerNeedle = filter.issuer ? normalizeSearchText(filter.issuer) : '';
-    const queryNeedle = filter.query ? normalizeSearchText(filter.query) : '';
-    const queryTokens = queryNeedle ? queryNeedle.split(' ').filter(Boolean) : [];
+    const issuerNeedle = filter.issuer ? normalizeBulkCardToken(filter.issuer) : '';
+    const resolvedIssuerNeedle = issuerNeedle
+      ? (ISSUER_ALIAS_MAP[issuerNeedle] ?? issuerNeedle)
+      : '';
 
-    const matches = this.cards.filter((card) => {
-      if (issuerNeedle) {
-        const cardIssuer = normalizeSearchText(card.issuer);
-        const amexAlias =
-          (issuerNeedle === 'amex' && cardIssuer === 'american express') ||
-          (issuerNeedle === 'bofa' && cardIssuer === 'bank of america');
-        if (!amexAlias && !cardIssuer.includes(issuerNeedle)) {
-          return false;
-        }
+    const issuerPool = resolvedIssuerNeedle
+      ? this.cards.filter((card) => {
+          const cardIssuer = normalizeBulkCardToken(card.issuer);
+          if (cardIssuer === resolvedIssuerNeedle) return true;
+          const issuerTokens = cardIssuer.split(' ').filter(Boolean);
+          const issuerTokenSet = new Set(issuerTokens);
+          const needleTokens = expandCardQueryTokens(
+            resolvedIssuerNeedle.split(' ').filter(Boolean)
+          );
+          return (
+            needleTokens.length > 0 &&
+            needleTokens.every((t) => matchesWordBoundaryToken(t, issuerTokens, issuerTokenSet))
+          );
+        })
+      : this.cards;
+
+    const queryNormalized = filter.query ? normalizeBulkCardToken(filter.query) : '';
+    if (!queryNormalized) {
+      return [...issuerPool].sort(
+        (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
+      );
+    }
+
+    // 1. Canonical alias lookup shared with bulk-card-parser (e.g. VX, BoA PRE, CIP, USB AR, SW Priority)
+    const aliasTargetName = resolveCardAliasName(queryNormalized);
+    if (aliasTargetName) {
+      const aliasMatch = issuerPool.find((card) => card.name === aliasTargetName);
+      if (aliasMatch) {
+        return [aliasMatch];
       }
+    }
 
-      if (queryTokens.length > 0) {
-        const haystack = normalizeSearchText(
-          [
-            card.catalogKey,
-            card.name,
-            card.issuer,
-            ...card.benefits.flatMap((b) => [b.catalogKey, b.description, b.category]),
-          ].join(' ')
-        );
-        const matchesAll = queryTokens.every((token) => {
-          if (token === 'amex' && haystack.includes('american express')) return true;
-          if (token === 'plat' && haystack.includes('platinum')) return true;
-          if (token === 'csr' && card.catalogKey === 'card:csr') return true;
-          if (token === 'csp' && card.catalogKey === 'card:csp') return true;
-          return haystack.includes(token);
-        });
-        if (!matchesAll) return false;
-      }
+    const expandedTokens = expandCardQueryTokens(queryNormalized.split(' ').filter(Boolean));
 
-      return true;
+    // 2. Word-boundary matching against card identity (catalogKey, name, issuer)
+    const identityMatches = issuerPool.filter((card) => {
+      const identityText = normalizeBulkCardToken(
+        `${card.catalogKey} ${card.name} ${card.issuer}`
+      );
+      const identityTokens = identityText.split(' ').filter(Boolean);
+      const identitySet = new Set(identityTokens);
+      return expandedTokens.every((token) =>
+        matchesWordBoundaryToken(token, identityTokens, identitySet)
+      );
     });
 
-    return [...matches].sort(
+    if (identityMatches.length > 0) {
+      return [...identityMatches].sort(
+        (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
+      );
+    }
+
+    // 3. Benefit-text fallback for perk/merchant searches (e.g. "Resy", "Uber Cash", "Amex Resy").
+    // Skip cards when every query token is only card-identity or generic card-tier words
+    // so non-existent card queries (e.g. "Robinhood Gold") never falsely match another tier
+    // whose benefit description happens to mention that phrase.
+    const benefitMatches = issuerPool.filter((card) => {
+      const identityText = normalizeBulkCardToken(
+        `${card.catalogKey} ${card.name} ${card.issuer}`
+      );
+      const identityTokens = identityText.split(' ').filter(Boolean);
+      const identitySet = new Set(identityTokens);
+
+      const hasPerkSpecificToken = expandedTokens.some(
+        (token) =>
+          !matchesWordBoundaryToken(token, identityTokens, identitySet) &&
+          !CARD_PRODUCT_TIER_TOKENS.has(token)
+      );
+      if (!hasPerkSpecificToken) return false;
+
+      const fullText = normalizeBulkCardToken(
+        [
+          card.catalogKey,
+          card.name,
+          card.issuer,
+          ...card.benefits.flatMap((b) => [b.catalogKey, b.description, b.category]),
+        ].join(' ')
+      );
+      const fullTokens = fullText.split(' ').filter(Boolean);
+      const fullSet = new Set(fullTokens);
+
+      return expandedTokens.every((token) =>
+        matchesWordBoundaryToken(token, fullTokens, fullSet)
+      );
+    });
+
+    return [...benefitMatches].sort(
       (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
     );
   }

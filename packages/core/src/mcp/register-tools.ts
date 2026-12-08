@@ -172,6 +172,18 @@ function extractToolMetricSummary(
     }
     case 'ingest_benefit_status': {
       const stmt = rec.statementReconciliation as Record<string, unknown> | undefined;
+      const unresolvedItems = Array.isArray(rec.unresolved) ? rec.unresolved : undefined;
+      let unresolvedCards = 0;
+      let unresolvedBenefits = 0;
+      if (unresolvedItems) {
+        for (const item of unresolvedItems) {
+          if (item && typeof item === 'object') {
+            const kind = (item as Record<string, unknown>).kind;
+            if (kind === 'card') unresolvedCards += 1;
+            else if (kind === 'benefit') unresolvedBenefits += 1;
+          }
+        }
+      }
       return {
         ...(typeof rec.applied === 'boolean' ? { applied: rec.applied } : {}),
         ...(Array.isArray(rec.cardsCreated) ? { cardsCreated: rec.cardsCreated.length } : {}),
@@ -184,7 +196,13 @@ function extractToolMetricSummary(
         ...(Array.isArray(rec.needsDisambiguation)
           ? { disambiguationCount: rec.needsDisambiguation.length }
           : {}),
-        ...(Array.isArray(rec.unresolved) ? { unresolvedCount: rec.unresolved.length } : {}),
+        ...(unresolvedItems
+          ? {
+              unresolvedCount: unresolvedItems.length,
+              unresolvedCards,
+              unresolvedBenefits,
+            }
+          : {}),
         ...(typeof stmt?.appliedCount === 'number' ? { reconciledApplied: stmt.appliedCount } : {}),
         ...(typeof stmt?.unmatchedCount === 'number'
           ? { unmatchedCount: stmt.unmatchedCount }
@@ -337,7 +355,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     {
       title: 'List Card Catalog',
       description:
-        'Browse or search the canonical credit card catalog by query, issuer, or cardCatalogKey, including benefits and lifecycle metadata (lastVerifiedAt, sunsetAfter, upcomingChanges).',
+        'Browse or search the canonical credit card catalog by query (supports shorthands like "VX", "BoA PRE", "Amex Biz Plat", "CIP", "USB AR"), issuer, or cardCatalogKey, including benefits and lifecycle metadata (lastVerifiedAt, sunsetAfter, upcomingChanges). When mapping a multi-card wallet, call list_catalog ONCE with no arguments (or pass natural names/shorthands directly to ingest_benefit_status / add_cards) instead of firing sequential per-card lookups.',
       inputSchema: {
         query: z.string().optional().describe('Free-text search across card names, issuers, and perks.'),
         issuer: z.string().optional().describe('Filter by issuer (e.g. "American Express", "Chase", "Citi").'),
@@ -925,7 +943,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     {
       title: 'Ingest Structured Benefit Status',
       description:
-        'Turn any free-form user card/perk dump, spreadsheet, portal screenshot, or statement lines into one deterministic, idempotent, single-auditId batch write: matches existing cards without duplicating (creating missing cards when allowed), applies tracking modes and monetary/non-monetary benefit statuses, optionally reconciles statement lines, and flags ambiguous/unresolved entries without aborting valid updates.',
+        'Preferred single-call write for any free-form user card/perk dump, spreadsheet, portal screenshot, or statement lines: pass natural card names or shorthands (e.g. "Amex Plat", "VX", "BoA PRE", "CIP", "USB AR") directly in cards[] without pre-calling list_catalog per card. Matches existing cards without duplicating (creating missing cards when allowed), applies tracking modes and monetary/non-monetary benefit statuses, optionally reconciles statement lines under one idempotent auditId, and flags ambiguous/unresolved entries with catalog suggestions without aborting valid updates.',
       inputSchema: IngestBenefitStatusInputShape,
       annotations: {
         readOnlyHint: false,

@@ -1,0 +1,146 @@
+/** @jest-environment node */
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+
+import {
+  CARD_ALIASES,
+  getDefaultCatalogIndex,
+  parseBulkCardInput,
+  predefinedCardsData,
+  resolveCatalogCardToken,
+} from '../index.js';
+
+describe('CatalogIndex.listCards() alias resolution & false-positive prevention', () => {
+  const catalog = getDefaultCatalogIndex();
+  const bulkCatalog = catalog.cards.map((card) => ({
+    id: card.catalogKey,
+    name: card.name,
+    issuer: card.issuer,
+  }));
+
+  it('keeps every CARD_ALIASES target mapped to a valid predefined card name', () => {
+    const validNames = new Set(predefinedCardsData.map((card) => card.name));
+    const missingTargets = Object.entries(CARD_ALIASES).filter(
+      ([, targetName]) => !validNames.has(targetName)
+    );
+    expect(missingTargets).toEqual([]);
+  });
+
+  it('resolves all shorthand queries accurately in both listCards() and bulk-card-parser', () => {
+    const expectedSingleMatches: Array<[string, string]> = [
+      ['VX', 'card:venture-x'],
+      ['C1 VX', 'card:venture-x'],
+      ['Cap1 VX', 'card:venture-x'],
+      ['BoA PR', 'card:bofa-premium-rewards'],
+      ['BoA PRE', 'card:bofa-premium-rewards-elite'],
+      ['BoA Premium Rewards', 'card:bofa-premium-rewards'],
+      ['Amex Biz Plat', 'card:american-express-business-platinum-card'],
+      ['SW Priority', 'card:southwest-priority'],
+      ['CIP', 'card:ink-business-preferred'],
+      ['Ritz', 'card:ritz-carlton'],
+      ['UAR', 'card:usbank-altitude-reserve'],
+      ['UAC', 'card:usbank-altitude-connect'],
+      ['USB AR', 'card:usbank-altitude-reserve'],
+      ['USBank AR', 'card:usbank-altitude-reserve'],
+      ['U.S. Bank AR', 'card:usbank-altitude-reserve'],
+      ['CSR', 'card:csr'],
+      ['CSP', 'card:csp'],
+      ['Robinhood Platinum', 'card:robinhood-platinum'],
+    ];
+
+    for (const [query, expectedKey] of expectedSingleMatches) {
+      const listed = catalog.listCards({ query });
+      expect(listed.map((card) => card.catalogKey)).toEqual([expectedKey]);
+
+      const parsed = parseBulkCardInput(query, bulkCatalog);
+      expect(parsed).toHaveLength(1);
+      expect(parsed[0].matchedCard?.id).toBe(expectedKey);
+
+      const resolved = resolveCatalogCardToken(query, catalog);
+      expect(resolved.kind).toBe('matched');
+      if (resolved.kind === 'matched') {
+        expect(resolved.card.catalogKey).toBe(expectedKey);
+      }
+    }
+  });
+
+  it('expands multi-card issuer + business shorthands without cross-card false positives', () => {
+    const amexBiz = catalog.listCards({ query: 'Amex Biz' });
+    expect(amexBiz.length).toBeGreaterThanOrEqual(7);
+    expect(amexBiz.every((card) => card.issuer === 'American Express')).toBe(true);
+    expect(amexBiz.every((card) => /business/i.test(card.name))).toBe(true);
+
+    const chaseBiz = catalog.listCards({ query: 'Chase Biz' });
+    expect(chaseBiz.length).toBeGreaterThanOrEqual(7);
+    expect(chaseBiz.every((card) => card.issuer === 'Chase')).toBe(true);
+    expect(chaseBiz.every((card) => /business/i.test(card.name))).toBe(true);
+    expect(chaseBiz.map((card) => card.catalogKey)).not.toContain('card:british-airways');
+  });
+
+  it('prevents substring and benefit-mention false positives (AR, USB AR, CIP, UAR, Robinhood Gold, Chase Sapphire)', () => {
+    // Short token "AR" must never match inside "card", "rewards", "marriott", "barclays"
+    expect(catalog.listCards({ query: 'AR' })).toEqual([]);
+    expect(catalog.listCards({ query: 'USB AR' }).map((c) => c.catalogKey)).toEqual([
+      'card:usbank-altitude-reserve',
+    ]);
+    expect(catalog.listCards({ query: 'USBank AR' }).map((c) => c.catalogKey)).toEqual([
+      'card:usbank-altitude-reserve',
+    ]);
+
+    // "Robinhood Gold" must NEVER falsely match Robinhood Platinum Card (which mentions Robinhood Gold membership)
+    expect(catalog.listCards({ query: 'Robinhood Gold' })).toEqual([]);
+    expect(catalog.listCards({ query: 'Robinhood Gold Card' })).toEqual([]);
+    expect(parseBulkCardInput('Robinhood Gold', bulkCatalog)[0].matchedCard).toBeNull();
+
+    // Non-existent issuer+tier variants must not match cards via status/membership benefit prose
+    expect(catalog.listCards({ query: 'Chase Gold' })).toEqual([]);
+    expect(catalog.listCards({ query: 'Hilton Gold' })).toEqual([]);
+
+    // "Chase Sapphire" must match Sapphire cards only — not Ritz-Carlton via Sapphire Lounge benefit
+    expect(catalog.listCards({ query: 'Chase Sapphire' }).map((c) => c.catalogKey)).toEqual([
+      'card:csp',
+      'card:csr',
+      'card:sapphire-reserve-business',
+    ]);
+  });
+
+  it('preserves perk/merchant fallback searches and issuer filter aliases', () => {
+    const resyCards = catalog.listCards({ query: 'Resy' });
+    expect(resyCards.length).toBeGreaterThan(0);
+    expect(resyCards.map((c) => c.catalogKey)).toContain('card:american-express-platinum-card');
+
+    const amexResy = catalog.listCards({ query: 'Amex Resy' });
+    expect(amexResy.length).toBeGreaterThan(0);
+    expect(amexResy.every((c) => c.issuer === 'American Express')).toBe(true);
+
+    const uberCash = catalog.listCards({ query: 'Uber Cash' });
+    expect(uberCash.map((c) => c.catalogKey)).toContain('card:american-express-gold-card');
+
+    // Explicit perk search for Robinhood Gold membership still resolves Robinhood Platinum
+    expect(
+      catalog.listCards({ query: 'Robinhood Gold Membership' }).map((c) => c.catalogKey)
+    ).toEqual(['card:robinhood-platinum']);
+
+    // Issuer shorthand filters & issuer + generic alias disambiguation
+    expect(catalog.listCards({ issuer: 'BoA' }).every((c) => c.issuer === 'Bank of America')).toBe(
+      true
+    );
+    expect(catalog.listCards({ issuer: 'C1' }).every((c) => c.issuer === 'Capital One')).toBe(true);
+    expect(catalog.listCards({ issuer: 'USB' }).every((c) => c.issuer === 'U.S. Bank')).toBe(true);
+    expect(
+      catalog.listCards({ issuer: 'Robinhood', query: 'Platinum' }).map((c) => c.catalogKey)
+    ).toEqual(['card:robinhood-platinum']);
+  });
+
+  it('carries corrected canonical issuerSourceUrl entries for BoA Air France KLM, PenFed Pathfinder, and Citi MileUp', () => {
+    expect(catalog.getCardByKey('card:bofa-air-france-klm')?.issuerSourceUrl).toBe(
+      'https://www.bankofamerica.com/credit-cards/products/air-france-credit-card/'
+    );
+    expect(catalog.getCardByKey('card:penfed-pathfinder')?.issuerSourceUrl).toBe(
+      'https://www.penfed.org/credit-cards/pathfinder-rewards-visa'
+    );
+    expect(catalog.getCardByKey('card:citi-aadvantage-mileup')?.issuerSourceUrl).toBe(
+      'https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card'
+    );
+  });
+});

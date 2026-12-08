@@ -15,7 +15,7 @@ export interface ParsedBulkCardItem {
   error?: string;
 }
 
-const CARD_ALIASES: Record<string, string> = {
+export const CARD_ALIASES: Record<string, string> = {
   // American Express
   plat: 'American Express Platinum Card',
   platinum: 'American Express Platinum Card',
@@ -137,7 +137,15 @@ const CARD_ALIASES: Record<string, string> = {
   vx: 'Capital One Venture X',
   venturex: 'Capital One Venture X',
   'venture x': 'Capital One Venture X',
+  'c1 vx': 'Capital One Venture X',
+  'cap1 vx': 'Capital One Venture X',
+  'cap one vx': 'Capital One Venture X',
+  'capital one vx': 'Capital One Venture X',
+  'c1 venture x': 'Capital One Venture X',
+  'cap1 venture x': 'Capital One Venture X',
   'vx biz': 'Capital One Venture X Business',
+  'c1 vx biz': 'Capital One Venture X Business',
+  'cap1 vx biz': 'Capital One Venture X Business',
   'venture x biz': 'Capital One Venture X Business',
   'venture x business': 'Capital One Venture X Business',
   'venture biz': 'Capital One Venture Business',
@@ -155,12 +163,22 @@ const CARD_ALIASES: Record<string, string> = {
   'atmos business': 'Atmos Rewards Visa Business Card',
   alaska: 'Alaska Airlines Visa Signature® credit card',
   'alaska visa': 'Alaska Airlines Visa Signature® credit card',
+  'boa alaska': 'Alaska Airlines Visa Signature® credit card',
+  'bofa alaska': 'Alaska Airlines Visa Signature® credit card',
+  'boa pr': 'Bank of America® Premium Rewards® Credit Card',
   'bofa pr': 'Bank of America® Premium Rewards® Credit Card',
+  'boa premium rewards': 'Bank of America® Premium Rewards® Credit Card',
+  'bofa premium rewards': 'Bank of America® Premium Rewards® Credit Card',
   'premium rewards': 'Bank of America® Premium Rewards® Credit Card',
+  'boa pre': 'Bank of America® Premium Rewards® Elite Credit Card',
   'bofa pre': 'Bank of America® Premium Rewards® Elite Credit Card',
+  'boa premium rewards elite': 'Bank of America® Premium Rewards® Elite Credit Card',
+  'bofa premium rewards elite': 'Bank of America® Premium Rewards® Elite Credit Card',
   'premium rewards elite': 'Bank of America® Premium Rewards® Elite Credit Card',
   'air france': 'Air France KLM Visa Signature® Credit Card',
   'air france klm': 'Air France KLM Visa Signature® Credit Card',
+  'boa air france': 'Air France KLM Visa Signature® Credit Card',
+  'bofa air france': 'Air France KLM Visa Signature® Credit Card',
 
   // Citi
   'strata premier': 'Citi Strata Premier',
@@ -188,7 +206,18 @@ const CARD_ALIASES: Record<string, string> = {
   'hsbc elite': 'HSBC Elite Credit Card',
   'discover it': 'Discover it Cash Back',
   uar: 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'usb ar': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'usbank ar': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'us bank ar': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'usb altitude reserve': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  'usbank altitude reserve': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
   'altitude reserve': 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
+  uac: 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'usb ac': 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'usbank ac': 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'us bank ac': 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'usb altitude connect': 'U.S. Bank Altitude® Connect Visa Signature® Card',
+  'usbank altitude connect': 'U.S. Bank Altitude® Connect Visa Signature® Card',
   'altitude connect': 'U.S. Bank Altitude® Connect Visa Signature® Card',
   'shopper cash': 'U.S. Bank Shopper Cash Rewards® Visa Signature® Card',
   'autograph journey': 'Wells Fargo Autograph Journey℠ Card',
@@ -208,24 +237,42 @@ const CARD_ALIASES: Record<string, string> = {
   'penfed pathfinder': 'PenFed Pathfinder® Rewards Visa Signature® Card',
 };
 
-const QUERY_TOKEN_EXPANSIONS: Record<string, string[]> = {
+export const QUERY_TOKEN_EXPANSIONS: Record<string, readonly string[]> = {
   amex: ['american', 'express'],
   biz: ['business'],
   plat: ['platinum'],
   sw: ['southwest'],
   aa: ['aadvantage'],
+  boa: ['bank', 'of', 'america'],
+  bofa: ['bank', 'of', 'america'],
+  c1: ['capital', 'one'],
+  cap1: ['capital', 'one'],
+  usb: ['us', 'bank'],
+  usbank: ['us', 'bank'],
+  wf: ['wells', 'fargo'],
 };
 
-function normalizeBulkCardToken(value: string): string {
+const COMPACT_CARD_ALIASES: ReadonlyMap<string, string> = new Map(
+  Object.entries(CARD_ALIASES).map(([key, value]) => [key.replace(/\s+/g, ''), value])
+);
+
+export function normalizeBulkCardToken(value: string): string {
   return value
     .toLowerCase()
     .replace(/&/g, ' and ')
+    .replace(/\bu\s*\.\s*s\.(?=\s|$|[^a-z0-9])/g, 'us')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function expandQueryTokens(words: string[]): string[] {
+export function resolveCardAliasName(query: string): string | undefined {
+  const normalizedQuery = normalizeBulkCardToken(query);
+  if (!normalizedQuery) return undefined;
+  return CARD_ALIASES[normalizedQuery] ?? COMPACT_CARD_ALIASES.get(normalizedQuery.replace(/\s+/g, ''));
+}
+
+export function expandCardQueryTokens(words: readonly string[]): string[] {
   return words.flatMap((word) => QUERY_TOKEN_EXPANSIONS[word] ?? [word]);
 }
 
@@ -261,7 +308,7 @@ function scoreCard(query: string, card: BulkCardCatalogItem): number {
   const normalizedName = normalizeBulkCardToken(card.name);
   const normalizedIssuer = normalizeBulkCardToken(card.issuer);
   const rawWords = normalizedQuery.split(' ').filter(Boolean);
-  const words = expandQueryTokens(rawWords);
+  const words = expandCardQueryTokens(rawWords);
   const nameWords = new Set(normalizedName.split(' ').filter(Boolean));
   const combinedWords = new Set([
     ...nameWords,
@@ -276,9 +323,9 @@ function scoreCard(query: string, card: BulkCardCatalogItem): number {
   for (const word of words) {
     if (nameWords.has(word)) {
       score += 18;
-    } else if (normalizedName.includes(word)) {
+    } else if (word.length >= 4 && normalizedName.includes(word)) {
       score += 10;
-    } else if (combinedWords.has(word) || normalizedIssuer.includes(word)) {
+    } else if (combinedWords.has(word) || (word.length >= 4 && normalizedIssuer.includes(word))) {
       score += 8;
     } else {
       matchedAllTokens = false;
@@ -296,8 +343,7 @@ function scoreCard(query: string, card: BulkCardCatalogItem): number {
 }
 
 function resolveCard(query: string, catalog: BulkCardCatalogItem[]): { matchedCard: BulkCardCatalogItem | null; candidates: BulkCardCatalogItem[] } {
-  const normalizedQuery = normalizeBulkCardToken(query);
-  const aliasTarget = CARD_ALIASES[normalizedQuery.replace(/\s/g, '')] ?? CARD_ALIASES[normalizedQuery];
+  const aliasTarget = resolveCardAliasName(query);
   if (aliasTarget) {
     const aliasMatch = catalog.find((card) => card.name === aliasTarget) ?? null;
     if (aliasMatch) return { matchedCard: aliasMatch, candidates: [aliasMatch] };

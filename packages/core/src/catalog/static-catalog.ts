@@ -2429,7 +2429,7 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:citi-aadvantage-mileup',
-    issuerSourceUrl: 'https://www.citi.com/credit-cards/american-airlines/citi-aadvantage-mileup-credit-card',
+    issuerSourceUrl: 'https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card',
     lastVerifiedAt: '2026-12-06',
     name: 'American Airlines AAdvantage MileUp Card',
     issuer: 'Citi',
@@ -3208,7 +3208,7 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:bofa-air-france-klm',
-    issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/air-france-klm-visa-credit-card/',
+    issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/air-france-credit-card/',
     lastVerifiedAt: '2026-12-06',
     name: 'Air France KLM Visa Signature® Credit Card',
     issuer: 'Bank of America',
@@ -3836,7 +3836,7 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:penfed-pathfinder',
-    issuerSourceUrl: 'https://www.penfed.org/credit-cards/pathfinder-rewards',
+    issuerSourceUrl: 'https://www.penfed.org/credit-cards/pathfinder-rewards-visa',
     lastVerifiedAt: '2026-12-06',
     name: 'PenFed Pathfinder® Rewards Visa Signature® Card',
     issuer: 'PenFed',

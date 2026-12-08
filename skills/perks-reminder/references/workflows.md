@@ -98,6 +98,14 @@ When the user provides a statement PDF, Amex/Chase screenshot, email credit rece
 
 4. Report `applied[]` (with `auditId` and total recorded USD), flag `missingCredits` still unclaimed before cycle close, and ask one targeted follow-up **only** for `ambiguousCredits` listing their returned candidates.
 
+### Monarch Money MCP + Perks Reminder Pairing
+
+When the user also has **Monarch Money MCP** connected (read-only transaction history from linked accounts), pair the two servers for zero-upload credit reconciliation while keeping bank logins out of Perks Reminder:
+
+1. Query Monarch for posted statement-credit/refund transactions in the active cycle (credits/offsets matching issuers or perk merchants such as Resy, Lululemon, Saks, Airline Fee, Uber, CLEAR, Chase Dining/Hotel, Capital One Travel) with each transaction's posting date, merchant/description, positive USD amount, and card account name or last 4/5 digits.
+2. Send the normalized rows in one idempotent `reconcile_statement_lines({ lines, idempotencyKey: "monarch-YYYY-MM" })` call — or combine them with card/benefit updates via `ingest_benefit_status({ statementLines, idempotencyKey })`.
+3. SHA-256 `lineFingerprint` dedupe skips already-recorded credits on re-runs, auto-applies unambiguous matches under one undoable `auditId`, and asks a single follow-up only for `ambiguousCredits` (e.g., duplicate household cards).
+
 ## 4. Expiring Briefs, `.ics` Export & OpenClaw Heartbeat
 
 - **Safe-by posting buffers:** Default is **4 days** before cycle close; slow-posting credits (shipped retail, airline fee, and prepaid hotel/portal credits — Saks, Dell, Lululemon, Oura, FHR/THC, Hilton resort, Splurge, The Edit) require a **7-day** buffer so the charge *posts* before the window closes. Always surface `sunsetAfter` ("last chance") and `upcomingChanges` warnings.
