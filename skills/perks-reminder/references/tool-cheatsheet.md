@@ -139,7 +139,7 @@ Global options: `--ledger <path>` (or env `PERKS_REMINDER_LEDGER`, default `~/.p
 | `perks-reminder auth login` | Browser-approved CLI/agent sign-in or sign-up via `/auth/cli` (`--web <url>`, `--client-name <name>`, `--no-open`, `--timeout <sec>`, `--json`; saves `0o600` PAT locally) |
 | `perks-reminder auth status` | Verify the connected Perks Reminder Web account, live token validity, token prefix, and scopes (`--web <url>`, `--json`) |
 | `perks-reminder auth logout` | Revoke the active Personal Access Token on Web and clear local credentials (`--web <url>`, `--json`) |
-| `perks-reminder pull` | Pull the signed-in Perks Reminder Web wallet into the local ledger (`--mode replace\|merge` [default: `replace`], `--web <url>`, `--ledger <path>`, `--json`) |
+| `perks-reminder pull` | Pull the signed-in Perks Reminder Web wallet into the local ledger (`--mode merge\|replace` [default: `merge`], `--web <url>`, `--ledger <path>`, `--json`) |
 | `perks-reminder push` | Push the local ledger up to the signed-in Perks Reminder Web account (`--mode merge\|replace` [default: `merge`], `--web <url>`, `--ledger <path>`, `--json`) |
 | `perks-reminder export` | Write lossless `ledger.json` v2.0 to stdout or `--out <file>` |
 | `perks-reminder import <file>` | Import `ledger.json` v2.0 (`--mode merge\|replace`) |

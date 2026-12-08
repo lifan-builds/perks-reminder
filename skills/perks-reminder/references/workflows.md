@@ -35,7 +35,7 @@ If MCP tools are unavailable in a local shell session, invoke `perks-reminder` (
    - **Local agents:** Check whether the 14 MCP tools are connected (e.g., `get_wallet_summary`) or verify the CLI (`perks-reminder --version`). If neither is installed, install `perks-reminder` (or run via `npx -y perks-reminder`) and offer the minimal MCP config above.
 2. **Choose wallet storage (Local agents only — never ask for passwords in chat):**
    - **Local-only:** Store privately in `~/.perks-reminder/ledger.json` (zero account required).
-   - **Sign in to existing Web account:** Run `perks-reminder auth login` (prints a short code and opens `/auth/cli` for browser approval via Google, GitHub, or Email+Password), then `perks-reminder pull` (default `--mode replace`; pass `--mode merge` to keep existing local cards).
+   - **Sign in to existing Web account:** Run `perks-reminder auth login` (prints a short code and opens `/auth/cli` for browser approval via Google, GitHub, or Email+Password), then `perks-reminder pull` (default `--mode merge`, preserving any existing local-only cards; pass `--mode replace` to mirror Web exactly).
    - **Sign up for a new Web account:** Run `perks-reminder auth login`, click **Create a new account** on `/auth/cli` and approve in browser, then run `perks-reminder push` (default `--mode merge`; or `--mode replace`) after ingesting cards.
    - Check status anytime with `perks-reminder auth status`; revoke via `perks-reminder auth logout`.
 3. **Inspect first, then ingest in ONE `ingest_benefit_status` call:**
@@ -98,13 +98,13 @@ When the user provides a statement PDF, Amex/Chase screenshot, email credit rece
 
 4. Report `applied[]` (with `auditId` and total recorded USD), flag `missingCredits` still unclaimed before cycle close, and ask one targeted follow-up **only** for `ambiguousCredits` listing their returned candidates.
 
-### Monarch Money MCP + Perks Reminder Pairing
+### Pair With Any Connected Read-Only Financial, Transaction, or Email Source
 
-When the user also has **Monarch Money MCP** connected (read-only transaction history from linked accounts), pair the two servers for zero-upload credit reconciliation while keeping bank logins out of Perks Reminder:
+When the user already has a read-only personal-finance aggregator, transaction MCP, email connector, or spreadsheet authorized in the same agent session, pair it with Perks Reminder for zero-upload credit reconciliation while keeping bank logins completely out of Perks Reminder:
 
-1. Query Monarch for posted statement-credit/refund transactions in the active cycle (credits/offsets matching issuers or perk merchants such as Resy, Lululemon, Saks, Airline Fee, Uber, CLEAR, Chase Dining/Hotel, Capital One Travel) with each transaction's posting date, merchant/description, positive USD amount, and card account name or last 4/5 digits.
-2. Send the normalized rows in one idempotent `reconcile_statement_lines({ lines, idempotencyKey: "monarch-YYYY-MM" })` call — or combine them with card/benefit updates via `ingest_benefit_status({ statementLines, idempotencyKey })`.
-3. SHA-256 `lineFingerprint` dedupe skips already-recorded credits on re-runs, auto-applies unambiguous matches under one undoable `auditId`, and asks a single follow-up only for `ambiguousCredits` (e.g., duplicate household cards).
+1. Read posted statement-credit, refund, or benefit-receipt items for the active cycle from that already-authorized source — never ask for bank credentials or tokens in chat — extracting each item's posting date (`postedDate`), merchant/description (`description`), positive USD `amount`, and card account name or last 4–5 digits (`cardProductHint` / `cardDigitsHint`).
+2. Preview first with `reconcile_statement_lines({ lines, mode: "preview" })` when verifying matches, or commit in one idempotent call via `reconcile_statement_lines({ lines, mode: "apply", idempotencyKey: "<source>-YYYY-MM" })` (default `mode: "apply"`) — or combine statement credits with card/benefit updates via `ingest_benefit_status({ cards, statementLines, idempotencyKey })`.
+3. SHA-256 `lineFingerprint` dedupe skips already-recorded credits on re-runs, auto-applies unambiguous matches under one undoable `auditId`, and asks a single targeted follow-up only for `ambiguousCredits` (e.g., duplicate household cards).
 
 ## 4. Expiring Briefs, `.ics` Export & OpenClaw Heartbeat
 
@@ -123,7 +123,7 @@ Call `get_wallet_summary(expiringWithinDays=7)` (or `perks-reminder status --exp
 
 Both modes share `ledger.json` v2.0 anchored on immutable `cardCatalogKey` (`card:...`) and `benefitCatalogKey` (`benefit:...`), preserving cards, P1/P2 labels, cycle statuses, tracking modes, custom benefits, and statement claim fingerprints losslessly:
 
-- **Direct CLI sync (recommended):** `perks-reminder auth login`, then `perks-reminder pull [--mode replace|merge]` (default `replace`) and `perks-reminder push [--mode merge|replace]` (default `merge`).
+- **Direct CLI sync (recommended):** `perks-reminder auth login`, then `perks-reminder pull [--mode merge|replace]` (default `merge`) and `perks-reminder push [--mode merge|replace]` (default `merge`).
 - **Manual file export/import (Local -> Web):** `perks-reminder export --out ledger.json`, then import at Web `/settings/data` (or `POST /api/ledger/import` with `mode: "merge"` or `"replace"`).
 - **Manual file export/import (Web -> Local):** Export from `/settings/data` (or `GET /api/ledger/export`), then run `perks-reminder import ledger.json --mode merge` (or `--mode replace`).
 - **Catalog refresh:** Run `perks-reminder catalog refresh` anytime to refresh the ETag-cached local catalog.
