@@ -100,13 +100,31 @@ export interface ReconcilerMissingBenefit {
   card: ReconcilerCardSummary | null;
 }
 
+export type ReconcilerUnmatchedReason =
+  | 'no_merchant_match'
+  | 'outside_cycle'
+  | 'no_matching_card'
+  | 'already_completed';
+
+export interface ReconcilerUnmatchedReasonsSummary {
+  no_merchant_match: number;
+  outside_cycle: number;
+  no_matching_card: number;
+  already_completed: number;
+}
+
+export interface UnmatchedStatementCreditLine extends ParsedStatementCreditLine {
+  /** Structured non-PII classification explaining why this line did not match an open benefit. */
+  unmatchedReason?: ReconcilerUnmatchedReason;
+}
+
 export interface StatementReconcilePreviewResult {
   metadata: StatementMetadata;
   matchedBenefits: ReconcilerMatchedBenefit[];
   alreadyClaimedBenefits: ReconcilerMatchedBenefit[];
   ambiguousCredits: ReconcilerAmbiguousCredit[];
   missingCredits: ReconcilerMissingBenefit[];
-  unmatchedLines: ParsedStatementCreditLine[];
+  unmatchedLines: UnmatchedStatementCreditLine[];
   summary: {
     claimableCount: number;
     claimableTotalAmount: number;
@@ -115,6 +133,7 @@ export interface StatementReconcilePreviewResult {
     missingCount: number;
     missingDec31Count: number;
     missingDec31Amount: number;
+    unmatchedReasons: ReconcilerUnmatchedReasonsSummary;
   };
 }
 

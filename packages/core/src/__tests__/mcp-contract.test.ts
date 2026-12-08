@@ -650,12 +650,12 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
 
       const ingRes = await harness.callTool('ingest_benefit_status', {
         cards: [
-          { card: 'Nonexistent Mystery Bank Card' },
+          { card: 'Nonexistent Mystery Bank Card 10001 user@example.com' },
           {
             card: 'Amex Plat',
             benefits: [
-              { benefit: 'Nonexistent Space Station Credit', status: 'completed' },
-              { benefit: 'Nonexistent Moon Lounge', status: 'completed' },
+              { benefit: 'Nonexistent Space Station Credit $250.00', status: 'completed' },
+              { benefit: 'Nonexistent Moon Lounge 9876', status: 'completed' },
             ],
           },
         ],
@@ -670,6 +670,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         clientName: 'mcp-contract-test',
       });
       expect(events[0].summary?.totalMatches).toBeGreaterThan(0);
+      expect(events[0].summary?.zeroMatchQuery).toBeUndefined();
       expect(events[1]).toMatchObject({
         toolName: 'get_benefit_guide',
         ok: true,
@@ -682,13 +683,27 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(events[3].summary?.addedCount).toBe(1);
       expect(events[4].summary?.cardCount).toBe(1);
       expect(typeof events[4].summary?.expiringCount).toBe('number');
-      expect(events[5].summary?.unmatchedCount).toBe(1);
-      expect(events[6].summary?.unresolvedCount).toBe(3);
-      expect(events[6].summary?.unresolvedCards).toBe(1);
-      expect(events[6].summary?.unresolvedBenefits).toBe(2);
-      // Zero PII in telemetry summary values
-      expect(JSON.stringify(events[6].summary)).not.toContain('Mystery');
-      expect(JSON.stringify(events[6].summary)).not.toContain('Space Station');
+      expect(events[5].summary).toMatchObject({
+        unmatchedCount: 1,
+        unmatchedNoMerchant: 1,
+        unmatchedOutsideCycle: 0,
+        unmatchedNoCard: 0,
+        unmatchedAlreadyCompleted: 0,
+      });
+      expect(JSON.stringify(events[5].summary)).not.toContain('COFFEE');
+      expect(events[6].summary).toMatchObject({
+        unresolvedCount: 3,
+        unresolvedCards: 1,
+        unresolvedBenefits: 2,
+        unresolvedSample:
+          'nonexistent mystery bank card,nonexistent space station credit,nonexistent moon lounge',
+      });
+      // Zero PII (digits, emails, dollar amounts) in telemetry summary values
+      const ingestSummaryJson = JSON.stringify(events[6].summary);
+      expect(ingestSummaryJson).not.toContain('10001');
+      expect(ingestSummaryJson).not.toContain('9876');
+      expect(ingestSummaryJson).not.toContain('user@example.com');
+      expect(ingestSummaryJson).not.toContain('250');
     } finally {
       await harness.close();
     }

@@ -6,6 +6,8 @@ Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP s
 
 [Website](https://www.perks-reminder.com/) · [npm (`perks-reminder`)](https://www.npmjs.com/package/perks-reminder) · [npm (`@perks-reminder/core`)](https://www.npmjs.com/package/@perks-reminder/core) · [Remote MCP (`/mcp`)](https://www.perks-reminder.com/mcp) · [OpenAPI (`/openapi.json`)](https://www.perks-reminder.com/openapi.json) · [Agent Runbook (`/onboarding.md`)](https://www.perks-reminder.com/onboarding.md) · [Agent Skill](skills/perks-reminder/SKILL.md)
 
+[![Glama MCP Server](https://glama.ai/mcp/servers/lifan-builds/perks-reminder/badges/score.svg)](https://glama.ai/mcp/servers/lifan-builds/perks-reminder)
+
 ![Perks Reminder Local CLI demo — add cards, reconcile credits, inspect safe-by deadlines, and 1-click undo](docs/media/local-cli-demo.gif)
 
 <details>

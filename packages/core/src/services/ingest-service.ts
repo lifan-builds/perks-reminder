@@ -34,6 +34,7 @@ import {
   type AmbiguousCardCandidate,
   type BenefitTrackingMode,
 } from '../types/index.js';
+import type { ReconcilerUnmatchedReasonsSummary } from '../reconciler/types.js';
 import {
   reconcileStatementLines,
   type StructuredStatementLineInput,
@@ -236,6 +237,7 @@ export interface IngestStatementReconciliationSummary {
   totalRecordedAmount: number;
   ambiguousCredits: IngestStatementAmbiguousCredit[];
   unmatchedCount: number;
+  unmatchedReasons?: ReconcilerUnmatchedReasonsSummary;
 }
 
 export type IngestDisambiguationItem =
@@ -1324,6 +1326,12 @@ export async function ingestBenefitStatus(
       let alreadyClaimedCount = 0;
       let totalRecordedAmount = 0;
       let unmatchedCount = 0;
+      const unmatchedReasons: ReconcilerUnmatchedReasonsSummary = {
+        no_merchant_match: 0,
+        outside_cycle: 0,
+        no_matching_card: 0,
+        already_completed: 0,
+      };
       const ambiguousCredits: IngestStatementAmbiguousCredit[] = [];
 
       const runReconcilePass = async (pass: {
@@ -1341,6 +1349,12 @@ export async function ingestBenefitStatus(
         alreadyClaimedCount += res.summary.alreadyClaimedCount;
         totalRecordedAmount = roundUsd(totalRecordedAmount + res.summary.totalRecordedAmount);
         unmatchedCount += res.unmatchedLines.length;
+        if (res.summary.unmatchedReasons) {
+          unmatchedReasons.no_merchant_match += res.summary.unmatchedReasons.no_merchant_match;
+          unmatchedReasons.outside_cycle += res.summary.unmatchedReasons.outside_cycle;
+          unmatchedReasons.no_matching_card += res.summary.unmatchedReasons.no_matching_card;
+          unmatchedReasons.already_completed += res.summary.unmatchedReasons.already_completed;
+        }
         for (const ambig of res.ambiguousCredits) {
           ambiguousCredits.push({
             postedDate: ambig.line.postedDate,
@@ -1387,6 +1401,7 @@ export async function ingestBenefitStatus(
         totalRecordedAmount,
         ambiguousCredits,
         unmatchedCount,
+        unmatchedReasons,
       };
     }
 

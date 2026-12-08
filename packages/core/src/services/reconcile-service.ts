@@ -30,6 +30,7 @@ import type {
   StatementReconcileApplyResult,
   StatementReconcilePreviewResult,
   StatementSourceFormat,
+  UnmatchedStatementCreditLine,
 } from '../reconciler/types.js';
 import type { AuditMeta, LedgerRepository } from '../repository/types.js';
 import { CardLifecycleStatus, PerksCoreError, PerksErrorCode } from '../types/index.js';
@@ -66,7 +67,7 @@ export interface ReconcileStatementLinesResult {
   alreadyClaimedBenefits: ReconcilerMatchedBenefit[];
   ambiguousCredits: ReconcilerAmbiguousCredit[];
   missingCredits: ReconcilerMissingBenefit[];
-  unmatchedLines: ParsedStatementCreditLine[];
+  unmatchedLines: UnmatchedStatementCreditLine[];
   summary: StatementReconcilePreviewResult['summary'] & {
     appliedCount: number;
     totalRecordedAmount: number;

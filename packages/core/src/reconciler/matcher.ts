@@ -27,8 +27,11 @@ import type {
   ReconcilerCardSummary,
   ReconcilerMatchedBenefit,
   ReconcilerMissingBenefit,
+  ReconcilerUnmatchedReason,
+  ReconcilerUnmatchedReasonsSummary,
   StatementMetadata,
   StatementReconcilePreviewResult,
+  UnmatchedStatementCreditLine,
 } from './types.js';
 
 export interface ReconcilableBenefitStatusInput {
@@ -185,16 +188,25 @@ interface ScoredCandidate {
 
 const SPECIFIC_CONFLICT_FREE_FAMILIES = new Set(['travel-portal', 'dining']);
 
+interface ScoreLineOptions {
+  ignoreDateWindow?: boolean;
+  ignoreCardConstraints?: boolean;
+}
+
 function scoreLineAgainstStatus(
   line: ParsedStatementCreditLine,
   status: ReconcilableBenefitStatusInput,
   metadata: StatementMetadata,
   referenceDate: Date,
-  lyftCapableCardIds: ReadonlySet<string>
+  lyftCapableCardIds: ReadonlySet<string>,
+  options?: ScoreLineOptions
 ): ScoredCandidate | null {
   const maxAmount = status.benefit.maxAmount ?? 0;
   if (maxAmount <= 0) return null;
-  if (!isDateWithinCycle(line.postedDate, status.cycleStartDate, status.cycleEndDate, referenceDate)) {
+  if (
+    !options?.ignoreDateWindow &&
+    !isDateWithinCycle(line.postedDate, status.cycleStartDate, status.cycleEndDate, referenceDate)
+  ) {
     return null;
   }
 
@@ -208,7 +220,9 @@ function scoreLineAgainstStatus(
 
   const card = status.benefit.creditCard;
   const effectiveDigitsHint = line.cardDigitsHint ?? metadata.detectedCardDigits;
-  const digitsComparison = compareCardDigits(card?.lastFourDigits, effectiveDigitsHint);
+  const digitsComparison = options?.ignoreCardConstraints
+    ? 'none'
+    : compareCardDigits(card?.lastFourDigits, effectiveDigitsHint);
   if (digitsComparison === 'mismatch') {
     return null;
   }
@@ -313,26 +327,39 @@ function scoreLineAgainstStatus(
     if (lineIssuer) {
       if (cardIssuerLower === lineIssuer.toLowerCase()) {
         score += 18;
-      } else {
+      } else if (!options?.ignoreCardConstraints) {
         score -= 18;
       }
     } else if (familyIssuer && cardIssuerLower === familyIssuer.toLowerCase()) {
       score += 12;
     } else if (headerIssuer && cardIssuerLower === headerIssuer.toLowerCase()) {
       score += 12;
-    } else if (familyIssuer || headerIssuer) {
+    } else if ((familyIssuer || headerIssuer) && !options?.ignoreCardConstraints) {
       score -= 15;
     }
   }
 
-  if (/\bplatinum\b/i.test(line.description) && card && !/\bplatinum\b/i.test(card.name)) {
+  if (
+    !options?.ignoreCardConstraints &&
+    /\bplatinum\b/i.test(line.description) &&
+    card &&
+    !/\bplatinum\b/i.test(card.name)
+  ) {
     score -= 18;
   }
   if (/\bsapphire\b/i.test(line.description) && card) {
-    score += /\bsapphire\b/i.test(card.name) ? 14 : -14;
+    if (/\bsapphire\b/i.test(card.name)) {
+      score += 14;
+    } else if (!options?.ignoreCardConstraints) {
+      score -= 14;
+    }
   }
   if (/\bventure\s*x\b/i.test(line.description) && card) {
-    score += /\bventure\s*x\b/i.test(card.name) ? 14 : -14;
+    if (/\bventure\s*x\b/i.test(card.name)) {
+      score += 14;
+    } else if (!options?.ignoreCardConstraints) {
+      score -= 14;
+    }
   }
 
   if (line.cardMemberHint && card) {
@@ -361,6 +388,126 @@ function hasActiveRecordedUsage(status: ReconcilableBenefitStatusInput): boolean
   return status.isCompleted || Math.max(0, status.usedAmount ?? 0) > 0;
 }
 
+function classifyUnmatchedLineReason(
+  line: ParsedStatementCreditLine,
+  metadata: StatementMetadata,
+  scopeFilteredStatuses: readonly ReconcilableBenefitStatusInput[],
+  scopedStatuses: readonly ReconcilableBenefitStatusInput[],
+  allStatuses: readonly ReconcilableBenefitStatusInput[],
+  referenceDate: Date,
+  lyftCapableCardIds: ReadonlySet<string>
+): ReconcilerUnmatchedReason {
+  // Merchant returns/refunds or bare merchant lines lacking any credit/issuer qualifier never match perks.
+  if (
+    isMerchantReturnDescription(line.description) ||
+    !hasExplicitIssuerOrCreditQualifier(line.description)
+  ) {
+    return 'no_merchant_match';
+  }
+
+  // 1. Matched a benefit cycle in scope that was explicitly closed out (marked not usable for this cycle).
+  const closedInScope = scopeFilteredStatuses.filter((s) => s.isNotUsable);
+  if (
+    closedInScope.some(
+      (status) =>
+        scoreLineAgainstStatus(line, status, metadata, referenceDate, lyftCapableCardIds) !== null
+    )
+  ) {
+    return 'already_completed';
+  }
+
+  // 2. Would have matched a card & benefit in scope if postedDate fell inside the active cycle window.
+  if (
+    scopeFilteredStatuses.some(
+      (status) =>
+        scoreLineAgainstStatus(line, status, metadata, referenceDate, lyftCapableCardIds, {
+          ignoreDateWindow: true,
+        }) !== null
+    )
+  ) {
+    return 'outside_cycle';
+  }
+
+  // 3. No active tracked card in scope matched this credit's card digits, scope filter, issuer, product, or family.
+  if (scopedStatuses.length === 0) {
+    return 'no_matching_card';
+  }
+
+  const scopedIds = new Set(scopedStatuses.map((s) => s.id));
+  if (
+    allStatuses.some(
+      (status) =>
+        !scopedIds.has(status.id) &&
+        !status.isNotUsable &&
+        scoreLineAgainstStatus(line, status, metadata, referenceDate, lyftCapableCardIds) !== null
+    )
+  ) {
+    return 'no_matching_card';
+  }
+
+  if (
+    scopedStatuses.some(
+      (status) =>
+        scoreLineAgainstStatus(line, status, metadata, referenceDate, lyftCapableCardIds, {
+          ignoreCardConstraints: true,
+        }) !== null
+    )
+  ) {
+    return 'no_matching_card';
+  }
+
+  const effectiveDigitsHint = line.cardDigitsHint ?? metadata.detectedCardDigits;
+  if (effectiveDigitsHint) {
+    const cardsInScope = scopedStatuses
+      .map((s) => s.benefit.creditCard)
+      .filter((c): c is NonNullable<ReconcilableBenefitStatusInput['benefit']['creditCard']> => Boolean(c));
+    if (
+      cardsInScope.length > 0 &&
+      cardsInScope.every((c) => compareCardDigits(c.lastFourDigits, effectiveDigitsHint) === 'mismatch')
+    ) {
+      return 'no_matching_card';
+    }
+  }
+
+  const effectiveProductHint =
+    line.cardProductHint ?? detectCardProductFromText(line.description) ?? metadata.detectedCardProduct;
+  if (
+    effectiveProductHint &&
+    !scopedStatuses.some(
+      (s) => s.benefit.creditCard?.name.toLowerCase() === effectiveProductHint.toLowerCase()
+    )
+  ) {
+    return 'no_matching_card';
+  }
+
+  const rawLineIssuer = detectIssuerFromText(line.description);
+  const lineIssuer =
+    rawLineIssuer === 'Citi' && /\bciti\s+bike\b/i.test(line.description) ? null : rawLineIssuer;
+  const explicitIssuer = lineIssuer ?? metadata.detectedIssuer ?? null;
+  if (
+    explicitIssuer &&
+    !scopedStatuses.some(
+      (s) => s.benefit.creditCard?.issuer.toLowerCase() === explicitIssuer.toLowerCase()
+    )
+  ) {
+    return 'no_matching_card';
+  }
+
+  const matchedFamily = CREDIT_FAMILY_RULES.find((r) => r.statementPattern.test(line.description));
+  if (matchedFamily) {
+    const hasBenefitForFamily = scopedStatuses.some(
+      (s) =>
+        matchedFamily.benefitPattern.test(s.benefit.description) ||
+        (/\blyft\b/i.test(line.description) && /\brideshare\b/i.test(s.benefit.description))
+    );
+    if (!hasBenefitForFamily) {
+      return 'no_matching_card';
+    }
+  }
+
+  return 'no_merchant_match';
+}
+
 export function reconcileStatementCredits(input: {
   metadata: StatementMetadata;
   creditLines: ParsedStatementCreditLine[];
@@ -378,13 +525,13 @@ export function reconcileStatementCredits(input: {
   const existingClaims = input.existingClaimsByStatusId ?? new Map<string, Set<string>>();
   const existingTupleCounts = input.existingClaimTupleCountsByStatusId;
 
-  const scopedStatuses = input.statuses.filter((status) => {
-    if (status.isNotUsable) return false;
+  const scopeFilteredStatuses = input.statuses.filter((status) => {
     if (input.creditCardId) {
       return status.benefit.creditCard?.id === input.creditCardId;
     }
     return matchesPlayerFilter(status.benefit.creditCard, playerFilter);
   });
+  const scopedStatuses = scopeFilteredStatuses.filter((status) => !status.isNotUsable);
 
   const lyftCapableCardIds = new Set<string>();
   for (const s of scopedStatuses) {
@@ -416,7 +563,13 @@ export function reconcileStatementCredits(input: {
     }
   >();
   const ambiguousCredits: ReconcilerAmbiguousCredit[] = [];
-  const unmatchedLines: ParsedStatementCreditLine[] = [];
+  const unmatchedLines: UnmatchedStatementCreditLine[] = [];
+  const unmatchedReasons: ReconcilerUnmatchedReasonsSummary = {
+    no_merchant_match: 0,
+    outside_cycle: 0,
+    no_matching_card: 0,
+    already_completed: 0,
+  };
 
   for (const line of input.creditLines) {
     const previouslyClaimedStatus = scopedStatuses.find(
@@ -442,7 +595,17 @@ export function reconcileStatementCredits(input: {
       .sort((a, b) => b.score - a.score);
 
     if (candidates.length === 0) {
-      unmatchedLines.push(line);
+      const unmatchedReason = classifyUnmatchedLineReason(
+        line,
+        input.metadata,
+        scopeFilteredStatuses,
+        scopedStatuses,
+        input.statuses,
+        referenceDate,
+        lyftCapableCardIds
+      );
+      unmatchedReasons[unmatchedReason] += 1;
+      unmatchedLines.push({ ...line, unmatchedReason });
       continue;
     }
 
@@ -676,6 +839,7 @@ export function reconcileStatementCredits(input: {
       missingCount: missingCredits.length,
       missingDec31Count: missingDec31.length,
       missingDec31Amount,
+      unmatchedReasons,
     },
   };
 }

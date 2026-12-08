@@ -124,15 +124,84 @@ function errorResult(payload: PerksErrorPayload): CallToolResult {
   };
 }
 
+/**
+ * Strictly sanitizes a free-text query or unresolved token for non-PII operational telemetry.
+ * Strips email addresses, dollar amounts, formatted multi-digit sequences (phones/SSNs/card numbers),
+ * 4+ consecutive digit sequences (card last-4/5 digits, account numbers, years), and punctuation
+ * outside `[a-z0-9 &+-]`, collapses whitespace, and caps at 40 chars.
+ * Returns `null` if empty, shorter than 2 chars, or containing no ASCII letters.
+ */
+export function sanitizeMetricToken(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .toLowerCase()
+    .trim()
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/[+-]?\$\s*\d[\d,]*(?:\.\d+)?/g, ' ')
+    .replace(/\b\d[\d,]*\.\d{2}\b/g, ' ')
+    .replace(/(?<![a-z0-9])\d{2,}(?:[-.\s]\d{2,})+(?![a-z0-9])/g, (match) =>
+      match.replace(/\D/g, '').length >= 4 ? ' ' : match
+    )
+    .replace(/\d{4,}/g, ' ')
+    .replace(/[^a-z0-9 &+-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+    .trim();
+
+  if (cleaned.length < 2 || !/[a-z]/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function extractUnmatchedReasonCounts(
+  unmatchedReasons: unknown,
+): Record<string, number> {
+  if (!unmatchedReasons || typeof unmatchedReasons !== 'object') return {};
+  const reasons = unmatchedReasons as Record<string, unknown>;
+  return {
+    ...(typeof reasons.no_merchant_match === 'number'
+      ? { unmatchedNoMerchant: reasons.no_merchant_match }
+      : {}),
+    ...(typeof reasons.outside_cycle === 'number'
+      ? { unmatchedOutsideCycle: reasons.outside_cycle }
+      : {}),
+    ...(typeof reasons.no_matching_card === 'number'
+      ? { unmatchedNoCard: reasons.no_matching_card }
+      : {}),
+    ...(typeof reasons.already_completed === 'number'
+      ? { unmatchedAlreadyCompleted: reasons.already_completed }
+      : {}),
+  };
+}
+
 function extractToolMetricSummary(
   toolName: PerksToolName,
   data: unknown,
+  toolArgs?: Record<string, unknown>,
 ): Record<string, number | boolean | string> | undefined {
   if (!data || typeof data !== 'object') return undefined;
   const rec = data as Record<string, unknown>;
   switch (toolName) {
-    case 'list_catalog':
-      return typeof rec.totalMatches === 'number' ? { totalMatches: rec.totalMatches } : undefined;
+    case 'list_catalog': {
+      if (typeof rec.totalMatches !== 'number') return undefined;
+      const out: Record<string, number | boolean | string> = {
+        totalMatches: rec.totalMatches,
+      };
+      if (rec.totalMatches === 0 && toolArgs) {
+        const rawQuery =
+          (typeof toolArgs.query === 'string' && toolArgs.query.trim()) ||
+          (typeof toolArgs.cardCatalogKey === 'string' && toolArgs.cardCatalogKey.trim()) ||
+          (typeof toolArgs.issuer === 'string' && toolArgs.issuer.trim()) ||
+          '';
+        const sanitized = rawQuery ? sanitizeMetricToken(rawQuery) : null;
+        if (sanitized) {
+          out.zeroMatchQuery = sanitized;
+        }
+      }
+      return out;
+    }
     case 'get_benefit_guide':
       return Array.isArray(rec.guides) ? { guidesReturned: rec.guides.length } : undefined;
     case 'get_wallet_summary': {
@@ -168,6 +237,7 @@ function extractToolMetricSummary(
         ...(Array.isArray(rec.unmatchedLines)
           ? { unmatchedCount: rec.unmatchedLines.length }
           : {}),
+        ...extractUnmatchedReasonCounts(summary?.unmatchedReasons),
       };
     }
     case 'ingest_benefit_status': {
@@ -175,15 +245,33 @@ function extractToolMetricSummary(
       const unresolvedItems = Array.isArray(rec.unresolved) ? rec.unresolved : undefined;
       let unresolvedCards = 0;
       let unresolvedBenefits = 0;
+      const unresolvedTokens: string[] = [];
+      const seenTokens = new Set<string>();
       if (unresolvedItems) {
         for (const item of unresolvedItems) {
           if (item && typeof item === 'object') {
-            const kind = (item as Record<string, unknown>).kind;
+            const itemRec = item as Record<string, unknown>;
+            const kind = itemRec.kind;
             if (kind === 'card') unresolvedCards += 1;
             else if (kind === 'benefit') unresolvedBenefits += 1;
+            if (unresolvedTokens.length < 5 && typeof itemRec.query === 'string') {
+              const token = sanitizeMetricToken(itemRec.query);
+              if (token && !seenTokens.has(token)) {
+                const candidate =
+                  unresolvedTokens.length === 0
+                    ? token
+                    : `${unresolvedTokens.join(',')},${token}`;
+                if (candidate.length <= 160) {
+                  seenTokens.add(token);
+                  unresolvedTokens.push(token);
+                }
+              }
+            }
           }
         }
       }
+      const unresolvedSample =
+        unresolvedTokens.length > 0 ? unresolvedTokens.join(',') : undefined;
       return {
         ...(typeof rec.applied === 'boolean' ? { applied: rec.applied } : {}),
         ...(Array.isArray(rec.cardsCreated) ? { cardsCreated: rec.cardsCreated.length } : {}),
@@ -201,11 +289,15 @@ function extractToolMetricSummary(
               unresolvedCount: unresolvedItems.length,
               unresolvedCards,
               unresolvedBenefits,
+              ...(unresolvedSample ? { unresolvedSample } : {}),
             }
           : {}),
         ...(typeof stmt?.appliedCount === 'number' ? { reconciledApplied: stmt.appliedCount } : {}),
         ...(typeof stmt?.unmatchedCount === 'number'
           ? { unmatchedCount: stmt.unmatchedCount }
+          : {}),
+        ...(typeof stmt?.unmatchedCount === 'number' && stmt.unmatchedCount > 0
+          ? extractUnmatchedReasonCounts(stmt.unmatchedReasons)
           : {}),
         ...(Array.isArray(stmt?.ambiguousCredits)
           ? { ambiguousCount: stmt.ambiguousCredits.length }
@@ -321,11 +413,12 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
   const runTool = async (
     toolName: PerksToolName,
     fn: () => Promise<unknown>,
+    toolArgs?: Record<string, unknown>,
   ): Promise<CallToolResult> => {
     const startedAt = Date.now();
     try {
       const data = await fn();
-      const summary = extractToolMetricSummary(toolName, data);
+      const summary = extractToolMetricSummary(toolName, data, toolArgs);
       emitToolMetric({
         toolName,
         ok: true,
@@ -367,54 +460,58 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async (args) =>
-      runTool('list_catalog', async () => {
-        const catalog = getCatalog();
-        const cards = catalog.listCards({
-          query: args.query,
-          issuer: args.issuer,
-          cardCatalogKey: args.cardCatalogKey,
-        });
-        return {
-          catalogVersion: catalog.version,
-          license: PERKS_REMINDER_LICENSE,
-          attribution: PERKS_REMINDER_ATTRIBUTION,
-          totalMatches: cards.length,
-          cards: cards.map((card) => ({
-            cardCatalogKey: card.catalogKey,
-            name: card.name,
-            issuer: card.issuer,
-            annualFee: card.annualFee,
-            ...(card.issuerSourceUrl ? { issuerSourceUrl: card.issuerSourceUrl } : {}),
-            ...(card.lastVerifiedAt ? { lastVerifiedAt: card.lastVerifiedAt } : {}),
-            ...(card.effectiveFrom ? { effectiveFrom: card.effectiveFrom } : {}),
-            ...(card.sunsetAfter ? { sunsetAfter: card.sunsetAfter } : {}),
-            ...(card.upcomingChanges ? { upcomingChanges: card.upcomingChanges } : {}),
-            ...(card.openDrift ? { openDrift: card.openDrift } : {}),
-            benefits: card.benefits.map((b) => ({
-              benefitCatalogKey: b.catalogKey,
-              description: b.description,
-              category: b.category,
-              maxAmount: b.maxAmount,
-              frequency: b.frequency,
-              cycleAlignment: b.cycleAlignment ?? 'CARD_ANNIVERSARY',
-              ...(b.fixedCycleStartMonth !== undefined
-                ? { fixedCycleStartMonth: b.fixedCycleStartMonth }
-                : {}),
-              ...(b.fixedCycleDurationMonths !== undefined
-                ? { fixedCycleDurationMonths: b.fixedCycleDurationMonths }
-                : {}),
-              ...(b.occurrencesInCycle !== undefined
-                ? { occurrencesInCycle: b.occurrencesInCycle }
-                : {}),
-              ...(b.lastVerifiedAt ? { lastVerifiedAt: b.lastVerifiedAt } : {}),
-              ...(b.effectiveFrom ? { effectiveFrom: b.effectiveFrom } : {}),
-              ...(b.sunsetAfter ? { sunsetAfter: b.sunsetAfter } : {}),
-              ...(b.upcomingChanges ? { upcomingChanges: b.upcomingChanges } : {}),
-              ...(b.openDrift ? { openDrift: b.openDrift } : {}),
+      runTool(
+        'list_catalog',
+        async () => {
+          const catalog = getCatalog();
+          const cards = catalog.listCards({
+            query: args.query,
+            issuer: args.issuer,
+            cardCatalogKey: args.cardCatalogKey,
+          });
+          return {
+            catalogVersion: catalog.version,
+            license: PERKS_REMINDER_LICENSE,
+            attribution: PERKS_REMINDER_ATTRIBUTION,
+            totalMatches: cards.length,
+            cards: cards.map((card) => ({
+              cardCatalogKey: card.catalogKey,
+              name: card.name,
+              issuer: card.issuer,
+              annualFee: card.annualFee,
+              ...(card.issuerSourceUrl ? { issuerSourceUrl: card.issuerSourceUrl } : {}),
+              ...(card.lastVerifiedAt ? { lastVerifiedAt: card.lastVerifiedAt } : {}),
+              ...(card.effectiveFrom ? { effectiveFrom: card.effectiveFrom } : {}),
+              ...(card.sunsetAfter ? { sunsetAfter: card.sunsetAfter } : {}),
+              ...(card.upcomingChanges ? { upcomingChanges: card.upcomingChanges } : {}),
+              ...(card.openDrift ? { openDrift: card.openDrift } : {}),
+              benefits: card.benefits.map((b) => ({
+                benefitCatalogKey: b.catalogKey,
+                description: b.description,
+                category: b.category,
+                maxAmount: b.maxAmount,
+                frequency: b.frequency,
+                cycleAlignment: b.cycleAlignment ?? 'CARD_ANNIVERSARY',
+                ...(b.fixedCycleStartMonth !== undefined
+                  ? { fixedCycleStartMonth: b.fixedCycleStartMonth }
+                  : {}),
+                ...(b.fixedCycleDurationMonths !== undefined
+                  ? { fixedCycleDurationMonths: b.fixedCycleDurationMonths }
+                  : {}),
+                ...(b.occurrencesInCycle !== undefined
+                  ? { occurrencesInCycle: b.occurrencesInCycle }
+                  : {}),
+                ...(b.lastVerifiedAt ? { lastVerifiedAt: b.lastVerifiedAt } : {}),
+                ...(b.effectiveFrom ? { effectiveFrom: b.effectiveFrom } : {}),
+                ...(b.sunsetAfter ? { sunsetAfter: b.sunsetAfter } : {}),
+                ...(b.upcomingChanges ? { upcomingChanges: b.upcomingChanges } : {}),
+                ...(b.openDrift ? { openDrift: b.openDrift } : {}),
+              })),
             })),
-          })),
-        };
-      })
+          };
+        },
+        args,
+      )
   );
 
   // 2. get_benefit_guide
