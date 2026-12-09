@@ -23,6 +23,7 @@ If MCP is unavailable in a shell, call `perks-reminder` CLI directly (`perks-rem
 ### Web Mode (Remote MCP & REST)
 
 - **Cloud agents (Claude.ai, ChatGPT, Gemini, Meta Muse):** Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` with OAuth 2.1 PKCE discovery (`/.well-known/oauth-protected-resource`, RFC 7591 DCR, `/oauth/authorize`, scopes `mcp:tools ledger:read ledger:write`). Live-synced with Web UI and Audit Log.
+- **When chat cannot self-add a custom MCP connector (ChatGPT Plus / Dots, Claude.ai before Web Settings setup):** If the host has a Node/npm cloud shell (e.g., ChatGPT Dots), fall back directly to `npx -y perks-reminder` CLI (local `ledger.json` or `perks-reminder auth login` + `pull`/`push`). Otherwise direct the user to add `https://www.perks-reminder.com/mcp` manually in Web Settings -> Connectors.
 - **REST / PAT fallback:** OpenAPI 3.1 at `https://www.perks-reminder.com/openapi.json` (`/api/v1/{wallet,ingest,undo}`) with `Authorization: Bearer pr_pat_...` from `/settings/agents` (store only in the agent's secret store).
 - **Restricted sandboxes** (no outbound `npx` or HTTP): Load `https://www.perks-reminder.com/catalog.json`, `/onboarding.md`, or `/benefits` in the host browser with visible user sign-in.
 

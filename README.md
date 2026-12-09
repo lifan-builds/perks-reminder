@@ -31,7 +31,7 @@ Paste this prompt into **Meta Muse, ChatGPT / Dots, Claude, Google Tasks in Gemi
 
 ```text
 Set up Perks Reminder for me by following https://www.perks-reminder.com/onboarding.md.
-If you're a cloud agent (Meta Muse, ChatGPT / Dots, Claude.ai, Google Tasks in Gemini), connect the Remote Streamable HTTP MCP server at https://www.perks-reminder.com/mcp via OAuth 2.1 auto-discovery (https://www.perks-reminder.com/.well-known/oauth-protected-resource, scopes: mcp:tools ledger:read ledger:write; save the connector persistently if supported). If you're a local agent, install/verify the `perks-reminder` Local MCP/CLI and ask whether I want Local-only, Sign in to an existing Web account, or Sign up for a new Web account (browser approval only — never ask for bank logins or passwords). Once connected, call get_wallet_summary first: if my wallet already has cards, show my unused credits and upcoming safe-by deadlines; otherwise ask for my cards and perk statuses and log everything in one ingest_benefit_status call.
+If you're a cloud agent (Meta Muse, ChatGPT / Dots, Claude.ai, Google Tasks in Gemini), use the Remote Streamable HTTP MCP server at https://www.perks-reminder.com/mcp via OAuth 2.1 auto-discovery (https://www.perks-reminder.com/.well-known/oauth-protected-resource, scopes: mcp:tools ledger:read ledger:write; save persistently if supported). If you cannot self-add a custom MCP connector from chat (e.g., ChatGPT Plus / Dots or Claude.ai before manual setup), do NOT stop: fall back to the `perks-reminder` CLI (`npx -y perks-reminder`) if you have a shell with Node/npm, or guide me to add https://www.perks-reminder.com/mcp in Web Settings -> Connectors / use OpenAPI (https://www.perks-reminder.com/openapi.json). If you're a local agent or using the CLI, install/verify `perks-reminder` and ask whether I want Local-only, Sign in to an existing Web account, or Sign up for a new Web account (browser approval only — never ask for bank logins or passwords). Once connected, call get_wallet_summary first: if my wallet already has cards, show my unused credits and upcoming safe-by deadlines; otherwise ask for my cards and perk statuses and log everything in one ingest_benefit_status call.
 ```
 
 ## Connect Your Agent
@@ -89,6 +89,8 @@ For zero-install cloud agents, connect directly to the hosted sync service at [w
 | **ChatGPT Actions** / **REST-only Custom Connectors** | OpenAPI 3.1 REST (fallback) | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or Personal Access Token from `/settings/agents` (stored in Secure Credentials Store) |
 
 Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
+
+> **Note for ChatGPT / Dots & Claude.ai:** Unlike Meta Muse, ChatGPT and Claude.ai cannot self-add custom MCP connectors from chat — add `https://www.perks-reminder.com/mcp` once in **Web Settings → Connectors** (Developer Mode on ChatGPT Web where supported). On **ChatGPT Plus / Dots** where custom MCP connectors aren't available on your plan, run `npx -y perks-reminder` directly in your Dot's cloud shell (local `ledger.json` or `perks-reminder auth login` Web sync) or use OpenAPI Actions (`/openapi.json`).
 
 ## 14 Deterministic MCP Tools
 
