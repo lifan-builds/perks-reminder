@@ -3,7 +3,7 @@
   "name": "io.github.lifan-builds/perks-reminder",
   "title": "Perks Reminder",
   "description": "Credit card perks memory for AI agents: 88 US cards, 376 credits, .ics & undo, zero bank logins.",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "websiteUrl": "https://www.perks-reminder.com",
   "repository": {
     "url": "https://github.com/lifan-builds/perks-reminder",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "perks-reminder",
-      "version": "0.3.7",
+      "version": "0.3.8",
       "runtimeHint": "npx",
       "packageArguments": [
         {
