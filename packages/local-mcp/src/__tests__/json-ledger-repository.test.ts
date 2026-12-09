@@ -209,7 +209,6 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
     });
     expect(trackRes.updatedOpenStatus?.usedAmount).toBe(0);
 
-    // Custom benefit create + delete
     const custom = await manageCustomBenefit(repo2, catalog, {
       action: 'create',
       creditCardId: cardId,

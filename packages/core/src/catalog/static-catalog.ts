@@ -73,9 +73,6 @@ export interface PublicStaticCard extends Omit<StaticPredefinedCard, 'benefits'>
 export const STATIC_CATALOG_UPDATED_AT = '2026-12-06';
 
 export const predefinedCardsData = [
-  // =========================================================================
-  // AMERICAN EXPRESS (21 cards: 12 refreshed existing + 9 new)
-  // =========================================================================
   {
     ...americanExpressCardCatalog["American Express Gold Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/gold-card/',
@@ -182,9 +179,6 @@ export const predefinedCardsData = [
     lastVerifiedAt: '2026-12-06',
   },
 
-  // =========================================================================
-  // CHASE (27 cards: 16 refreshed existing + 11 new)
-  // =========================================================================
   {
     catalogKey: 'card:csp',
     issuerSourceUrl: 'https://www.chase.com/sapphire-cards/personal/preferred',
@@ -1955,9 +1949,6 @@ export const predefinedCardsData = [
     ],
   },
 
-  // =========================================================================
-  // CITI & CAPITAL ONE (15 cards: 8 refreshed existing + 7 new)
-  // =========================================================================
   {
     catalogKey: 'card:citi-strata-elite',
     issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-strata-elite-credit-card',
@@ -2675,10 +2666,6 @@ export const predefinedCardsData = [
     ],
   },
 
-  // =========================================================================
-  // OTHER ISSUERS: Bank of America, Bilt, Discover, HSBC, U.S. Bank,
-  // Wells Fargo, Barclays, Robinhood, PenFed (25 cards: 9 existing + 16 new)
-  // =========================================================================
   {
     catalogKey: 'card:alaska-visa',
     issuerSourceUrl: 'https://www.alaskaair.com/atmosrewards/content/credit-card',
@@ -5216,9 +5203,6 @@ Effective **October 1, 2026**, American Express replaced **FedEx** with **UPS.co
       ]
     },
 
-    // =======================================================================
-    // 10 NEW TARGETED BENEFIT USAGE GUIDES
-    // =======================================================================
     {
       title: 'How to Use Citi inKind Dining Credits',
       slug: 'inkind-dining-credit',

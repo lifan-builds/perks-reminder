@@ -16,7 +16,6 @@ export interface ParsedBulkCardItem {
 }
 
 export const CARD_ALIASES: Record<string, string> = {
-  // American Express
   plat: 'American Express Platinum Card',
   platinum: 'American Express Platinum Card',
   'amex plat': 'American Express Platinum Card',
@@ -75,7 +74,6 @@ export const CARD_ALIASES: Record<string, string> = {
   'delta reserve biz': 'Delta SkyMiles Reserve Business American Express Card',
   'delta reserve business': 'Delta SkyMiles Reserve Business American Express Card',
 
-  // Chase
   csr: 'Chase Sapphire Reserve',
   'sapphire reserve': 'Chase Sapphire Reserve',
   csrb: 'Sapphire Reserve for Business',
@@ -133,7 +131,6 @@ export const CARD_ALIASES: Record<string, string> = {
   'southwest performance biz': 'Southwest Rapid Rewards Performance Business Card',
   'southwest performance business': 'Southwest Rapid Rewards Performance Business Card',
 
-  // Capital One
   vx: 'Capital One Venture X',
   venturex: 'Capital One Venture X',
   'venture x': 'Capital One Venture X',
@@ -180,7 +177,6 @@ export const CARD_ALIASES: Record<string, string> = {
   'boa air france': 'Air France KLM Visa Signature® Credit Card',
   'bofa air france': 'Air France KLM Visa Signature® Credit Card',
 
-  // Citi
   'strata premier': 'Citi Strata Premier',
   'citi strata premier': 'Citi Strata Premier',
   'strata elite': 'Citi Strata Elite',

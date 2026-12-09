@@ -95,7 +95,6 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
     let savedRevision = 0;
     let plat1Id = '';
 
-    // --- Child Process #1 ---
     const proc1 = await connectChildStdioMcp(ledgerPath, homeDir);
     try {
       // Verify serverInfo attribution + all 14 canonical tools
@@ -168,7 +167,6 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       expect(usedLulu.data.benefitStatus.usedAmount).toBe(75);
       expect(usedLulu.data.benefitStatus.isCompleted).toBe(true);
 
-      // 5. reconcile_statement_lines
       const reconciled = await proc1.callTool('reconcile_statement_lines', {
         lines: [
           {
@@ -184,7 +182,6 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       expect(reconciled.data.summary.totalRecordedAmount).toBe(100);
       expect(reconciled.data.auditId).toMatch(/^aud_/);
 
-      // 6. export_expiring_ics
       const icsRes = await proc1.callTool('export_expiring_ics', {
         horizonDays: 365,
         playerLabel: 'P1',
@@ -239,7 +236,6 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
     // Verify ledger file persisted atomically on disk
     expect(fs.existsSync(ledgerPath)).toBe(true);
 
-    // --- Child Process #2 (restart against the exact same ledger file) ---
     const proc2 = await connectChildStdioMcp(ledgerPath, homeDir);
     try {
       const persisted = await proc2.callTool('get_wallet_summary', { status: 'all' });

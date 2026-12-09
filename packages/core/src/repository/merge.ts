@@ -332,7 +332,6 @@ export function mergeLedgerDocumentsV2(
   const customIdMap: Record<string, string> = {};
   const statusIdMap: Record<string, string> = {};
 
-  // 1. Merge cards
   const mergedCards: CardRecord[] = base.cards.map((c) => clone(c));
   const unmatchedIndices = new Set(mergedCards.map((_, i) => i));
   const incomingSorted = [...incoming.cards].sort((a, b) =>
@@ -353,7 +352,6 @@ export function mergeLedgerDocumentsV2(
     }
   }
 
-  // 2. Merge custom benefits
   const mergedCustom: CustomBenefitRecord[] = base.customBenefits.map((b) => clone(b));
   const unmatchedCustomIndices = new Set(mergedCustom.map((_, i) => i));
   for (const incCustom of incoming.customBenefits) {

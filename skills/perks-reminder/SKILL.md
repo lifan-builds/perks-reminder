@@ -9,37 +9,36 @@ metadata:
 
 # Perks Reminder
 
-Track credit card perks, recurring statement credits, P1/P2 household cards, and annual-fee ROI through one shared 14-tool contract and `ledger.json` v2.0 format.
+Shared MCP tool contract and `ledger.json` v2.0 format for credit card perks, P1/P2 household cycles, and annual-fee ROI.
 
-On-demand references:
-- [Tool & CLI cheatsheet](references/tool-cheatsheet.md): exact parameter schemas, MCP annotations, structured error codes, CLI flags, and `ledger.json` v2.0.
-- [Setup, onboarding, reconciliation & sync workflows](references/workflows.md): Local/Remote MCP config, copy-paste onboarding JSON, statement reconciliation examples, OpenClaw `HEARTBEAT.md`, and Local <-> Web migration.
+References:
+- [Tool & ledger invariants](references/tool-cheatsheet.md): structured error codes, non-obvious tool semantics, and `ledger.json` v2.0 portability.
+- [Setup, onboarding, reconciliation & sync](references/workflows.md): Local/Remote MCP config, onboarding JSON, statement reconciliation, OpenClaw `HEARTBEAT.md`, and Local <-> Web sync.
 
 ## Modes
 
-- **Local:** Stdio MCP (`perks-reminder mcp`) or CLI (`perks-reminder ... --json`) backed by `~/.perks-reminder/ledger.json` (`--ledger` / `PERKS_REMINDER_LEDGER`), with optional Web sync via `perks-reminder auth login`, `pull`, and `push`.
-- **Web (Remote MCP):** Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` (OAuth 2.1 PKCE) or OpenAPI REST fallback (`/openapi.json` + PAT), live-synced with Web UI, Audit Log, and reminders.
+- **Local:** Stdio MCP (`perks-reminder mcp`) or CLI (`perks-reminder ... --json`) backed by `~/.perks-reminder/ledger.json` (`--ledger` / `PERKS_REMINDER_LEDGER`), with optional Web sync (`auth login`, `pull`, `push`).
+- **Web (Remote MCP):** Streamable HTTP at `https://www.perks-reminder.com/mcp` (OAuth 2.1 PKCE) or OpenAPI REST fallback (`/openapi.json` + PAT), live-synced with Web UI, Audit Log, and reminders.
 
-## Tool Surface (14 Tools)
+## Tool Surface
 
-- **Catalog & guides:** `list_catalog` (search cards/benefits, `lastVerifiedAt`, `sunsetAfter`, `upcomingChanges`), `get_benefit_guide` (enrollment, qualifying merchants, posting lag, failure modes), `get_wallet_summary` (open/completed/ignored cycles, ROI, expiring queue).
-- **Cards:** `add_cards` (`shorthand` like `"plat x2, csr, aspire"` or structured `cards[]`), `update_card` (`openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status/events), `delete_card` (snapshots pre-delete state for undo).
-- **Perks & tracking:** `set_benefit_usage` (single perk), `batch_set_benefit_usage` (atomic multi-perk under one `auditId`), `set_tracking_mode` (`TRACK` | `AUTO_CLAIM` | `IGNORE`; leaving `AUTO_CLAIM` reverts only `AUTO` rows), `manage_custom_benefit` (`create` | `delete`).
-- **Intake, reconcile, calendar & undo:** `ingest_benefit_status` (one-shot cards + statuses + tracking modes + statement lines under one `auditId`), `reconcile_statement_lines` (structured `lines[]` or raw `text` with SHA-256 fingerprint dedupe), `export_expiring_ics` (RFC 5545 safe-by deadlines + 9 AM `VALARM`), `undo_audit_entry` (`listRecentLimit` or revert `auditId`).
+Inspect live parameter schemas via MCP `tools/list` or `perks-reminder --help`:
+- **Read:** `list_catalog`, `get_benefit_guide`, `get_wallet_summary`, `export_expiring_ics`.
+- **Write:** `add_cards`, `update_card`, `delete_card`, `set_benefit_usage`, `batch_set_benefit_usage`, `set_tracking_mode` (`TRACK` | `AUTO_CLAIM` | `IGNORE`), `manage_custom_benefit`, `ingest_benefit_status`, `reconcile_statement_lines`, `undo_audit_entry`.
 
 ## Write Discipline & Response Rules
 
-1. **Act in one tool call when intent is clear.** Skip confirmation loops for routine perk updates, tracking-mode switches, and unambiguous statement credit matches.
-2. **Prefer absolute, idempotent writes.** Pass absolute `usedAmount` or `markComplete: true` (over `addAmount`) plus a deterministic `idempotencyKey` so retries never double-count.
-3. **Never guess on ambiguity.** On `AMBIGUOUS_CARD` or `AMBIGUOUS_BENEFIT`, stop and ask one concise question listing exact returned candidates (`displayName`, `nickname`, `lastFourDigits`, `playerLabel`). Pass `playerLabel` and `lastFourDigits` whenever known.
-4. **Recover cleanly from structured errors:** `CONFLICT_REVISION` -> re-read `get_wallet_summary` and retry once; `NOT_FOUND` / `VALIDATION_ERROR` -> verify IDs or `YYYY-MM-DD` dates via `get_wallet_summary` / `list_catalog`.
-5. **Preserve history on card closure.** Call `update_card` (`lifecycleStatus: "CLOSED"` or `"PRODUCT_CHANGED"`, `closedDate`, `appendEvent`) instead of `delete_card` unless explicit erasure is requested; only run `delete_card`, `manage_custom_benefit(action="delete")`, or `undo_audit_entry` when asked.
-6. **Keep briefs scannable and reversible.** Distinguish multi-card / P1-P2 wallets with `[P1]`/`[P2]`, nickname, and last 4; lead with remaining USD and safe-by charge dates (**4d** default, **7d** slow-posting retail/airline/hotel credits, plus `sunsetAfter`/`upcomingChanges`); end every write with its `auditId` (e.g., `(audit: aud_...). Say "undo" to revert.`).
+1. **Act in one call when intent is clear.** Skip confirmation loops for routine perk updates, tracking-mode switches, and unambiguous statement matches.
+2. **Prefer absolute, idempotent writes.** Pass absolute `usedAmount` or `markComplete: true` (over `addAmount`) with a deterministic `idempotencyKey`.
+3. **Never guess on ambiguity.** On `AMBIGUOUS_CARD` / `AMBIGUOUS_BENEFIT`, stop and ask one concise question listing returned candidates (`displayName`, `nickname`, `lastFourDigits`, `playerLabel`). Pass `playerLabel` and `lastFourDigits` whenever known.
+4. **Recover from structured errors:** `CONFLICT_REVISION` -> re-read `get_wallet_summary` and retry once; `NOT_FOUND` / `VALIDATION_ERROR` -> verify IDs or `YYYY-MM-DD` dates via `get_wallet_summary` / `list_catalog`.
+5. **Preserve history on closure.** Use `update_card` (`lifecycleStatus: "CLOSED"` or `"PRODUCT_CHANGED"`, `closedDate`, `appendEvent`) over `delete_card` unless explicit erasure is requested; only run destructive deletes or `undo_audit_entry` when asked.
+6. **Keep briefs scannable and reversible.** Tag multi-card / P1-P2 items with `[P1]`/`[P2]`, nickname, and last 4; lead with remaining USD and safe-by charge dates (**4d** default, **7d** slow-posting retail/airline/hotel credits, plus `sunsetAfter`/`upcomingChanges`); end every write with its `auditId` (`(audit: aud_...). Say "undo" to revert.`).
 
 ## Workflow Routing
 
-- **New or returning onboarding:** Connect/verify tools, call `get_wallet_summary` first, then convert any free-form card/perk/statement dump into a single `ingest_benefit_status` call (or `add_cards` for cards-only). See [workflows.md](references/workflows.md#2-zero-friction-onboarding-flow).
-- **Perk updates & how-to questions:** Use `set_benefit_usage` / `batch_set_benefit_usage` / `set_tracking_mode`; call `get_benefit_guide` before advising on triggers or posting lag.
-- **PDFs, screenshots, emails, bank feeds:** Extract credit rows natively (positive USD `amount`), call `reconcile_statement_lines`, report `applied[]` + `missingCredits`, and ask only on `ambiguousCredits`. See [workflows.md](references/workflows.md#3-zero-friction-multi-source-reconciliation).
-- **Expiring alerts & `.ics`:** Call `get_wallet_summary({ expiringWithinDays })` and `export_expiring_ics({ horizonDays, playerLabel })`. OpenClaw heartbeat snippet is in [workflows.md](references/workflows.md#4-expiring-briefs-ics-export--openclaw-heartbeat).
-- **Local <-> Web sync:** Use `perks-reminder auth login`, `pull`, and `push` (or manual `export`/`import` via `/settings/data`). See [workflows.md](references/workflows.md#5-local---web-lossless-ledgerjson-v20-sync--migration).
+- **Onboarding:** Call `get_wallet_summary` first, then batch any card/perk/statement dump into one `ingest_benefit_status` call (or `add_cards` for cards-only). See [workflows.md](references/workflows.md#2-zero-friction-onboarding-flow).
+- **Perk updates & triggers:** Call `get_benefit_guide` before advising on enrollment/triggers or posting lag.
+- **Statements/receipts/feeds:** Extract credit rows natively (positive USD `amount`), call `reconcile_statement_lines`, report `applied[]` + `missingCredits`, ask only on `ambiguousCredits`. See [workflows.md](references/workflows.md#3-zero-friction-multi-source-reconciliation).
+- **Expiring alerts & `.ics`:** Call `get_wallet_summary({ expiringWithinDays })` and `export_expiring_ics`. See [workflows.md](references/workflows.md#4-expiring-briefs-ics-export--openclaw-heartbeat).
+- **Local <-> Web sync:** `perks-reminder auth login`, `pull`, `push` (or `/settings/data`). See [workflows.md](references/workflows.md#5-local---web-lossless-ledgerjson-v20-sync--migration).

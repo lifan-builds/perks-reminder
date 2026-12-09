@@ -575,7 +575,6 @@ describe('perks-reminder CLI auth, pull, push, ingest, and non-monetary status f
         'denied'
       );
 
-      // Expired (410)
       pollResponse = { status: 410, body: { status: 'expired' } };
       const expired = await execCli(['auth', 'login', '--web', webUrl, '--no-open'], {
         fetchImpl,

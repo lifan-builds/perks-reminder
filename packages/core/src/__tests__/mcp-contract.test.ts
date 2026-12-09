@@ -328,7 +328,6 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(icsRes.data.ics).toContain('DTSTART;VALUE=DATE:20261224');
       expect(icsRes.data.ics).toContain('DTSTART;VALUE=DATE:20261227');
 
-      // 3. manage_custom_benefit create + delete
       const customCreate = await harness.callTool('manage_custom_benefit', {
         action: 'create',
         creditCardId: platId,

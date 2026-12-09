@@ -934,7 +934,6 @@ export async function ingestBenefitStatus(
       let resolvedCard: EnrichedCardRecord | null = null;
       let wasCreatedHere = false;
 
-      // 1. Explicit cardId
       if (explicitCardId) {
         const found = enrichedAll.find((c) => c.id === explicitCardId) ?? null;
         if (!found) {
