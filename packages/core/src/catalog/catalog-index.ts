@@ -236,10 +236,12 @@ export class CatalogIndex {
       description: found.benefit.description,
       cardName: found.card.name,
     });
+    const usageWay = this.usageWayBySlug.get(slug) ?? null;
+    const tips = found.benefit.usageTips;
     return {
       ...found,
       usageWaySlug: slug,
-      usageWay: this.usageWayBySlug.get(slug) ?? null,
+      usageWay: usageWay && tips ? { ...usageWay, tips } : usageWay,
     };
   }
 

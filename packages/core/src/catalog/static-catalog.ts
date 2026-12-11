@@ -17,6 +17,7 @@ export interface StaticPredefinedBenefit extends CatalogLifecycleMetadata {
   replacesCatalogKey?: string;
   category: string;
   description: string;
+  usageTips?: readonly string[];
   percentage: number;
   maxAmount: number;
   frequency: StaticBenefitFrequency;
@@ -71,6 +72,15 @@ export interface PublicStaticCard extends Omit<StaticPredefinedCard, 'benefits'>
 }
 
 export const STATIC_CATALOG_UPDATED_AT = '2026-12-06';
+
+const sapphireAnnualTravelTips = [
+  'Pay for eligible travel with your Sapphire Reserve card. You can book directly or through Chase Travel.',
+  'Chase automatically applies up to $300 in statement credits each account anniversary year.',
+] as const;
+const sapphireSelectHotelTips = [
+  'Book a participating hotel through Chase Travel and choose Pay Now at checkout.',
+  'Prepay for at least two nights with your Sapphire Reserve card.',
+] as const;
 
 export const predefinedCardsData = [
   {
@@ -249,6 +259,7 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:csr:300-annual-travel-credit',
         parentCatalogKey: 'card:csr',
         description: '$300 Annual Travel Credit',
+        usageTips: sapphireAnnualTravelTips,
         category: 'Travel',
         maxAmount: 300,
         frequency: 'YEARLY',
@@ -300,6 +311,7 @@ export const predefinedCardsData = [
         sunsetAfter: '2026-12-31',
         parentCatalogKey: 'card:csr',
         description: '$250 Select Chase Travel Hotel Credit (IHG/Montage/Pendry/Omni/Virgin/Minor/Pan Pacific, 2+ nights prepaid; through 12/31/2026)',
+        usageTips: sapphireSelectHotelTips,
         category: 'Travel',
         maxAmount: 250,
         frequency: 'YEARLY',
@@ -416,6 +428,7 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:sapphire-reserve-business:300-annual-travel-credit',
         parentCatalogKey: 'card:sapphire-reserve-business',
         description: '$300 Annual Travel Credit',
+        usageTips: sapphireAnnualTravelTips,
         category: 'Travel',
         maxAmount: 300,
         frequency: 'YEARLY',
@@ -427,6 +440,7 @@ export const predefinedCardsData = [
         sunsetAfter: '2026-12-31',
         parentCatalogKey: 'card:sapphire-reserve-business',
         description: '$250 Select Chase Travel Hotel Credit (prepaid 2+ nights; through 12/31/2026)',
+        usageTips: sapphireSelectHotelTips,
         category: 'Travel',
         maxAmount: 250,
         frequency: 'YEARLY',
@@ -4609,14 +4623,14 @@ Post-refresh United and IHG cards split travel perks across specific channels:
       category: 'Travel',
       content: `## What Counts
 
-This guide applies to broad credits tied to issuer travel and vacation portals, including **Capital One Venture X ($300)**, **Venture X Business ($300)**, **Venture Business ($50)**, **HSBC Elite ($400)**, **Citi / AAdvantage Executive ($500 AA Vacations)**, and **Chase Sapphire Reserve ($300 open-travel credit)**.
+This guide applies to credits tied to issuer travel and vacation portals, including **Capital One Venture X ($300)**, **Venture X Business ($300)**, **Venture Business ($50)**, **HSBC Elite ($400)**, **Citi / AAdvantage Executive ($500 AA Vacations)**, and the **Chase Sapphire Reserve Select Hotel Credit ($250)**.
 
 ## Card-Specific Rules
 
 - **Capital One Venture X / Venture X Business / Venture Business:** Auto-applies at checkout inside Capital One Travel / Business Travel on your **card anniversary** year. *(Note: As of Feb 1, 2026, personal Venture X eliminated free Capital One Lounge guests unless spending $75k/yr, eliminated free Priority Pass guests [$35/visit, rising to $38 on Jan 6, 2027], and charges $125/yr per AU for lounge access; Venture X Business retained up to 2 free Priority Pass guests.)*
 - **HSBC Elite ($400):** Earns **$100 per $2,000 cumulative spend** on HSBC Travel per **calendar year** (up to $400 at $8,000 portal spend).
 - **Citi / AAdvantage Executive ($500 AA Vacations):** **$250 Jan-Jun + $250 Jul-Dec** on American Airlines Vacations packages combining **2+ travel components** (flight + hotel/car).
-- **Chase Sapphire Reserve & CSR Business ($300):** Works automatically on broad direct and portal travel purchases per **card anniversary** year.
+- **Chase Sapphire Reserve and Sapphire Reserve for Business ($250 Select Hotel Credit):** ${sapphireSelectHotelTips.join(' ')}
 
 ## Safer Use
 
@@ -4700,6 +4714,10 @@ Statement credits are automatic reimbursements or account bonuses that offset el
 1. **Enroll if required** in your card issuer's benefits portal
 2. **Make a qualifying purchase** (or maintain qualifying balance/relationship tier, such as Charles Schwab Appreciation Bonus)
 3. **Wait for posting** — typically 3-10 business days, up to 1-2 billing cycles
+
+## Sapphire Reserve Annual Travel Credit
+
+Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit. ${sapphireAnnualTravelTips.join(' ')}
 
 ## Bilt Cash Note
 

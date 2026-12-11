@@ -105,6 +105,9 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
   if (includesAny(text, ['renowned hotels', 'united hotels', 'united travel', 'united travelbank', 'united purchase', 'avis', 'budget', 'jsx'])) {
     return 'united-hotel-travel-credits';
   }
+  if (cardName.includes('sapphire reserve') && benefit.description.trim().toLowerCase() === '$300 annual travel credit') {
+    return 'statement-credits';
+  }
   if (includesAny(text, ['travel portal', 'capital one travel', 'capital one business travel', 'hsbc travel', 'chase travel hotel', 'travel bookings', 'travel credit', 'vacations credit'])) {
     return 'travel-portal-credits';
   }

@@ -144,6 +144,44 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
     }
   });
 
+  it('returns the Chase and HSBC redemption instructions for their exact travel credit keys', async () => {
+    const harness = await createConnectedMcpHarness();
+    try {
+      for (const [cardSlug, hotelCreditKey] of [
+        ['sapphire-reserve-business', '250-select-chase-travel-hotel-credit-through-2026-12-31'],
+        ['csr', '250-select-chase-travel-hotel-credit-through-12-31-2026'],
+      ]) {
+        const annual = await harness.callTool('get_benefit_guide', {
+          benefitCatalogKey: `benefit:${cardSlug}:300-annual-travel-credit`,
+        });
+        const [annualGuide] = annual.data.guides;
+        expect(annualGuide.slug).toBe('statement-credits');
+        expect(annualGuide.content).toMatch(/Sapphire Reserve/);
+        expect(annualGuide.tips.join(' ')).toMatch(/book directly.*automatic.*\$300.*statement credit.*anniversary year/i);
+        expect([annualGuide.content, ...annualGuide.tips].join(' ')).not.toMatch(/HSBC|\$2,000/i);
+
+        const hotel = await harness.callTool('get_benefit_guide', {
+          benefitCatalogKey: `benefit:${cardSlug}:${hotelCreditKey}`,
+        });
+        const [hotelGuide] = hotel.data.guides;
+        expect(hotelGuide.slug).toBe('travel-portal-credits');
+        expect(hotelGuide.content).toMatch(/participating hotel.*Chase Travel/i);
+        expect(hotelGuide.tips.join(' ')).toMatch(/Chase Travel.*prepay.*two nights/i);
+        expect(hotelGuide.tips.join(' ')).not.toMatch(/HSBC|\$2,000/i);
+      }
+
+      const hsbc = await harness.callTool('get_benefit_guide', {
+        benefitCatalogKey: 'benefit:hsbc-elite:400-annual-travel-credit-hsbc-travel-bookings:calendar-year',
+      });
+      const [hsbcGuide] = hsbc.data.guides;
+      expect(hsbcGuide.slug).toBe('travel-portal-credits');
+      expect(hsbcGuide.content).toMatch(/HSBC Elite.*\$100 per \$2,000/);
+      expect(hsbcGuide.tips.join(' ')).toMatch(/HSBC Elite.*\$100 per \$2,000/);
+    } finally {
+      await harness.close();
+    }
+  });
+
   it('supports add_cards(shorthand), AMBIGUOUS_CARD, single-call set_benefit_usage, idempotencyKey replay, batch_set_benefit_usage, and undo', async () => {
     const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
     try {
