@@ -1,6 +1,6 @@
 ---
 name: perks-reminder
-description: Track credit card perks, statement credits, annual fees, and P1/P2 household card cycles with Perks Reminder (Local MCP/CLI or Web Remote MCP). Use when the user asks which card perks or credits are unused or expiring, adds or updates credit cards, logs or undoes perk usage, reconciles statement PDFs, Amex/Chase screenshots, email receipts, or bank feeds against card credits, asks how to trigger a benefit, exports expiring perk reminders to .ics, or migrates ledger.json between Local and Web.
+description: Track credit card perks, statement credits, annual fees, and P1/P2 household card cycles via Perks Reminder MCP/CLI, statement reconciliation, and .ics export.
 license: MIT
 metadata:
   author: lifan-builds
