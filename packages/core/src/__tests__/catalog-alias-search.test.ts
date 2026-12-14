@@ -143,4 +143,22 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
       'https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card'
     );
   });
+
+  it('tracks Iberia 2,500 Anniversary Avios alongside the $1,000 voucher and marks closed-to-new cards cleanly', () => {
+    const iberia = catalog.getCardByKey('card:iberia');
+    expect(iberia?.benefits.map((b) => b.catalogKey)).toEqual([
+      'benefit:iberia:2500-anniversary-avios',
+      'benefit:iberia:1000-discount-voucher-after-30k-spend',
+    ]);
+
+    for (const [key, expectedFragment] of [
+      ['card:usbank-altitude-reserve', '2024-11'],
+      ['card:usbank-shopper-cash-rewards', '2026-06-22'],
+      ['card:wf-one-key-plus', 'Unlisted / closed'],
+    ] as const) {
+      const card = catalog.getCardByKey(key);
+      expect(card?.closedToNewApplicants).toContain(expectedFragment);
+      expect(card?.issuerSourceUrl).toBeUndefined();
+    }
+  });
 });

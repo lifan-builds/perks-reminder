@@ -34,6 +34,11 @@ export interface CatalogLifecycleMetadata {
    * on the freshness report until a reviewed migration resolves it.
    */
   openDrift?: string;
+  /**
+   * Product is closed or unlisted for new applications while existing
+   * cardholders continue receiving active benefits.
+   */
+  closedToNewApplicants?: string;
 }
 
 export type CatalogLifecycleState = 'active' | 'scheduled' | 'expired';
@@ -75,6 +80,9 @@ export function assertCatalogLifecycle(key: string, metadata: CatalogLifecycleMe
   }
   if (metadata.openDrift !== undefined && !metadata.openDrift.trim()) {
     throw new Error(`openDrift for ${key} must describe the drift.`);
+  }
+  if (metadata.closedToNewApplicants !== undefined && !metadata.closedToNewApplicants.trim()) {
+    throw new Error(`closedToNewApplicants for ${key} must describe the status.`);
   }
   for (const change of metadata.upcomingChanges ?? []) {
     if (!isCatalogIsoDate(change.effectiveOn) || !change.summary.trim()) {

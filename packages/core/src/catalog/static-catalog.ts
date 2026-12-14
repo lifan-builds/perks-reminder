@@ -1942,12 +1942,22 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:iberia',
     issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/avios/iberia',
-    lastVerifiedAt: '2026-12-09',
+    lastVerifiedAt: '2026-12-14',
     name: 'Iberia Visa Signature Card',
     issuer: 'Chase',
     annualFee: 95,
     imageUrl: '/images/cards/iberia.webp',
     benefits: [
+      {
+        catalogKey: 'benefit:iberia:2500-anniversary-avios',
+        parentCatalogKey: 'card:iberia',
+        description: '2,500 Anniversary Bonus Avios',
+        category: 'Bonus',
+        maxAmount: 0,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+      },
       {
         catalogKey: 'benefit:iberia:1000-discount-voucher-after-30k-spend',
         parentCatalogKey: 'card:iberia',
@@ -3240,8 +3250,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:usbank-altitude-reserve',
-    issuerSourceUrl: 'https://www.usbank.com/credit-cards/altitude-reserve-visa-infinite-credit-card.html',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
+    closedToNewApplicants: 'Closed to new applications since 2024-11; existing cardholders retain active benefits (product page redirects to generic U.S. Bank card hub).',
     name: 'U.S. Bank Altitude® Reserve Visa Infinite® Card',
     issuer: 'U.S. Bank',
     annualFee: 400,
@@ -3315,8 +3325,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:usbank-shopper-cash-rewards',
-    issuerSourceUrl: 'https://www.usbank.com/credit-cards/shopper-cash-rewards-visa-signature-credit-card.html',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
+    closedToNewApplicants: 'Closed to new applications since 2026-06-22; existing cardholders retain active 6% and 3% quarterly rewards (product page redirects to generic U.S. Bank card hub).',
     name: 'U.S. Bank Shopper Cash Rewards® Visa Signature® Card',
     issuer: 'U.S. Bank',
     annualFee: 95,
@@ -3359,8 +3369,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:wf-one-key-plus',
-    issuerSourceUrl: 'https://creditcards.wellsfargo.com/one-key-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
+    closedToNewApplicants: 'Unlisted / closed to new public applications on Wells Fargo; existing cardholders retain active benefits (prior issuerSourceUrl pointed to the $0 base One Key card and was removed).',
     name: 'One Key+™ Card',
     issuer: 'Wells Fargo',
     annualFee: 99,

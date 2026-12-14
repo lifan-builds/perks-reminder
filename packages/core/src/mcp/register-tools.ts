@@ -485,6 +485,9 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
               ...(card.sunsetAfter ? { sunsetAfter: card.sunsetAfter } : {}),
               ...(card.upcomingChanges ? { upcomingChanges: card.upcomingChanges } : {}),
               ...(card.openDrift ? { openDrift: card.openDrift } : {}),
+              ...(card.closedToNewApplicants
+                ? { closedToNewApplicants: card.closedToNewApplicants }
+                : {}),
               benefits: card.benefits.map((b) => ({
                 benefitCatalogKey: b.catalogKey,
                 description: b.description,

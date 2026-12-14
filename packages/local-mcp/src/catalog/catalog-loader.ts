@@ -65,6 +65,7 @@ const SnapshotCardSchema = z
     sunsetAfter: z.string().optional(),
     upcomingChanges: z.array(SnapshotScheduledChangeSchema).optional(),
     openDrift: z.string().optional(),
+    closedToNewApplicants: z.string().optional(),
   })
   .passthrough();
 
