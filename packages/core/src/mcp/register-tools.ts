@@ -8,6 +8,7 @@ import {
   getDefaultCatalogIndex,
   type CatalogIndex,
 } from '../catalog/catalog-index.js';
+import { SPEND_CATEGORIES } from '../catalog/earn-rates.js';
 import {
   BenefitCycleAlignmentSchema,
   BenefitFrequencySchema,
@@ -30,6 +31,7 @@ import {
   IngestBenefitStatusInputShape,
 } from '../services/ingest-service.js';
 import { reconcileStatementLines } from '../services/reconcile-service.js';
+import { recommendBestCard } from '../services/recommend-service.js';
 import { setTrackingMode } from '../services/tracking-service.js';
 import { getWalletSummary } from '../services/wallet-summary-service.js';
 import {
@@ -58,6 +60,7 @@ export const PERKS_TOOL_NAMES = [
   'export_expiring_ics',
   'undo_audit_entry',
   'ingest_benefit_status',
+  'recommend_best_card',
 ] as const;
 
 export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
@@ -204,6 +207,25 @@ function extractToolMetricSummary(
     }
     case 'get_benefit_guide':
       return Array.isArray(rec.guides) ? { guidesReturned: rec.guides.length } : undefined;
+    case 'recommend_best_card': {
+      const resolved = rec.resolved as Record<string, unknown> | undefined;
+      return {
+        ...(typeof resolved?.category === 'string' ? { category: resolved.category } : {}),
+        ...(typeof resolved?.valuationMode === 'string'
+          ? { valuationMode: resolved.valuationMode }
+          : {}),
+        ...(typeof resolved?.isForeignTransaction === 'boolean'
+          ? { isForeign: resolved.isForeignTransaction }
+          : {}),
+        hasBestCard: Boolean(rec.bestCard),
+        ...(Array.isArray(rec.activePerkAlerts)
+          ? { activePerkAlertCount: rec.activePerkAlerts.length }
+          : {}),
+        ...(Array.isArray(rec.excludedCards)
+          ? { excludedCardCount: rec.excludedCards.length }
+          : {}),
+      };
+    }
     case 'get_wallet_summary': {
       const cards = Array.isArray(rec.cards) ? rec.cards.length : undefined;
       const expiring = Array.isArray(rec.expiringQueue) ? rec.expiringQueue.length : undefined;
@@ -1067,11 +1089,81 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         })
       )
   );
+
+  // 15. recommend_best_card
+  server.registerTool(
+    'recommend_best_card',
+    {
+      title: 'Recommend Best Card to Use',
+      description:
+        'Deterministic "which card should I swipe?" advisor over the user\'s active wallet. Parses EN/ZH merchants and categories (e.g. "Costco", "Amazon", "Whole Foods", "日本拉面", "交税"), enforces merchant network rules (Visa-only at Costco), applies FTF & U.S.-only fallbacks on foreign spend, handles Robinhood Gold FTF date splits, compares points vs cashback valuations, warns on unactivated rotating 5% quarters, and surfaces unused active statement-credit perks matching the spend (Active Perk Synergy).',
+      inputSchema: {
+        query: z
+          .string()
+          .min(1)
+          .describe(
+            'Natural-language EN/ZH spend description, merchant, or category (e.g. "Costco", "Whole Foods", "Tokyo dining", "日本拉面", "交税", "Apple Pay").',
+          ),
+        category: z
+          .enum(SPEND_CATEGORIES)
+          .optional()
+          .describe('Optional explicit spend category override.'),
+        isForeignTransaction: z
+          .boolean()
+          .optional()
+          .describe('Set true for foreign/non-USD spend (auto-detected from location keywords when omitted).'),
+        valuationMode: z
+          .enum(['points', 'cashback'])
+          .optional()
+          .default('points')
+          .describe('"points" (default conservative CPP table) or "cashback" (pure cash-floor valuation).'),
+        cppOverrides: z
+          .record(z.string(), z.number().min(0.01))
+          .optional()
+          .describe('Optional per-currency CPP overrides (e.g. { "chase_ur": 2.0, "amex_mr": 1.8 }).'),
+        playerLabel: z
+          .string()
+          .optional()
+          .describe('Optional household player filter (e.g. "P1" or "P2").'),
+        includeCatalogGaps: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('When true, also returns up to 3 unowned catalog cards that beat the user\'s best wallet card.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .optional()
+          .default(3)
+          .describe('Total ranked cards to return (bestCard + runnerUps, default 3).'),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(
+        'recommend_best_card',
+        () =>
+          recommendBestCard(deps.repo, getCatalog(), {
+            query: args.query,
+            category: args.category,
+            isForeignTransaction: args.isForeignTransaction,
+            valuationMode: args.valuationMode,
+            cppOverrides: args.cppOverrides,
+            playerLabel: args.playerLabel,
+            includeCatalogGaps: args.includeCatalogGaps,
+            limit: args.limit,
+            now: getNow(),
+          }),
+        args as Record<string, unknown>,
+      ),
+  );
 }
 
 /**
  * Convenience helper that creates an `McpServer` configured with canonical
- * `PERKS_REMINDER_SERVER_INFO` and registers all 14 tools.
+ * `PERKS_REMINDER_SERVER_INFO` and registers all 15 tools.
  */
 export function createPerksMcpServer(deps: RegisterPerksToolsDeps): McpServer {
   const server = new McpServer(PERKS_REMINDER_SERVER_INFO);

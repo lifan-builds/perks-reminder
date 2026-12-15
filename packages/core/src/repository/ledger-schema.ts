@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import { z } from 'zod';
+import { SPEND_CATEGORIES } from '../catalog/earn-rates.js';
 import { STATIC_CATALOG_UPDATED_AT } from '../catalog/static-catalog.js';
 import { isValidIsoCalendarDate } from '../cycles/dateUtils.js';
 
@@ -50,6 +51,8 @@ export const CardEventRecordSchema = z.object({
 });
 export type CardEventRecord = z.infer<typeof CardEventRecordSchema>;
 
+export const SpendCategorySchema = z.enum(SPEND_CATEGORIES);
+
 export const CardRecordSchema = z.object({
   id: z.string().min(1),
   syncKey: z.string().min(1).optional(),
@@ -69,6 +72,8 @@ export const CardRecordSchema = z.object({
   productChangedFrom: z.string().nullable(),
   productChangedTo: z.string().nullable(),
   lifecycleNotes: z.string().nullable(),
+  selectedEarnCategories: z.array(SpendCategorySchema).optional(),
+  relationshipBoostMultiplier: z.number().finite().min(1).max(3).optional(),
   createdAt: IsoDateTimeSchema.optional(),
   updatedAt: IsoDateTimeSchema.optional(),
   events: z.array(CardEventRecordSchema),

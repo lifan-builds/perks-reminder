@@ -15,6 +15,7 @@ Live schemas and CLI flags come from MCP `tools/list` and `perks-reminder --help
 ## Non-Obvious Tool Semantics
 
 - **`get_wallet_summary`**: Empty wallet returns guided onboarding hints; always surface `sunsetAfter` and `upcomingChanges`.
+- **`recommend_best_card`**: Deterministic card recommender over the active wallet (`valuationMode: "points"` default conservative CPP, `"cashback"` cash floor). Handles EN/ZH queries, Costco Visa-only filtering, foreign `us_only` fallback + FTF deduction (including Robinhood Gold `2026-07-01` cutoff), unactivated rotating 5% warnings, Smartly tax exclusion, and `activePerkAlerts[]` for unused credits matching the spend.
 - **`add_cards`**: Accepts `shorthand` (`"plat x2, csr, aspire"`) or structured `cards[]`; materializes active cycles immediately.
 - **`delete_card`**: Saves full pre-delete snapshot in audit log for `undo_audit_entry`.
 - **`batch_set_benefit_usage`**: Atomic multi-perk write under one `auditId`.
@@ -26,6 +27,6 @@ Live schemas and CLI flags come from MCP `tools/list` and `perks-reminder --help
 
 ## Local CLI & `ledger.json` v2.0
 
-Run `perks-reminder --help` for flags (`status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`). Default ledger: `~/.perks-reminder/ledger.json` (`PERKS_REMINDER_LEDGER`).
+Run `perks-reminder --help` for flags (`best`, `status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`). Default ledger: `~/.perks-reminder/ledger.json` (`PERKS_REMINDER_LEDGER`).
 
 `ledger.json` v2.0 (shared with Web `/api/ledger/{export,import}`) anchors cards on immutable `cardCatalogKey` (`card:...`) and standard statuses/tracking preferences on `(creditCardId, benefitCatalogKey)` (`benefit:...`) — never Postgres CUIDs — with monotonic CAS `revision` and a 500-entry local audit cap.

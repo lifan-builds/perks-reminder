@@ -7,6 +7,7 @@ import {
   resolveCardAliasName,
 } from '../cycles/bulk-card-parser.js';
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
+import { getCardEarnProfile } from './earn-rates.js';
 import {
   benefitUsageWays,
   CATALOG_TRANSITION_MAP,
@@ -161,8 +162,12 @@ export class CatalogIndex {
     retiredBenefits: readonly RetiredCatalogBenefit[] = retiredBenefitsData,
     transitions: readonly CatalogTransitionEntry[] = CATALOG_TRANSITION_MAP
   ) {
+    const enrichedCards = cards.map((card) => {
+      const earnProfile = card.earnProfile ?? getCardEarnProfile(card.catalogKey);
+      return earnProfile && !card.earnProfile ? { ...card, earnProfile } : card;
+    });
     this.version = version;
-    this.cards = cards;
+    this.cards = enrichedCards;
     this.usageWays = usageWays;
     this.retiredBenefits = retiredBenefits;
     this.transitions = transitions;
@@ -176,7 +181,7 @@ export class CatalogIndex {
       this.usageWayBySlug.set(way.slug, way);
     }
 
-    for (const card of cards) {
+    for (const card of enrichedCards) {
       this.cardByKey.set(card.catalogKey, card);
       this.cardByLowerName.set(card.name.toLowerCase(), card);
       for (const benefit of card.benefits) {

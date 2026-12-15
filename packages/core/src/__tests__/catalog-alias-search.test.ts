@@ -87,10 +87,19 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
       'card:usbank-altitude-reserve',
     ]);
 
-    // "Robinhood Gold" must NEVER falsely match Robinhood Platinum Card (which mentions Robinhood Gold membership)
-    expect(catalog.listCards({ query: 'Robinhood Gold' })).toEqual([]);
-    expect(catalog.listCards({ query: 'Robinhood Gold Card' })).toEqual([]);
-    expect(parseBulkCardInput('Robinhood Gold', bulkCatalog)[0].matchedCard).toBeNull();
+    // "Robinhood Gold" resolves strictly to Robinhood Gold Card (never Robinhood Platinum),
+    // and non-existent tiers like "Robinhood Silver" never falsely match via benefit text.
+    expect(catalog.listCards({ query: 'Robinhood Gold' }).map((c) => c.catalogKey)).toEqual([
+      'card:robinhood-gold',
+    ]);
+    expect(catalog.listCards({ query: 'Robinhood Gold Card' }).map((c) => c.catalogKey)).toEqual([
+      'card:robinhood-gold',
+    ]);
+    expect(parseBulkCardInput('Robinhood Gold', bulkCatalog)[0].matchedCard?.id).toBe(
+      'card:robinhood-gold'
+    );
+    expect(catalog.listCards({ query: 'Robinhood Silver' })).toEqual([]);
+    expect(parseBulkCardInput('Robinhood Silver', bulkCatalog)[0].matchedCard).toBeNull();
 
     // Non-existent issuer+tier variants must not match cards via status/membership benefit prose
     expect(catalog.listCards({ query: 'Chase Gold' })).toEqual([]);

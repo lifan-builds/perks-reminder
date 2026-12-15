@@ -2,6 +2,7 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import { americanExpressCardCatalog } from './american-express-card-catalog.js';
+import { getCardEarnProfile, type CardEarnProfile } from './earn-rates.js';
 import { validateRetiredBenefitsAndTransitions, validateStaticCatalog } from './validation.js';
 import type { CatalogLifecycleMetadata } from './lifecycle.js';
 
@@ -35,6 +36,7 @@ export interface StaticPredefinedCard extends CatalogLifecycleMetadata {
   annualFee: number;
   imageUrl: string | null;
   benefits: readonly StaticPredefinedBenefit[];
+  earnProfile?: CardEarnProfile;
 }
 
 export interface RetiredCatalogBenefit extends StaticPredefinedBenefit {
@@ -71,7 +73,7 @@ export interface PublicStaticCard extends Omit<StaticPredefinedCard, 'benefits'>
   updatedAt: string;
 }
 
-export const STATIC_CATALOG_UPDATED_AT = '2026-12-06';
+export const STATIC_CATALOG_UPDATED_AT = '2026-12-15';
 
 const sapphireAnnualTravelTips = [
   'Pay for eligible travel with your Sapphire Reserve card. You can book directly or through Chase Travel.',
@@ -187,6 +189,26 @@ export const predefinedCardsData = [
     ...americanExpressCardCatalog["American Express Graphite Business Cash Unlimited Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/graphite-business-cash-unlimited-card/',
     lastVerifiedAt: '2026-12-06',
+  },
+  {
+    ...americanExpressCardCatalog["Hilton Honors American Express Card"],
+    issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors/',
+    lastVerifiedAt: '2026-12-15',
+  },
+  {
+    ...americanExpressCardCatalog["The Blue Business Plus Credit Card from American Express"],
+    issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/',
+    lastVerifiedAt: '2026-12-15',
+  },
+  {
+    ...americanExpressCardCatalog["Delta SkyMiles Blue American Express Card"],
+    issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/',
+    lastVerifiedAt: '2026-12-15',
+  },
+  {
+    ...americanExpressCardCatalog["The American Express Blue Business Cash Card"],
+    issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-cash-card-amex/',
+    lastVerifiedAt: '2026-12-15',
   },
 
   {
@@ -3880,6 +3902,322 @@ export const predefinedCardsData = [
       },
     ],
   },
+  // Tier 1 non-Amex additions (16 cards)
+  {
+    catalogKey: 'card:wf-premier-autograph',
+    issuerSourceUrl: 'https://www.wellsfargo.com/premier/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Wells Fargo Premier Autograph',
+    issuer: 'Wells Fargo',
+    annualFee: 95,
+    imageUrl: null,
+    benefits: [
+      {
+        catalogKey: 'benefit:wf-premier-autograph:50-annual-airline-statement-credit',
+        parentCatalogKey: 'card:wf-premier-autograph',
+        description: '$50 Annual Airline Statement Credit ($50+ direct airline purchase; card anniversary year)',
+        category: 'Travel',
+        maxAmount: 50,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+      },
+    ],
+  },
+  {
+    catalogKey: 'card:freedom-unlimited',
+    issuerSourceUrl: 'https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Chase Freedom Unlimited',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:ink-business-cash',
+    issuerSourceUrl: 'https://creditcards.chase.com/business-credit-cards/ink/cash',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Chase Ink Business Cash',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:ink-business-unlimited',
+    issuerSourceUrl: 'https://creditcards.chase.com/business-credit-cards/ink/unlimited',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Chase Ink Business Unlimited',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:prime-visa',
+    issuerSourceUrl: 'https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Prime Visa',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:citi-double-cash',
+    issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-double-cash-credit-card',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Citi Double Cash Card',
+    issuer: 'Citi',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:capital-one-savor',
+    issuerSourceUrl: 'https://www.capitalone.com/credit-cards/savor/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Capital One Savor Cash Rewards Credit Card',
+    issuer: 'Capital One',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:wf-active-cash',
+    issuerSourceUrl: 'https://creditcards.wellsfargo.com/active-cash-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Wells Fargo Active Cash Card',
+    issuer: 'Wells Fargo',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:wf-autograph',
+    issuerSourceUrl: 'https://creditcards.wellsfargo.com/autograph-visa-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Wells Fargo Autograph Card',
+    issuer: 'Wells Fargo',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:bofa-customized-cash-rewards',
+    issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Bank of America Customized Cash Rewards Credit Card',
+    issuer: 'Bank of America',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:bofa-unlimited-cash-rewards',
+    issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Bank of America Unlimited Cash Rewards Credit Card',
+    issuer: 'Bank of America',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:usbank-cash-plus',
+    issuerSourceUrl: 'https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html',
+    lastVerifiedAt: '2026-12-15',
+    name: 'U.S. Bank Cash+ Visa Signature Card',
+    issuer: 'U.S. Bank',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:usbank-altitude-go',
+    issuerSourceUrl: 'https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html',
+    lastVerifiedAt: '2026-12-15',
+    name: 'U.S. Bank Altitude Go Visa Signature Card',
+    issuer: 'U.S. Bank',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [
+      {
+        catalogKey: 'benefit:usbank-altitude-go:15-annual-streaming-service-credit',
+        parentCatalogKey: 'card:usbank-altitude-go',
+        description: '$15 Annual Streaming Service Credit (after 11 consecutive months of eligible streaming purchases)',
+        category: 'Entertainment',
+        maxAmount: 15,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+      },
+    ],
+  },
+  {
+    catalogKey: 'card:robinhood-gold',
+    issuerSourceUrl: 'https://robinhood.com/creditcard/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Robinhood Gold Card',
+    issuer: 'Robinhood',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:fidelity-rewards-visa',
+    issuerSourceUrl: 'https://www.fidelity.com/spend-save/visa-signature-card',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Fidelity Rewards Visa Signature Credit Card',
+    issuer: 'Fidelity',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [
+      {
+        catalogKey: 'benefit:fidelity-rewards-visa:100-global-entry-or-tsa-precheck-credit-every-4-years',
+        parentCatalogKey: 'card:fidelity-rewards-visa',
+        description: '$100 Global Entry or TSA PreCheck Credit (every 4 years)',
+        category: 'Travel',
+        maxAmount: 100,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+        fixedCycleDurationMonths: 48,
+      },
+    ],
+  },
+  {
+    catalogKey: 'card:apple-card',
+    issuerSourceUrl: 'https://www.apple.com/apple-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Apple Card',
+    issuer: 'Apple',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  // Tier 2 non-Amex additions (12 cards: 5 downgrade placeholders + 7 high-earn cards)
+  {
+    catalogKey: 'card:chase-freedom-og',
+    lastVerifiedAt: '2026-12-15',
+    closedToNewApplicants: 'Discontinued for new applications; available only via product change from eligible Chase Ultimate Rewards cards.',
+    name: 'Chase Freedom (Original Visa)',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:united-gateway',
+    issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/united/united-gateway',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Chase United Gateway Card',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:marriott-bold',
+    issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Marriott Bonvoy Bold Credit Card',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:ihg-traveler',
+    issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/traveler',
+    lastVerifiedAt: '2026-12-15',
+    name: 'IHG One Rewards Traveler Credit Card',
+    issuer: 'Chase',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:capital-one-venture-one',
+    issuerSourceUrl: 'https://www.capitalone.com/credit-cards/ventureone/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Capital One VentureOne Rewards',
+    issuer: 'Capital One',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:capital-one-quicksilver',
+    issuerSourceUrl: 'https://www.capitalone.com/credit-cards/quicksilver/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Capital One Quicksilver Cash Rewards Credit Card',
+    issuer: 'Capital One',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:bofa-travel-rewards',
+    issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Bank of America Travel Rewards Credit Card',
+    issuer: 'Bank of America',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:aaa-daily-advantage',
+    issuerSourceUrl: 'https://finance.aaa.com/credit-card',
+    lastVerifiedAt: '2026-12-15',
+    name: 'AAA Daily Advantage Visa Signature Credit Card',
+    issuer: 'AAA',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:paypal-cashback-mastercard',
+    issuerSourceUrl: 'https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard',
+    lastVerifiedAt: '2026-12-15',
+    name: 'PayPal Cashback Mastercard',
+    issuer: 'PayPal',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:wf-attune',
+    issuerSourceUrl: 'https://creditcards.wellsfargo.com/attune-credit-card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'Wells Fargo Attune Card',
+    issuer: 'Wells Fargo',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:sofi-unlimited-2',
+    issuerSourceUrl: 'https://www.sofi.com/card/',
+    lastVerifiedAt: '2026-12-15',
+    name: 'SoFi Unlimited 2% Credit Card',
+    issuer: 'SoFi',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  {
+    catalogKey: 'card:usbank-smartly-visa',
+    issuerSourceUrl: 'https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html',
+    lastVerifiedAt: '2026-12-15',
+    name: 'U.S. Bank Smartly Visa Signature Card',
+    issuer: 'U.S. Bank',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
 ] as const satisfies readonly StaticPredefinedCard[];
 
 /**
@@ -5518,8 +5856,11 @@ export function getPublicStaticCards(): PublicStaticCard[] {
       })
       .sort((a, b) => (b.maxAmount ?? 0) - (a.maxAmount ?? 0));
 
+    const earnProfile = (card as StaticPredefinedCard).earnProfile ?? getCardEarnProfile(card.catalogKey);
+
     return {
       ...card,
+      ...(earnProfile ? { earnProfile } : {}),
       id: card.catalogKey,
       benefits,
       updatedAt: STATIC_CATALOG_UPDATED_AT,

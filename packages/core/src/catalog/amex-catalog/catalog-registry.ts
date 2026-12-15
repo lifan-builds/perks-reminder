@@ -337,6 +337,30 @@ export const AMEX_CATALOG_IDENTITY_REGISTRY = {
       excluded("benefit:american-express-graphite-business-cash-unlimited-card:one-ap:calendar-year", "card:american-express-graphite-business-cash-unlimited-card", "american-express-graphite-business-cash-unlimited-card:one-ap", "calendar-year", "spend"),
     ],
   },
+  "Hilton Honors American Express Card": {
+    catalogKey: "card:hilton-honors-american-express-card",
+    productKey: "hilton-honors-american-express-card",
+    exactAliases: ["Hilton Honors American Express Card", "Hilton Honors American Express® Card", "Hilton Honors Card"],
+    benefits: [],
+  },
+  "The Blue Business Plus Credit Card from American Express": {
+    catalogKey: "card:american-express-blue-business-plus-card",
+    productKey: "american-express-blue-business-plus-card",
+    exactAliases: ["The Blue Business Plus Credit Card from American Express", "The Blue Business® Plus Credit Card from American Express", "American Express Blue Business Plus Card"],
+    benefits: [],
+  },
+  "Delta SkyMiles Blue American Express Card": {
+    catalogKey: "card:delta-skymiles-blue-american-express-card",
+    productKey: "delta-skymiles-blue-american-express-card",
+    exactAliases: ["Delta SkyMiles Blue American Express Card", "Delta SkyMiles® Blue American Express Card", "Delta Blue Card"],
+    benefits: [],
+  },
+  "The American Express Blue Business Cash Card": {
+    catalogKey: "card:american-express-blue-business-cash-card",
+    productKey: "american-express-blue-business-cash-card",
+    exactAliases: ["The American Express Blue Business Cash Card", "The American Express Blue Business Cash™ Card", "American Express Blue Business Cash Card"],
+    benefits: [],
+  },
 } as const satisfies Record<string, AmexCatalogProductIdentity>;
 
 export type AmexCatalogCardName = keyof typeof AMEX_CATALOG_IDENTITY_REGISTRY;

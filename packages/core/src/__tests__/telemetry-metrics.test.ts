@@ -126,12 +126,12 @@ describe('MCP telemetry upgrades', () => {
 
       // Zero-match by query (with PII stripped)
       await harness.callTool('list_catalog', {
-        query: 'Chase Freedom Unlimited ••1008 alice@example.com $50.00',
+        query: 'Chase Sapphire Obsidian ••1008 alice@example.com $50.00',
       });
       // Zero-match by issuer
       await harness.callTool('list_catalog', { issuer: 'Apple Bank' });
       // Zero-match by cardCatalogKey
-      await harness.callTool('list_catalog', { cardCatalogKey: 'card:apple-card' });
+      await harness.callTool('list_catalog', { cardCatalogKey: 'card:mars-galactic-card' });
       // Zero-match whose query is strictly PII -> zeroMatchQuery omitted
       await harness.callTool('list_catalog', { query: 'user@example.com 12345 $99.95' });
 
@@ -146,7 +146,7 @@ describe('MCP telemetry upgrades', () => {
 
       expect(harness.events[3].summary).toEqual({
         totalMatches: 0,
-        zeroMatchQuery: 'chase freedom unlimited',
+        zeroMatchQuery: 'chase sapphire obsidian',
       });
       expect(harness.events[4].summary).toEqual({
         totalMatches: 0,
@@ -154,7 +154,7 @@ describe('MCP telemetry upgrades', () => {
       });
       expect(harness.events[5].summary).toEqual({
         totalMatches: 0,
-        zeroMatchQuery: 'card apple-card',
+        zeroMatchQuery: 'card mars-galactic-card',
       });
       expect(harness.events[6].summary).toEqual({
         totalMatches: 0,
@@ -175,8 +175,8 @@ describe('MCP telemetry upgrades', () => {
       // Unresolved items with digits, emails, dollar amounts, and duplicates
       await harness.callTool('ingest_benefit_status', {
         cards: [
-          { card: 'Apple Card ••10001 alice@example.com' },
-          { card: 'APPLE CARD 99999' }, // duplicate after sanitization
+          { card: 'Mars Card ••10001 alice@example.com' },
+          { card: 'MARS CARD 99999' }, // duplicate after sanitization
           { card: '12345' }, // digits-only -> dropped
           { card: 'bob@example.com' }, // email-only -> dropped
           {
@@ -212,7 +212,7 @@ describe('MCP telemetry upgrades', () => {
         unresolvedCount: 6,
         unresolvedCards: 4,
         unresolvedBenefits: 2,
-        unresolvedSample: 'apple card,quantum lounge,mars shuttle rebate',
+        unresolvedSample: 'mars card,quantum lounge,mars shuttle rebate',
       });
       const sampleJson = JSON.stringify(harness.events[1].summary);
       expect(sampleJson).not.toContain('10001');

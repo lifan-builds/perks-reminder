@@ -65,17 +65,18 @@ function createRealHttpFetch(): typeof fetch {
 
 function makeSnapshotWithVersion(version: string, extraCardName?: string): CatalogSnapshotJson {
   const base = buildCatalogSnapshotJson({ generatedAt: `${version}T00:00:00.000Z` });
+  const templateCard = base.cards.find((c) => c.benefits.length > 0) ?? base.cards[0];
   const cards = extraCardName
     ? [
         ...base.cards,
         {
-          ...base.cards[0],
+          ...templateCard,
           id: 'card:test-future-card',
           catalogKey: 'card:test-future-card',
           name: extraCardName,
           benefits: [
             {
-              ...base.cards[0].benefits[0],
+              ...templateCard.benefits[0],
               id: 'benefit:test-future-card:test-credit',
               catalogKey: 'benefit:test-future-card:test-credit',
               parentCatalogKey: 'card:test-future-card',

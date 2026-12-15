@@ -17,11 +17,14 @@ import {
   PerksCoreError,
   PerksErrorCode,
   reconcileStatementLines,
+  recommendBestCard,
   setBenefitUsage,
+  SPEND_CATEGORIES,
   undoOrListAuditEntries,
   getWalletSummary,
   type ImportLedgerMode,
   type IngestBenefitStatusResult,
+  type SpendCategory,
   type StatementSourceFormat,
   type WalletStatusFilter,
 } from '@perks-reminder/core';
@@ -116,6 +119,8 @@ const VALUE_FLAGS = new Set([
   '--package-root',
   '--cache-path',
   '--package-name',
+  '--category',
+  '--limit',
 ]);
 
 const BOOLEAN_FLAGS = new Set([
@@ -134,6 +139,10 @@ const BOOLEAN_FLAGS = new Set([
   '--no-create-missing',
   '--check',
   '--background-apply',
+  '--foreign',
+  '--cashback',
+  '--points',
+  '--catalog-gaps',
 ]);
 
 interface ParsedArgs {
@@ -294,7 +303,9 @@ function formatHelpText(): string {
     '  perks-reminder <command> [options]',
     '',
     'Commands:',
-    '  mcp [--ledger <path>]                                  Start stdio MCP server (14 tools)',
+    '  mcp [--ledger <path>]                                  Start stdio MCP server (15 tools)',
+    '  best <query...> [--foreign] [--cashback] [--player P]  Recommend best wallet card + active perk alerts',
+    '       [--category <cat>] [--limit N] [--catalog-gaps] [--json]',
     '  status [--expiring-days N|--expiring N] [--player P]   Show open perks, ROI, and expiring queue',
     '         [--card <id>] [--status open|completed|ignored|all] [--json]',
     '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, vx, csr")',
@@ -1752,6 +1763,118 @@ export async function runCli(
         if (r.skippedUnknownCatalogKeys.length > 0) {
           lines.push(`Skipped unknown catalog keys: ${r.skippedUnknownCatalogKeys.join(', ')}`);
         }
+        writeStdout(`${lines.join('\n')}\n`);
+      }
+      return 0;
+    }
+
+    if (command === 'best') {
+      const query = parsed.positionals.slice(1).join(' ').trim();
+      if (!query) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Missing spend query. Example: perks-reminder best "Costco" or perks-reminder best "日本拉面" --foreign',
+        );
+      }
+
+      const rawCategory = parsed.values.get('--category')?.trim();
+      let category: SpendCategory | undefined;
+      if (rawCategory) {
+        if (!(SPEND_CATEGORIES as readonly string[]).includes(rawCategory)) {
+          throw new PerksCoreError(
+            PerksErrorCode.VALIDATION_ERROR,
+            `Invalid --category "${rawCategory}". Valid values: ${SPEND_CATEGORIES.join(', ')}`,
+          );
+        }
+        category = rawCategory as SpendCategory;
+      }
+
+      const limitRaw = parsed.values.get('--limit');
+      const limit = limitRaw ? parsePositiveInt(limitRaw, '--limit') : 3;
+      const isForeignTransaction = parsed.booleans.has('--foreign') ? true : undefined;
+      const valuationMode = parsed.booleans.has('--cashback') ? 'cashback' : 'points';
+      const playerLabel = parsed.values.get('--player');
+      const includeCatalogGaps = parsed.booleans.has('--catalog-gaps');
+
+      const result = await recommendBestCard(repo, catalog, {
+        query,
+        category,
+        isForeignTransaction,
+        valuationMode,
+        playerLabel,
+        includeCatalogGaps,
+        limit,
+        now: getNow(),
+      });
+
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(result, null, 2)}\n`);
+      } else {
+        const lines: string[] = [];
+        const flags = [
+          `category=${result.resolved.category}`,
+          result.resolved.merchant ? `merchant=${result.resolved.merchant}` : '',
+          result.resolved.isForeignTransaction ? 'FOREIGN' : 'domestic',
+          `mode=${result.resolved.valuationMode}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        lines.push(`Best Card for "${result.resolved.rawQuery}" (${flags})`);
+
+        if (result.activePerkAlerts.length > 0) {
+          lines.push('');
+          lines.push('Active Unused Perks (use these first!):');
+          for (const alert of result.activePerkAlerts) {
+            lines.push(
+              `  * ${alert.cardDisplayName ?? 'Standalone'}: ${alert.description} — ${formatUsd(alert.remainingAmount)} left (safe by ${alert.safeByDate})`,
+            );
+          }
+        }
+
+        if (result.bestCard) {
+          const b = result.bestCard;
+          const rateTag = b.rateType === 'cashback' ? `${b.matchedRate}%` : `${b.matchedRate}x`;
+          const ftfTag = b.appliedFtfPct > 0 ? ` - ${b.appliedFtfPct}% FTF` : '';
+          lines.push('');
+          lines.push(
+            `#1 ${b.cardDisplayName} — ${rateTag} (${b.effectiveReturnPct.toFixed(2)}% net${ftfTag})`,
+          );
+          for (const note of b.notes) {
+            lines.push(`   Note: ${note}`);
+          }
+        } else {
+          lines.push('');
+          lines.push('No matching profiled card found in your active wallet.');
+        }
+
+        if (result.runnerUps.length > 0) {
+          lines.push('');
+          lines.push('Runner-ups:');
+          result.runnerUps.forEach((c, idx) => {
+            const rateTag = c.rateType === 'cashback' ? `${c.matchedRate}%` : `${c.matchedRate}x`;
+            const ftfTag = c.appliedFtfPct > 0 ? ` - ${c.appliedFtfPct}% FTF` : '';
+            lines.push(
+              `  #${idx + 2} ${c.cardDisplayName} — ${rateTag} (${c.effectiveReturnPct.toFixed(2)}% net${ftfTag})`,
+            );
+          });
+        }
+
+        if (result.excludedCards.length > 0) {
+          lines.push('');
+          lines.push('Excluded:');
+          for (const ex of result.excludedCards) {
+            lines.push(`  - ${ex.cardDisplayName}: ${ex.reason}`);
+          }
+        }
+
+        if (result.warnings.length > 0) {
+          lines.push('');
+          lines.push('Warnings:');
+          for (const w of result.warnings) {
+            lines.push(`  ! ${w}`);
+          }
+        }
+
         writeStdout(`${lines.join('\n')}\n`);
       }
       return 0;

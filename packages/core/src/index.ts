@@ -9,6 +9,9 @@ export * from './catalog/amex-catalog/catalog-registry.js';
 export * from './catalog/amex-catalog/source-credit-policy.js';
 export * from './catalog/american-express-card-catalog.js';
 export * from './catalog/benefit-usage-matching.js';
+export * from './catalog/earn-rates.js';
+export * from './catalog/rotating-calendar.js';
+export * from './catalog/merchant-category-map.js';
 export * from './catalog/lifecycle.js';
 export * from './catalog/validation.js';
 export * from './catalog/freshness.js';
@@ -61,7 +64,8 @@ export * from './services/ingest-service.js';
 export * from './services/ics-service.js';
 export * from './services/audit-service.js';
 export * from './services/portability-service.js';
+export * from './services/recommend-service.js';
 
-// MCP server registration (14 tools + serverInfo with attribution)
+// MCP server registration (15 tools + serverInfo with attribution)
 export * from './mcp/server-info.js';
 export * from './mcp/register-tools.js';

@@ -1674,6 +1674,38 @@ const americanExpressCardCatalogBase = {
       },
     ],
   },
+  "Hilton Honors American Express Card": {
+    catalogKey: 'card:hilton-honors-american-express-card',
+    name: 'Hilton Honors American Express Card',
+    issuer: 'American Express',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  "The Blue Business Plus Credit Card from American Express": {
+    catalogKey: 'card:american-express-blue-business-plus-card',
+    name: 'The Blue Business Plus Credit Card from American Express',
+    issuer: 'American Express',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  "Delta SkyMiles Blue American Express Card": {
+    catalogKey: 'card:delta-skymiles-blue-american-express-card',
+    name: 'Delta SkyMiles Blue American Express Card',
+    issuer: 'American Express',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
+  "The American Express Blue Business Cash Card": {
+    catalogKey: 'card:american-express-blue-business-cash-card',
+    name: 'The American Express Blue Business Cash Card',
+    issuer: 'American Express',
+    annualFee: 0,
+    imageUrl: null,
+    benefits: [],
+  },
 } as const satisfies Record<AmexCatalogCardName, AmericanExpressCatalogCard>;
 
 /**

@@ -82,7 +82,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
 
       const { tools } = await harness.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
-      expect(tools).toHaveLength(14);
+      expect(tools).toHaveLength(15);
 
       const byName = new Map(tools.map((t) => [t.name, t.annotations]));
       const expectedAnnotations: Record<
@@ -599,7 +599,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
     const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
     try {
       const { tools } = await harness.client.listTools();
-      expect(tools).toHaveLength(14);
+      expect(tools).toHaveLength(15);
 
       const forbiddenKeys = new Set([
         'anyOf',

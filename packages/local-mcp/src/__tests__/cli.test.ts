@@ -523,4 +523,49 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
       isCompleted: true,
     });
   });
+
+  it('recommends best card via `perks-reminder best` with --foreign, --cashback, --player, and --json', async () => {
+    const ledgerPath = path.join(tmpDir, 'best-ledger.json');
+    const addP1 = await execCli([
+      'add',
+      'amex gold, c1 savor, fidelity visa, prime visa',
+      '--player',
+      'P1',
+      '--ledger',
+      ledgerPath,
+      '--json',
+    ]);
+    expect(addP1.code).toBe(0);
+
+    // Costco -> Visa only (Fidelity Visa 2% beats Prime Visa 1%, excludes Amex Gold & C1 Savor)
+    const costco = await execCli(['best', 'Costco', '--ledger', ledgerPath, '--json']);
+    expect(costco.code).toBe(0);
+    const costcoData = JSON.parse(costco.stdout);
+    expect(costcoData.bestCard.cardCatalogKey).toBe('card:fidelity-rewards-visa');
+    expect(costcoData.excludedCards).toHaveLength(2);
+
+    // Foreign dining in cashback mode -> C1 Savor 3% beats Amex Gold 4x MR (2.4% cash floor)
+    const foreignCash = await execCli([
+      'best',
+      'Tokyo dining',
+      '--foreign',
+      '--cashback',
+      '--player',
+      'P1',
+      '--ledger',
+      ledgerPath,
+      '--json',
+    ]);
+    expect(foreignCash.code).toBe(0);
+    const foreignData = JSON.parse(foreignCash.stdout);
+    expect(foreignData.bestCard.cardCatalogKey).toBe('card:capital-one-savor');
+    expect(foreignData.resolved.isForeignTransaction).toBe(true);
+    expect(foreignData.resolved.valuationMode).toBe('cashback');
+
+    // Human-readable output includes Active Perk Synergy for Resy
+    const resyText = await execCli(['best', 'Resy dinner', '--ledger', ledgerPath]);
+    expect(resyText.code).toBe(0);
+    expect(resyText.stdout).toContain('Active Unused Perks');
+    expect(resyText.stdout).toContain('American Express Gold Card');
+  });
 });

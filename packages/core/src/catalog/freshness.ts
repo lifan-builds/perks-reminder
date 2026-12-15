@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 import type { PublicStaticCard, StaticPredefinedBenefit, StaticPredefinedCard } from './static-catalog.js';
+import { getCardEarnProfile } from './earn-rates.js';
+import {
+  getNextQuarterKey,
+  getQuarterEndIsoDate,
+  hasRotatingCalendarQuarter,
+  ROTATING_CALENDAR_CARDS,
+} from './rotating-calendar.js';
 import { catalogLifecycleState, type CatalogIsoDate, type CatalogLifecycleMetadata } from './lifecycle.js';
 
 export type FreshnessSeverity = 'error' | 'warning' | 'info';
@@ -13,6 +20,8 @@ export type FreshnessCode =
   | 'scheduled-definition'
   | 'undated-timed-offer'
   | 'stale-verification'
+  | 'stale-earn-profile'
+  | 'rotating-calendar-upcoming'
   | 'unverified-premium-card'
   | 'open-drift'
   | 'missing-usage-guide';
@@ -33,6 +42,8 @@ export interface FreshnessOptions {
   today: CatalogIsoDate;
   horizonDays?: number;
   staleAfterDays?: number;
+  earnProfileStaleAfterDays?: number;
+  rotatingLeadDays?: number;
   premiumAnnualFee?: number;
 }
 
@@ -71,6 +82,8 @@ export function auditCatalogFreshness(
 ): FreshnessReport {
   const horizonDays = options.horizonDays ?? 45;
   const staleAfterDays = options.staleAfterDays ?? 120;
+  const earnProfileStaleAfterDays = options.earnProfileStaleAfterDays ?? 180;
+  const rotatingLeadDays = options.rotatingLeadDays ?? 14;
   const premiumAnnualFee = options.premiumAnnualFee ?? 395;
   const { today } = options;
   const findings: FreshnessFinding[] = [];
@@ -203,6 +216,46 @@ export function auditCatalogFreshness(
           subject: benefit.description,
           message: 'Material recurring credit has no Benefit Usage Guide.',
           action: 'Add or map a usage guide (npm run usage-guides:audit).',
+        });
+      }
+    }
+
+    const earnProfile = card.earnProfile ?? getCardEarnProfile(card.catalogKey);
+    if (earnProfile?.lastVerifiedAt) {
+      const earnAge = daysBetween(earnProfile.lastVerifiedAt, today);
+      if (earnAge > earnProfileStaleAfterDays) {
+        findings.push({
+          severity: 'info',
+          code: 'stale-earn-profile',
+          cardCatalogKey: card.catalogKey,
+          cardName: card.name,
+          subject: `${card.name} earn profile`,
+          date: earnProfile.lastVerifiedAt,
+          message: `Earn profile last verified ${earnProfile.lastVerifiedAt} (${earnAge} days ago; threshold ${earnProfileStaleAfterDays}d).`,
+          action: 'Re-verify earn multipliers, caps, and FTF in earn-rates.ts and bump lastVerifiedAt.',
+        });
+      }
+    }
+  }
+
+  // Rotating 5% calendar coverage check: alert within rotatingLeadDays of quarter end if next quarter is missing
+  const todayInstant = new Date(`${today}T00:00:00Z`);
+  const quarterEnd = getQuarterEndIsoDate(todayInstant);
+  const daysToQuarterEnd = daysBetween(today, quarterEnd);
+  if (daysToQuarterEnd >= 0 && daysToQuarterEnd <= rotatingLeadDays) {
+    const nextQuarter = getNextQuarterKey(todayInstant);
+    for (const cardKey of ROTATING_CALENDAR_CARDS) {
+      if (!hasRotatingCalendarQuarter(cardKey, nextQuarter)) {
+        const card = cards.find((c) => c.catalogKey === cardKey);
+        findings.push({
+          severity: 'warning',
+          code: 'rotating-calendar-upcoming',
+          cardCatalogKey: cardKey,
+          cardName: card?.name ?? cardKey,
+          subject: `Rotating 5% calendar (${nextQuarter})`,
+          date: quarterEnd,
+          message: `Missing ${nextQuarter} rotating 5% categories (${daysToQuarterEnd} days until ${quarterEnd}).`,
+          action: `Add ${nextQuarter} categories for ${cardKey} in rotating-calendar.ts.`,
         });
       }
     }

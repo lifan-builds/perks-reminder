@@ -106,7 +106,7 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
 
       const { tools } = await proc1.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
-      expect(tools).toHaveLength(14);
+      expect(tools).toHaveLength(15);
       expect(tools.map((t) => t.name)).toContain('ingest_benefit_status');
 
       // 1. Onboarding on empty wallet

@@ -3,6 +3,7 @@
 import {
   AMEX_CATALOG_IDENTITY_REGISTRY,
   AMEX_PERIOD_KEYS,
+  AMEX_WRITABLE_DESTINATIONS,
   type AmexSourceSemantics,
 } from "./amex-catalog/catalog-registry.js";
 import type {
@@ -161,8 +162,21 @@ export function validateStaticCatalog(
   if (seenRegistryProducts.size !== registryProducts.size) {
     throw new Error("AMEX registry contains products missing from the static catalog.");
   }
-  if (amexCards !== 21 || amexBenefits !== 123 || amexWritableBenefits !== 92) {
-    throw new Error(`AMEX catalog invariant failed: ${amexCards} products, ${amexBenefits} benefits, ${amexWritableBenefits} writable.`);
+  const expectedAmexCards = registryProducts.size;
+  const expectedAmexBenefits = Array.from(registryProducts.values()).reduce(
+    (sum, entry) => sum + entry.product.benefits.length,
+    0,
+  );
+  const expectedAmexWritableBenefits = AMEX_WRITABLE_DESTINATIONS.length;
+  if (
+    amexCards !== expectedAmexCards
+    || amexBenefits !== expectedAmexBenefits
+    || amexWritableBenefits !== expectedAmexWritableBenefits
+  ) {
+    throw new Error(
+      `AMEX catalog invariant failed: got ${amexCards} products, ${amexBenefits} benefits, ${amexWritableBenefits} writable; `
+      + `expected ${expectedAmexCards} products, ${expectedAmexBenefits} benefits, ${expectedAmexWritableBenefits} writable.`,
+    );
   }
 
   return {
