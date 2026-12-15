@@ -91,12 +91,12 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["American Express Platinum Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/platinum/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["American Express Business Platinum Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["American Express Business Gold Card"],
@@ -111,12 +111,12 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["Hilton Honors American Express Surpass Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["Hilton Honors American Express Business Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["Delta SkyMiles Gold American Express Card"],
@@ -141,12 +141,12 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["Marriott Bonvoy Business American Express Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["American Express Green Card"],
-    issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
+    closedToNewApplicants: 'Closed to new applications since 2026-07 (renamed American Express Classic Green Card for existing cardholders on 2026-08-20); existing cardholders retain the $150 annual fee and $219 CLEAR+ credit (prior issuerSourceUrl pointed to generic Amex card hub).',
   },
   {
     ...americanExpressCardCatalog["Delta SkyMiles Gold Business American Express Card"],
@@ -176,12 +176,12 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["Blue Cash Everyday Card from American Express"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["American Express Platinum Card for Charles Schwab"],
     issuerSourceUrl: 'https://www.schwab.com/credit-cards/platinum-card',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
   },
   {
     ...americanExpressCardCatalog["American Express Graphite Business Cash Unlimited Card"],
@@ -191,8 +191,8 @@ export const predefinedCardsData = [
 
   {
     catalogKey: 'card:csp',
-    issuerSourceUrl: 'https://www.chase.com/sapphire-cards/personal/preferred',
-    lastVerifiedAt: '2026-12-06',
+    issuerSourceUrl: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred',
+    lastVerifiedAt: '2026-12-14',
     name: 'Chase Sapphire Preferred',
     issuer: 'Chase',
     annualFee: 95,
@@ -218,8 +218,8 @@ export const predefinedCardsData = [
         percentage: 0,
         cycleAlignment: 'CALENDAR_FIXED',
         sunsetAfter: '2029-12-31',
-        issuerSourceUrl: 'https://www.chase.com/sapphire-cards/personal/preferred',
-        lastVerifiedAt: '2026-12-06',
+        issuerSourceUrl: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred',
+        lastVerifiedAt: '2026-12-14',
       },
       {
         catalogKey: 'benefit:csp:120-global-entry-tsa-precheck-or-nexus-credit-every-4-years',
@@ -241,15 +241,15 @@ export const predefinedCardsData = [
         frequency: 'ONE_TIME',
         percentage: 0,
         sunsetAfter: '2026-12-31',
-        issuerSourceUrl: 'https://www.chase.com/sapphire-cards/personal/preferred',
-        lastVerifiedAt: '2026-12-06',
+        issuerSourceUrl: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred',
+        lastVerifiedAt: '2026-12-14',
       },
     ],
   },
   {
     catalogKey: 'card:csr',
     issuerSourceUrl: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve',
-    lastVerifiedAt: '2026-12-09',
+    lastVerifiedAt: '2026-12-14',
     name: 'Chase Sapphire Reserve',
     issuer: 'Chase',
     annualFee: 795,
@@ -418,7 +418,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:sapphire-reserve-business',
     issuerSourceUrl: 'https://creditcards.chase.com/business-credit-cards/sapphire/reserve',
-    lastVerifiedAt: '2026-12-09',
+    lastVerifiedAt: '2026-12-14',
     name: 'Sapphire Reserve for Business',
     issuer: 'Chase',
     annualFee: 795,
@@ -594,7 +594,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:ihg-premier',
     issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     effectiveFrom: '2026-10-01',
     name: 'IHG One Rewards Premier Credit Card',
     issuer: 'Chase',
@@ -709,7 +709,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:ihg-premier-business',
     issuerSourceUrl: 'https://creditcards.chase.com/business-credit-cards/ihg/business',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     effectiveFrom: '2026-10-01',
     name: 'IHG One Rewards Business Credit Card',
     issuer: 'Chase',
@@ -1271,7 +1271,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:marriott-boundless',
     issuerSourceUrl: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Marriott Bonvoy Boundless Credit Card',
     issuer: 'Chase',
     annualFee: 95,
@@ -1318,7 +1318,8 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:ritz-carlton',
     issuerSourceUrl: 'https://marriott.chase.com/ritz-carlton/benefits',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
+    closedToNewApplicants: 'Closed to new direct applications since 2018-07 (available via product change from eligible Chase Marriott cards after 12 months); official benefits page intentionally omits the $450 annual fee.',
     name: 'The Ritz-Carlton Credit Card',
     issuer: 'Chase',
     annualFee: 450,
@@ -2204,7 +2205,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:citi-aadvantage-globe',
     issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Citi / AAdvantage Globe Mastercard',
     issuer: 'Citi',
     annualFee: 350,
@@ -2455,7 +2456,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:venture-x',
     issuerSourceUrl: 'https://www.capitalone.com/credit-cards/venture-x/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Capital One Venture X',
     issuer: 'Capital One',
     annualFee: 395,
@@ -2890,7 +2891,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-obsidian',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Bilt Obsidian Card',
     issuer: 'Bilt',
     annualFee: 95,
@@ -2939,7 +2940,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-palladium',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Bilt Palladium Card',
     issuer: 'Bilt',
     annualFee: 495,
@@ -3042,7 +3043,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:hsbc-elite',
     issuerSourceUrl: 'https://www.us.hsbc.com/credit-cards/products/elite/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'HSBC Elite Credit Card',
     issuer: 'HSBC',
     annualFee: 495,
@@ -3130,7 +3131,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bofa-premium-rewards',
     issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Bank of America® Premium Rewards® Credit Card',
     issuer: 'Bank of America',
     annualFee: 95,
@@ -3164,7 +3165,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bofa-premium-rewards-elite',
     issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/premium-rewards-elite-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Bank of America® Premium Rewards® Elite Credit Card',
     issuer: 'Bank of America',
     annualFee: 550,
@@ -3220,7 +3221,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bofa-air-france-klm',
     issuerSourceUrl: 'https://www.bankofamerica.com/credit-cards/products/air-france-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'Air France KLM Visa Signature® Credit Card',
     issuer: 'Bank of America',
     annualFee: 89,
@@ -3848,7 +3849,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:penfed-pathfinder',
     issuerSourceUrl: 'https://www.penfed.org/credit-cards/pathfinder-rewards-visa',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-14',
     name: 'PenFed Pathfinder® Rewards Visa Signature® Card',
     issuer: 'PenFed',
     annualFee: 95,

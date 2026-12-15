@@ -152,6 +152,7 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
     ]);
 
     for (const [key, expectedFragment] of [
+      ['card:american-express-green-card', '2026-07'],
       ['card:usbank-altitude-reserve', '2024-11'],
       ['card:usbank-shopper-cash-rewards', '2026-06-22'],
       ['card:wf-one-key-plus', 'Unlisted / closed'],
@@ -160,5 +161,19 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
       expect(card?.closedToNewApplicants).toContain(expectedFragment);
       expect(card?.issuerSourceUrl).toBeUndefined();
     }
+
+    const ritz = catalog.getCardByKey('card:ritz-carlton');
+    expect(ritz?.closedToNewApplicants).toContain('2018-07');
+    expect(ritz?.issuerSourceUrl).toBe('https://marriott.chase.com/ritz-carlton/benefits');
+
+    const csp = catalog.getCardByKey('card:csp');
+    expect(csp?.issuerSourceUrl).toBe(
+      'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred'
+    );
+    expect(
+      csp?.benefits
+        .filter((b) => b.issuerSourceUrl)
+        .every((b) => b.issuerSourceUrl === 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred')
+    ).toBe(true);
   });
 });
