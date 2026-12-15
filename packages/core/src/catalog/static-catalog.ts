@@ -456,7 +456,7 @@ export const predefinedCardsData = [
             effectiveOn: '2027-01-01',
             summary: 'The Edit annual credit doubles from $500 (2x $250) to $1,000 (4x $250 per prepaid 2+ night booking).',
             maxAmount: 1000,
-            sourceUrl: 'https://www.chase.com/sapphire-cards/business/reserve',
+            sourceUrl: 'https://creditcards.chase.com/business-credit-cards/sapphire/reserve',
           },
         ],
         parentCatalogKey: 'card:sapphire-reserve-business',
@@ -614,7 +614,7 @@ export const predefinedCardsData = [
           {
             effectiveOn: '2027-01-01',
             summary: 'Anniversary Free Night redemption cap rises from 40,000 points to 50,000 points (points top-off retained).',
-            sourceUrl: 'https://www.chase.com/personal/credit-cards/ihg/premier',
+            sourceUrl: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier',
           },
         ],
       },
@@ -729,7 +729,7 @@ export const predefinedCardsData = [
           {
             effectiveOn: '2027-01-01',
             summary: 'Anniversary Free Night redemption cap rises from 40,000 points to 50,000 points (points top-off retained).',
-            sourceUrl: 'https://www.chase.com/business/credit-cards/ihg/business',
+            sourceUrl: 'https://creditcards.chase.com/business-credit-cards/ihg/business',
           },
         ],
       },
@@ -2881,7 +2881,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-blue',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-15',
     name: 'Bilt Blue Card',
     issuer: 'Bilt',
     annualFee: 0,
@@ -2891,7 +2891,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-obsidian',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-14',
+    lastVerifiedAt: '2026-12-15',
     name: 'Bilt Obsidian Card',
     issuer: 'Bilt',
     annualFee: 95,
@@ -2903,7 +2903,7 @@ export const predefinedCardsData = [
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (opt-out available in-app).',
+            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
             sourceUrl: 'https://www.bilt.com/card',
           },
         ],
@@ -2922,7 +2922,7 @@ export const predefinedCardsData = [
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (opt-out available in-app).',
+            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
             sourceUrl: 'https://www.bilt.com/card',
           },
         ],
@@ -2940,7 +2940,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-palladium',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-14',
+    lastVerifiedAt: '2026-12-15',
     name: 'Bilt Palladium Card',
     issuer: 'Bilt',
     annualFee: 495,
@@ -2952,7 +2952,7 @@ export const predefinedCardsData = [
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (opt-out available).',
+            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
             sourceUrl: 'https://www.bilt.com/card',
           },
         ],
@@ -2971,7 +2971,7 @@ export const predefinedCardsData = [
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (opt-out available).',
+            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
             sourceUrl: 'https://www.bilt.com/card',
           },
         ],
@@ -2991,7 +2991,7 @@ export const predefinedCardsData = [
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Combines with $400 hotel credits into a single $600 Annual Bilt Cash Credit issued on card anniversary (opt-out available).',
+            summary: 'Combines with $400 hotel credits into a single $600 Annual Bilt Cash Credit issued on card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
             maxAmount: 600,
             sourceUrl: 'https://www.bilt.com/card',
           },
@@ -3020,7 +3020,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:discover-it',
     issuerSourceUrl: 'https://www.discover.com/credit-cards/cash-back/it-card/',
-    lastVerifiedAt: '2026-12-09',
+    lastVerifiedAt: '2026-12-15',
     name: 'Discover it Cash Back',
     issuer: 'Discover',
     annualFee: 0,
@@ -4733,6 +4733,8 @@ Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit.
 ## Bilt Cash Note
 
 - For **Bilt Palladium** ($200 Bilt Cash, consolidating with $400 hotel credits into **$600 Annual Bilt Cash** on 2027 card anniversaries) and **Bilt Obsidian** (transitioning to **$100 Annual Bilt Cash** in 2027): effective **October 27, 2026**, Bilt Cash expires on a **rolling 12-month** basis (end of month 12 months after earning) rather than December 31.
+- **2027 Opt-Out ("Legacy Election"):** Cardholders who opened their Bilt card before **January 1, 2027** transition automatically on their first 2027 card anniversary unless they opt out in the Bilt app (*Wallet → Your card rewards → Bonus rewards → Manage Card → Choose your rewards → Flexible Bilt Cash*) before that anniversary to retain 4% Flexible Bilt Cash and legacy semi-annual hotel credits. Once an anniversary passes without opting out, the switch is permanent.
+- **Bilt Travel Portal Redemption Cap:** Monthly Bilt Cash hotel redemptions run through **December 31, 2026**; starting **January 1, 2027**, Bilt Cash hotel portal redemptions are limited to **2 per calendar year**.
 
 ## Timing & Hygiene
 

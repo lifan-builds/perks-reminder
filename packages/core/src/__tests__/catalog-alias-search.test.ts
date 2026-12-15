@@ -176,4 +176,44 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
         .every((b) => b.issuerSourceUrl === 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred')
     ).toBe(true);
   });
+
+  it('tracks live-verified Bilt 2026/2027 opt-out & Chase canonical upcomingChanges without premature 2027 flips', () => {
+    const obsidian = catalog.getCardByKey('card:bilt-obsidian');
+    const palladium = catalog.getCardByKey('card:bilt-palladium');
+    expect(obsidian?.benefits.map((b) => b.maxAmount)).toEqual([50, 50]);
+    expect(
+      obsidian?.benefits.every((b) =>
+        b.upcomingChanges?.some(
+          (c) => c.effectiveOn === '2027-01-01' && c.summary.includes('before first 2027 anniversary')
+        )
+      )
+    ).toBe(true);
+
+    const palladiumCash = palladium?.benefits.find(
+      (b) => b.catalogKey === 'benefit:bilt-palladium:200-annual-bilt-cash-credit'
+    );
+    expect(palladiumCash?.maxAmount).toBe(200);
+    expect(palladiumCash?.upcomingChanges?.[0]).toMatchObject({
+      effectiveOn: '2027-01-01',
+      maxAmount: 600,
+    });
+
+    const biltGuides = catalog.findUsageGuides({ query: 'Bilt Cash' });
+    const statementCreditsGuide = biltGuides.find((g) => g.usageWay.slug === 'statement-credits');
+    expect(statementCreditsGuide?.usageWay.content).toContain('Flexible Bilt Cash');
+    expect(statementCreditsGuide?.usageWay.content).toContain('2 per calendar year');
+
+    for (const [cardKey, expectedPrefix] of [
+      ['card:sapphire-reserve-business', 'https://creditcards.chase.com/'],
+      ['card:ihg-premier', 'https://creditcards.chase.com/'],
+      ['card:ihg-premier-business', 'https://creditcards.chase.com/'],
+    ] as const) {
+      const card = catalog.getCardByKey(cardKey);
+      const upcomingUrls = card?.benefits.flatMap((b) =>
+        (b.upcomingChanges ?? []).map((c) => c.sourceUrl).filter(Boolean)
+      );
+      expect(upcomingUrls?.length).toBeGreaterThan(0);
+      expect(upcomingUrls?.every((url) => url?.startsWith(expectedPrefix))).toBe(true);
+    }
+  });
 });
