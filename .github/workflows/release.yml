@@ -131,6 +131,20 @@ jobs:
           publish_if_missing "@perks-reminder/core"
           publish_if_missing "perks-reminder"
 
+      - name: Notify private repository of the published version
+        id: notify-private
+        if: github.event_name == 'push' || inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_DISPATCH_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "PRIVATE_REPO_DISPATCH_TOKEN is not configured. Skipping release dispatch."
+            exit 0
+          fi
+          gh api --method POST repos/lifan-builds/perks-reminder-private/dispatches \
+            -f event_type=core-released -f "client_payload[version]=${TAG_NAME#v}"
+
       - name: Create GitHub release
         if: github.event_name == 'push' || inputs.dry_run == false
         env:
