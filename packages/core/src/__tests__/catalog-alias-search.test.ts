@@ -11,7 +11,7 @@ import {
 } from '../index.js';
 
 describe('CatalogIndex.listCards() alias resolution & false-positive prevention', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const bulkCatalog = catalog.cards.map((card) => ({
     id: card.catalogKey,
     name: card.name,
@@ -202,10 +202,9 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
       (b) => b.catalogKey === 'benefit:bilt-palladium:200-annual-bilt-cash-credit'
     );
     expect(palladiumCash?.maxAmount).toBe(200);
-    expect(palladiumCash?.upcomingChanges?.[0]).toMatchObject({
-      effectiveOn: '2027-01-01',
-      maxAmount: 600,
-    });
+    expect(palladiumCash).toMatchObject({ sunsetAfter: '2026-12-31' });
+    expect(palladiumCash?.upcomingChanges?.[0]).toMatchObject({ effectiveOn: '2027-01-01' });
+    expect(palladiumCash?.upcomingChanges?.[0]?.summary).toContain('$600');
 
     const biltGuides = catalog.findUsageGuides({ query: 'Bilt Cash' });
     const statementCreditsGuide = biltGuides.find((g) => g.usageWay.slug === 'statement-credits');

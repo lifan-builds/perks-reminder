@@ -19,7 +19,7 @@ interface ParsedToolCall {
 
 async function createTelemetryHarness(nowIso = '2026-12-05T12:00:00.000Z') {
   const now = new Date(nowIso);
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
   const events: ToolCallMetricEvent[] = [];
   const server = createPerksMcpServer({

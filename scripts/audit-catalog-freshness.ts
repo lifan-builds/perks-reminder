@@ -8,7 +8,7 @@
  *   npm run catalog:freshness -- --today 2027-01-02
  *   npm run catalog:freshness -- --json --out build/catalog-freshness
  *
- * Reads only checked-in catalog definitions and lifecycle metadata; makes zero
+ * Audits the Catalog in effect on --today (resolveCatalogForDate); makes zero
  * network calls and never touches a database. Exits 1 on error-severity findings.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ import {
   catalogDay,
   getPublicStaticCards,
   isCatalogIsoDate,
-  predefinedCardsData,
+  resolveCatalogForDate,
   type FreshnessReport,
 } from "@perks-reminder/core";
 
@@ -75,7 +75,7 @@ function printSummary(report: FreshnessReport) {
 
 async function main() {
   const args = parseArguments(process.argv.slice(2));
-  const report = auditCatalogFreshness(predefinedCardsData, getPublicStaticCards(), {
+  const report = auditCatalogFreshness(resolveCatalogForDate(args.today).cards, getPublicStaticCards(args.today), {
     today: args.today,
     horizonDays: args.horizonDays,
   });

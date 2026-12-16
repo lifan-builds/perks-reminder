@@ -24,7 +24,7 @@ async function createConnectedMcpHarness(
   onToolCall?: (event: ToolCallMetricEvent) => void | Promise<void>
 ) {
   const now = new Date(nowIso);
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
   const server = createPerksMcpServer({
     repo,

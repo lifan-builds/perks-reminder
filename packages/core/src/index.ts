@@ -15,6 +15,7 @@ export * from './catalog/merchant-category-map.js';
 export * from './catalog/lifecycle.js';
 export * from './catalog/validation.js';
 export * from './catalog/freshness.js';
+export * from './catalog/projection.js';
 export * from './catalog/static-catalog.js';
 export * from './catalog/catalog-index.js';
 

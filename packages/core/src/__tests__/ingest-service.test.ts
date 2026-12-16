@@ -15,7 +15,7 @@ import {
 } from '../index.js';
 
 describe('ingest_benefit_status structured ingestion service', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const now = new Date('2026-12-05T12:00:00.000Z');
 
   it('onboards a brand-new 0-card wallet in one call (shorthands, 5-digit Amex, IGNORE, AUTO_CLAIM, partial, full, non-monetary) and undoes everything under one auditId', async () => {

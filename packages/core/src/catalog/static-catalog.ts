@@ -3,13 +3,20 @@
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import { americanExpressCardCatalog } from './american-express-card-catalog.js';
 import { getCardEarnProfile, type CardEarnProfile } from './earn-rates.js';
-import { validateRetiredBenefitsAndTransitions, validateStaticCatalog } from './validation.js';
-import type { CatalogLifecycleMetadata } from './lifecycle.js';
+import {
+  catalogDay,
+  type CatalogBenefitPatch,
+  type CatalogCardPatch,
+  type CatalogIsoDate,
+  type CatalogLifecycleMetadata,
+  type CatalogScheduledChange,
+} from './lifecycle.js';
+import { projectCatalog, validateCatalogSource, type CatalogSource, type ResolvedCatalog } from './projection.js';
 
 export type StaticBenefitFrequency = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'ONE_TIME';
 export type StaticBenefitCycleAlignment = 'CARD_ANNIVERSARY' | 'CALENDAR_FIXED';
 
-export interface StaticPredefinedBenefit extends CatalogLifecycleMetadata {
+export interface StaticPredefinedBenefit extends CatalogLifecycleMetadata<CatalogBenefitPatch> {
   catalogKey: string;
   parentCatalogKey: string;
   productKey?: string;
@@ -28,7 +35,7 @@ export interface StaticPredefinedBenefit extends CatalogLifecycleMetadata {
   occurrencesInCycle?: number;
 }
 
-export interface StaticPredefinedCard extends CatalogLifecycleMetadata {
+export interface StaticPredefinedCard extends CatalogLifecycleMetadata<CatalogCardPatch> {
   catalogKey: string;
   productKey?: string;
   name: string;
@@ -60,6 +67,7 @@ export interface StaticBenefitUsageWay {
   category: string;
   content: string;
   tips: readonly string[];
+  upcomingChanges?: readonly CatalogScheduledChange<{ content?: string; tips?: readonly string[] }>[];
 }
 
 export interface PublicStaticBenefit extends StaticPredefinedBenefit {
@@ -479,6 +487,7 @@ export const predefinedCardsData = [
             summary: 'The Edit annual credit doubles from $500 (2x $250) to $1,000 (4x $250 per prepaid 2+ night booking).',
             maxAmount: 1000,
             sourceUrl: 'https://creditcards.chase.com/business-credit-cards/sapphire/reserve',
+            description: '$1,000 Annual The Edit Credit (4x $250 per prepaid 2+ night booking)',
           },
         ],
         parentCatalogKey: 'card:sapphire-reserve-business',
@@ -637,6 +646,7 @@ export const predefinedCardsData = [
             effectiveOn: '2027-01-01',
             summary: 'Anniversary Free Night redemption cap rises from 40,000 points to 50,000 points (points top-off retained).',
             sourceUrl: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier',
+            description: 'Annual Anniversary Free Night (up to 50k points, with points top-off)',
           },
         ],
       },
@@ -752,6 +762,7 @@ export const predefinedCardsData = [
             effectiveOn: '2027-01-01',
             summary: 'Anniversary Free Night redemption cap rises from 40,000 points to 50,000 points (points top-off retained).',
             sourceUrl: 'https://creditcards.chase.com/business-credit-cards/ihg/business',
+            description: 'Annual Anniversary Free Night (up to 50k points, with points top-off)',
           },
         ],
       },
@@ -2348,6 +2359,7 @@ export const predefinedCardsData = [
             summary: 'American Airlines flight discount after $20,000 cardmembership-year spend and renewal increases from $125 to $150.',
             maxAmount: 150,
             sourceUrl: 'https://www.citi.com/credit-cards/citi-aadvantage-platinum-select-world-elite-mastercard',
+            description: '$150 American Airlines Flight Discount after $20,000 cardmembership-year spend and renewal',
           },
         ],
       },
@@ -2920,8 +2932,21 @@ export const predefinedCardsData = [
     imageUrl: '/images/cards/bilt-obsidian.webp',
     benefits: [
       {
+        catalogKey: 'benefit:bilt-obsidian:100-annual-bilt-cash-credit:anniversary',
+        parentCatalogKey: 'card:bilt-obsidian',
+        effectiveFrom: '2027-01-01',
+        openDrift: 'Effective 2027-01-01 new Bilt Obsidian accounts start on the consolidated $100 Annual Bilt Cash Credit (card anniversary). Accounts opened before 2027-01-01 transition automatically on their first 2027 card anniversary unless opted out in-app ("Legacy Election") to retain the two $50 semi-annual hotel credits and 4% Flexible Bilt Cash.',
+        description: '$100 Annual Bilt Cash Credit (rolling 12-month expiry; issued on card anniversary)',
+        category: 'Bonus',
+        maxAmount: 100,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+      },
+      {
         catalogKey: 'benefit:bilt-obsidian:50-semi-annual-bilt-travel-hotel-credit-jan-jun',
         parentCatalogKey: 'card:bilt-obsidian',
+        sunsetAfter: '2026-12-31',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
@@ -2941,6 +2966,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-obsidian:50-semi-annual-bilt-travel-hotel-credit-jul-dec',
         parentCatalogKey: 'card:bilt-obsidian',
+        sunsetAfter: '2026-12-31',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
@@ -2969,8 +2995,22 @@ export const predefinedCardsData = [
     imageUrl: '/images/cards/bilt-palladium.webp',
     benefits: [
       {
+        catalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
+        replacesCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
+        parentCatalogKey: 'card:bilt-palladium',
+        effectiveFrom: '2027-01-01',
+        openDrift: 'Effective 2027-01-01 new Bilt Palladium accounts start on the consolidated $600 Annual Bilt Cash Credit (card anniversary). Accounts opened before 2027-01-01 transition automatically on their first 2027 card anniversary unless opted out in-app ("Legacy Election"); existing DB rows on benefit:bilt-palladium:200-annual-bilt-cash-credit require a reviewed migrate:global-benefits dry run for CALENDAR_FIXED -> CARD_ANNIVERSARY.',
+        description: '$600 Annual Bilt Cash Credit (rolling 12-month expiry; issued on card anniversary)',
+        category: 'Bonus',
+        maxAmount: 600,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+      },
+      {
         catalogKey: 'benefit:bilt-palladium:200-semi-annual-bilt-travel-hotel-credit-jan-jun',
         parentCatalogKey: 'card:bilt-palladium',
+        sunsetAfter: '2026-12-31',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
@@ -2990,6 +3030,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-palladium:200-semi-annual-bilt-travel-hotel-credit-jul-dec',
         parentCatalogKey: 'card:bilt-palladium',
+        sunsetAfter: '2026-12-31',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
@@ -3009,12 +3050,12 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
         parentCatalogKey: 'card:bilt-palladium',
+        sunsetAfter: '2026-12-31',
         openDrift: 'As of 2026-10-27 Bilt Cash uses rolling 12-month expiration instead of Dec 31 expiry, and transitions to anniversary-year issuance in 2027 ($600 consolidated with hotel credits). Switching CALENDAR_FIXED to CARD_ANNIVERSARY requires a reviewed cycle migration.',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
             summary: 'Combines with $400 hotel credits into a single $600 Annual Bilt Cash Credit issued on card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            maxAmount: 600,
             sourceUrl: 'https://www.bilt.com/card',
           },
         ],
@@ -4619,10 +4660,13 @@ export const CATALOG_TRANSITION_MAP = [
     cardCatalogKey: 'card:atmos-summit',
     reason: 'Frequency and cycle alignment changed from YEARLY (CARD_ANNIVERSARY) to QUARTERLY (CALENDAR_FIXED, 2 passes per quarter)',
   },
+  {
+    oldCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
+    newCatalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
+    cardCatalogKey: 'card:bilt-palladium',
+    reason: 'Consolidated $200 CALENDAR_FIXED Bilt Cash and $400 semi-annual hotel credits into $600 CARD_ANNIVERSARY Bilt Cash effective 2027-01-01',
+  },
 ] as const satisfies readonly CatalogTransitionEntry[];
-
-validateStaticCatalog(predefinedCardsData);
-validateRetiredBenefitsAndTransitions(predefinedCardsData, retiredBenefitsData, CATALOG_TRANSITION_MAP);
 
 export const benefitUsageWays = [
     {
@@ -4812,7 +4856,41 @@ This guide applies to Amex Platinum, Schwab Platinum, and Business Platinum **$3
         'Starting Jan 1, 2027, FHR bookings require a 2-night minimum stay (matching THC and Airbnb Luxe)',
         'Track Jan-Jun and Jul-Dec $300 windows separately',
         'Keep the Amex Travel confirmation and final hotel folio'
-      ]
+      ],
+      upcomingChanges: [
+        {
+          effectiveOn: '2027-01-01',
+          summary: 'Fine Hotels + Resorts joins THC and Airbnb Luxe in requiring a 2-night minimum prepaid stay for the $300 semi-annual Lodging Credit.',
+          content: `## What This Credit Is For
+
+This guide applies to Amex Platinum, Schwab Platinum, and Business Platinum **$300 semi-annual Lodging Credits** ($600/yr: Jan-Jun and Jul-Dec) for prepaid Amex Travel bookings at Fine Hotels + Resorts (FHR), The Hotel Collection (THC), and Airbnb Luxe.
+
+## Minimum Stay Rule (Effective 01/01/2027)
+
+- **Fine Hotels + Resorts (FHR), The Hotel Collection (THC), and Airbnb Luxe** all require a **minimum 2-night prepaid stay** to trigger the $300 semi-annual Lodging Credit (1-night FHR stays still receive on-property perks like breakfast and late checkout, but do not trigger the $300 statement credit).
+
+## Booking Steps
+
+1. Sign into Amex Travel with the eligible Platinum account.
+2. Filter for Fine Hotels + Resorts, The Hotel Collection, or Airbnb Luxe.
+3. Confirm the stay is at least **2 consecutive nights** (required across FHR, THC, and Airbnb Luxe).
+4. Choose a **prepaid / Pay Now** rate (Pay at Hotel rates do not trigger the credit).
+5. Pay with the eligible Amex card and save both confirmation and hotel folio.
+
+## Avoid
+
+- Booking a 1-night FHR stay expecting the $300 statement credit
+- Booking a non-FHR/THC hotel on Amex Travel and expecting the credit
+- Selecting "Pay at Hotel" instead of prepaid
+- Waiting until late June or late December when charges may post in the next half`,
+          tips: [
+            'Use Amex Travel prepaid (Pay Now) for FHR, THC, or Airbnb Luxe',
+            'FHR, THC, and Airbnb Luxe all require a 2-night minimum stay to trigger the $300 semi-annual credit (effective Jan 1, 2027)',
+            'Track Jan-Jun and Jul-Dec $300 windows separately',
+            'Keep the Amex Travel confirmation and final hotel folio'
+          ],
+        },
+      ],
     },
     {
       title: 'How to Use Chase The Edit Hotel Credits',
@@ -4845,7 +4923,39 @@ Book through **Chase Travel** and ensure the property carries **The Edit** badge
         'Personal CSR The Edit resets per calendar year (Jan-Dec) at $500/yr',
         'Sapphire Reserve for Business The Edit doubles from $500 to $1,000 on Jan 1, 2027',
         'Do not forget the separate $250 Select Hotel Credit expiring Dec 31, 2026'
-      ]
+      ],
+      upcomingChanges: [
+        {
+          effectiveOn: '2027-01-01',
+          summary: 'Sapphire Reserve for Business The Edit credit doubles to $1,000 and the 2026 $250 Select Chase Travel Hotel Credit ends.',
+          content: `## Where to Book
+
+Book through **Chase Travel** and ensure the property carries **The Edit** badge before checkout. Both personal CSR and Sapphire Reserve for Business reset on the **calendar year (Jan 1 - Dec 31)**.
+
+## Personal vs. Business Terms
+
+- **Chase Sapphire Reserve (Personal):** Up to **$500 per calendar year** (up to two $250 credits on prepaid 2+ night The Edit stays).
+- **Sapphire Reserve for Business:** Up to **$1,000 per calendar year** (up to four $250 credits on prepaid 2+ night The Edit stays; doubled from $500 on January 1, 2027).
+
+## Booking Steps
+
+1. Open Chase Travel from the eligible Sapphire Reserve account.
+2. Select a property badged **The Edit** for at least 2 consecutive nights.
+3. Choose a prepaid booking and pay with the eligible card.
+
+## Avoid
+
+- Booking a standard Chase Travel hotel without The Edit branding
+- Booking fewer than 2 nights
+- Waiting until the final days of December`,
+          tips: [
+            'Confirm The Edit branding and 2-night minimum prepaid rate before checkout',
+            'Personal CSR The Edit resets per calendar year (Jan-Dec) at $500/yr (2x $250)',
+            'Sapphire Reserve for Business The Edit resets per calendar year at $1,000/yr (4x $250)',
+            'Book prepaid rates early enough to post before Dec 31'
+          ],
+        },
+      ],
     },
     {
       title: 'How to Use Hilton Property and Resort Credits',
@@ -4991,7 +5101,29 @@ This guide applies to credits tied to issuer travel and vacation portals, includ
         'HSBC Elite awards $100 per $2,000 spent on HSBC Travel (up to $400/calendar year)',
         'Capital One Travel credits apply at checkout and expire on card anniversary',
         'Compare portal pricing against direct rates first'
-      ]
+      ],
+      upcomingChanges: [
+        {
+          effectiveOn: '2027-01-01',
+          summary: 'The 2026 Chase Sapphire Reserve $250 Select Hotel Credit is retired after 12/31/2026.',
+          content: `## What Counts
+
+This guide applies to credits tied to issuer travel and vacation portals, including **Capital One Venture X ($300)**, **Venture X Business ($300)**, **Venture Business ($50)**, **HSBC Elite ($400)**, and **Citi / AAdvantage Executive ($500 AA Vacations)** (as well as historical reference for the 2026 **Chase Sapphire Reserve $250 Select Hotel Credit**, retired after 12/31/2026).
+
+## Card-Specific Rules
+
+- **Capital One Venture X / Venture X Business / Venture Business:** Auto-applies at checkout inside Capital One Travel / Business Travel on your **card anniversary** year. *(Note: As of Feb 1, 2026, personal Venture X eliminated free Capital One Lounge guests unless spending $75k/yr, eliminated free Priority Pass guests [$35/visit, rising to $38 on Jan 6, 2027], and charges $125/yr per AU for lounge access; Venture X Business retained up to 2 free Priority Pass guests.)*
+- **HSBC Elite ($400):** Earns **$100 per $2,000 cumulative spend** on HSBC Travel per **calendar year** (up to $400 at $8,000 portal spend).
+- **Citi / AAdvantage Executive ($500 AA Vacations):** **$250 Jan-Jun + $250 Jul-Dec** on American Airlines Vacations packages combining **2+ travel components** (flight + hotel/car).
+- **Chase Sapphire Reserve and Sapphire Reserve for Business ($250 Select Hotel Credit — retired 12/31/2026):** ${sapphireSelectHotelTips.join(' ')}
+
+## Safer Use
+
+- Book travel you already need through the required portal.
+- Compare portal vs. direct fares before redeeming.
+- Leave time before the anniversary or year-end deadline.`,
+        },
+      ],
     },
     {
       title: 'How to Use Dining and Restaurant Credits',
@@ -5083,7 +5215,35 @@ Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit.
         'Bilt Cash now expires on a rolling 12-month basis (effective Oct 27, 2026)',
         'Check whether enrollment is required before spending',
         'Keep receipts until the statement credit appears'
-      ]
+      ],
+      upcomingChanges: [
+        {
+          effectiveOn: '2027-01-01',
+          summary: 'Bilt Palladium and Obsidian move to consolidated anniversary Bilt Cash ($600 / $100) and Bilt Travel Portal hotel redemptions are capped at 2 per calendar year.',
+          content: `## How Statement Credits Work
+
+Statement credits are automatic reimbursements or account bonuses that offset eligible spend or fees:
+
+1. **Enroll if required** in your card issuer's benefits portal
+2. **Make a qualifying purchase** (or maintain qualifying balance/relationship tier, such as Charles Schwab Appreciation Bonus)
+3. **Wait for posting** — typically 3-10 business days, up to 1-2 billing cycles
+
+## Sapphire Reserve Annual Travel Credit
+
+Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit. ${sapphireAnnualTravelTips.join(' ')}
+
+## Bilt Cash Note
+
+- **Consolidated Anniversary Bilt Cash (Effective Jan 1, 2027):** **Bilt Palladium** issues **$600 Annual Bilt Cash** and **Bilt Obsidian** issues **$100 Annual Bilt Cash** on card anniversary. Bilt Cash expires on a **rolling 12-month** basis (end of month 12 months after earning, FIFO redemption; effective Oct 27, 2026).
+- **Pre-2027 Accounts ("Legacy Election" Opt-Out):** Cardholders who opened their Bilt card before **January 1, 2027** transition automatically on their first 2027 card anniversary unless they opt out in the Bilt app (*Wallet → Your card rewards → Bonus rewards → Manage Card → Choose your rewards → Flexible Bilt Cash*) before that anniversary to retain 4% Flexible Bilt Cash and legacy semi-annual hotel credits. Once an anniversary passes without opting out, the switch is permanent.
+- **Bilt Travel Portal Redemption Cap:** Bilt Cash hotel redemptions in the Bilt Travel Portal are limited to **2 per calendar year** (up to $200 per redemption for Palladium, $100 for Gold/Platinum, $50 for Blue/Silver; 2-night minimum stay).
+
+## Timing & Hygiene
+
+- Keep receipts until the credit posts on your statement
+- Track calendar-year vs. card-anniversary resets carefully`,
+        },
+      ],
     },
     {
       title: 'How to Use Amex Hilton Aspire Flight & Platinum Airline Credits',
@@ -5796,9 +5956,28 @@ The **Robinhood Platinum Card ($695)** packs high-frequency credits with two not
     },
   ] as const satisfies readonly StaticBenefitUsageWay[];
 
-const usageWayBySlug: ReadonlyMap<string, StaticBenefitUsageWay> = new Map(
-  benefitUsageWays.map((way) => [way.slug, way])
-);
+const catalogSource: CatalogSource = {
+  updatedAt: STATIC_CATALOG_UPDATED_AT,
+  cards: predefinedCardsData,
+  retiredBenefits: retiredBenefitsData,
+  transitions: CATALOG_TRANSITION_MAP,
+  usageWays: benefitUsageWays,
+};
+
+validateCatalogSource(catalogSource);
+
+let lastResolvedCatalog: ResolvedCatalog | null = null;
+
+/**
+ * The Catalog in effect on `asOf` (UTC day, default today): expired benefits
+ * retired, due issuer changes applied, handover successors activated. The raw
+ * `predefinedCardsData` / `retiredBenefitsData` / `CATALOG_TRANSITION_MAP` /
+ * `benefitUsageWays` exports are the authored source including future versions.
+ */
+export function resolveCatalogForDate(asOf: CatalogIsoDate = catalogDay(new Date())): ResolvedCatalog {
+  if (lastResolvedCatalog?.asOf !== asOf) lastResolvedCatalog = projectCatalog(catalogSource, asOf);
+  return lastResolvedCatalog;
+}
 
 export function calculateAnnualBenefitValue(
   maxAmount: number | null | undefined,
@@ -5837,8 +6016,10 @@ export function getFrequencyLabel(frequency: StaticBenefitFrequency): string {
   }
 }
 
-export function getPublicStaticCards(): PublicStaticCard[] {
-  return predefinedCardsData.map((card) => {
+export function getPublicStaticCards(asOf?: CatalogIsoDate): PublicStaticCard[] {
+  const catalog = resolveCatalogForDate(asOf);
+  const usageWayBySlug = new Map(catalog.usageWays.map((way) => [way.slug, way]));
+  return catalog.cards.map((card) => {
     const benefits = card.benefits
       .map((benefit) => {
         const usageWaySlug = inferBenefitUsageWaySlug({
@@ -5856,31 +6037,31 @@ export function getPublicStaticCards(): PublicStaticCard[] {
       })
       .sort((a, b) => (b.maxAmount ?? 0) - (a.maxAmount ?? 0));
 
-    const earnProfile = (card as StaticPredefinedCard).earnProfile ?? getCardEarnProfile(card.catalogKey);
+    const earnProfile = card.earnProfile ?? getCardEarnProfile(card.catalogKey);
 
     return {
       ...card,
       ...(earnProfile ? { earnProfile } : {}),
       id: card.catalogKey,
       benefits,
-      updatedAt: STATIC_CATALOG_UPDATED_AT,
+      updatedAt: catalog.version,
     };
   }).sort((a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name));
 }
 
-export function getPublicStaticCardByName(name: string): PublicStaticCard | undefined {
-  return getPublicStaticCards().find((card) => card.name === name);
+export function getPublicStaticCardByName(name: string, asOf?: CatalogIsoDate): PublicStaticCard | undefined {
+  return getPublicStaticCards(asOf).find((card) => card.name === name);
 }
 
-export function getPublicStaticRelatedCards(card: PublicStaticCard, limit = 4): PublicStaticCard[] {
-  return getPublicStaticCards()
+export function getPublicStaticRelatedCards(card: PublicStaticCard, limit = 4, asOf?: CatalogIsoDate): PublicStaticCard[] {
+  return getPublicStaticCards(asOf)
     .filter((candidate) => candidate.issuer === card.issuer && candidate.name !== card.name)
     .slice(0, limit);
 }
 
-export function getStaticSearchSuggestions(): string[] {
+export function getStaticSearchSuggestions(asOf?: CatalogIsoDate): string[] {
   const suggestions = new Set<string>();
-  const cards = getPublicStaticCards();
+  const cards = getPublicStaticCards(asOf);
 
   cards.forEach((card) => {
     suggestions.add(card.issuer);

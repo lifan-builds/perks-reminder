@@ -8,13 +8,10 @@ import {
 } from '../cycles/bulk-card-parser.js';
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import { getCardEarnProfile } from './earn-rates.js';
+import { catalogDay, type CatalogIsoDate } from './lifecycle.js';
 import {
-  benefitUsageWays,
-  CATALOG_TRANSITION_MAP,
   getPublicStaticCards,
-  predefinedCardsData,
-  retiredBenefitsData,
-  STATIC_CATALOG_UPDATED_AT,
+  resolveCatalogForDate,
   type CatalogTransitionEntry,
   type PublicStaticCard,
   type RetiredCatalogBenefit,
@@ -22,7 +19,6 @@ import {
   type StaticPredefinedBenefit,
   type StaticPredefinedCard,
 } from './static-catalog.js';
-import { validateRetiredBenefitsAndTransitions, validateStaticCatalog } from './validation.js';
 
 export interface CatalogBenefitLookup {
   card: StaticPredefinedCard;
@@ -158,9 +154,9 @@ export class CatalogIndex {
   constructor(
     cards: readonly StaticPredefinedCard[],
     usageWays: readonly StaticBenefitUsageWay[],
-    version: string = STATIC_CATALOG_UPDATED_AT,
-    retiredBenefits: readonly RetiredCatalogBenefit[] = retiredBenefitsData,
-    transitions: readonly CatalogTransitionEntry[] = CATALOG_TRANSITION_MAP
+    version: string = resolveCatalogForDate().version,
+    retiredBenefits: readonly RetiredCatalogBenefit[] = resolveCatalogForDate().retiredBenefits,
+    transitions: readonly CatalogTransitionEntry[] = resolveCatalogForDate().transitions
   ) {
     const enrichedCards = cards.map((card) => {
       const earnProfile = card.earnProfile ?? getCardEarnProfile(card.catalogKey);
@@ -452,14 +448,14 @@ export class CatalogIndex {
   }
 }
 
-let cachedDefaultCatalogIndex: CatalogIndex | null = null;
+let cachedDefaultCatalogIndex: { asOf: CatalogIsoDate; index: CatalogIndex } | null = null;
 
 export function createCatalogIndex(
-  cards: readonly StaticPredefinedCard[] = predefinedCardsData,
-  usageWays: readonly StaticBenefitUsageWay[] = benefitUsageWays,
-  version: string = STATIC_CATALOG_UPDATED_AT,
-  retiredBenefits: readonly RetiredCatalogBenefit[] = retiredBenefitsData,
-  transitions: readonly CatalogTransitionEntry[] = CATALOG_TRANSITION_MAP
+  cards: readonly StaticPredefinedCard[] = resolveCatalogForDate().cards,
+  usageWays: readonly StaticBenefitUsageWay[] = resolveCatalogForDate().usageWays,
+  version: string = resolveCatalogForDate().version,
+  retiredBenefits: readonly RetiredCatalogBenefit[] = resolveCatalogForDate().retiredBenefits,
+  transitions: readonly CatalogTransitionEntry[] = resolveCatalogForDate().transitions
 ): CatalogIndex {
   return new CatalogIndex(cards, usageWays, version, retiredBenefits, transitions);
 }
@@ -474,52 +470,53 @@ export function createCatalogIndexFromSnapshot(snapshot: CatalogSnapshotJson): C
   );
 }
 
-export function getDefaultCatalogIndex(): CatalogIndex {
-  if (!cachedDefaultCatalogIndex) {
-    cachedDefaultCatalogIndex = createCatalogIndex(
-      predefinedCardsData,
-      benefitUsageWays,
-      STATIC_CATALOG_UPDATED_AT,
-      retiredBenefitsData,
-      CATALOG_TRANSITION_MAP
-    );
+/** The Catalog in effect on `asOf` (default: today, UTC), cached for that day. */
+export function getDefaultCatalogIndex(asOf: CatalogIsoDate = catalogDay(new Date())): CatalogIndex {
+  if (cachedDefaultCatalogIndex?.asOf !== asOf) {
+    const catalog = resolveCatalogForDate(asOf);
+    cachedDefaultCatalogIndex = {
+      asOf,
+      index: createCatalogIndex(
+        catalog.cards,
+        catalog.usageWays,
+        catalog.version,
+        catalog.retiredBenefits,
+        catalog.transitions
+      ),
+    };
   }
-  return cachedDefaultCatalogIndex;
+  return cachedDefaultCatalogIndex.index;
 }
 
 export function buildCatalogSnapshotJson(options?: {
   generatedAt?: Date | string;
+  asOf?: CatalogIsoDate;
 }): CatalogSnapshotJson {
-  validateStaticCatalog(predefinedCardsData);
-  validateRetiredBenefitsAndTransitions(
-    predefinedCardsData,
-    retiredBenefitsData,
-    CATALOG_TRANSITION_MAP
-  );
-  const cards = getPublicStaticCards();
+  const catalog = resolveCatalogForDate(options?.asOf);
+  const cards = getPublicStaticCards(catalog.asOf);
   const benefitCount = cards.reduce((sum, card) => sum + card.benefits.length, 0);
   const generatedAt =
     options?.generatedAt instanceof Date
       ? options.generatedAt.toISOString()
       : typeof options?.generatedAt === 'string'
         ? options.generatedAt
-        : `${STATIC_CATALOG_UPDATED_AT}T00:00:00.000Z`;
+        : `${catalog.version}T00:00:00.000Z`;
 
   return {
     schemaVersion: '1.0',
-    catalogVersion: STATIC_CATALOG_UPDATED_AT,
+    catalogVersion: catalog.version,
     generatedAt,
     counts: {
       cards: cards.length,
       benefits: benefitCount,
-      usageWays: benefitUsageWays.length,
+      usageWays: catalog.usageWays.length,
     },
     cards,
-    usageWays: benefitUsageWays.map((way) => ({
+    usageWays: catalog.usageWays.map((way) => ({
       ...way,
       tips: [...way.tips],
     })),
-    retiredBenefits: retiredBenefitsData.map((benefit) => ({ ...benefit })),
-    transitions: CATALOG_TRANSITION_MAP.map((transition) => ({ ...transition })),
+    retiredBenefits: catalog.retiredBenefits.map((benefit) => ({ ...benefit })),
+    transitions: catalog.transitions.map((transition) => ({ ...transition })),
   };
 }

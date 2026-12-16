@@ -24,7 +24,7 @@ import {
 } from '../index.js';
 
 describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger v2.0 portability', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
 
   it('handles Feb 29 leap-day card opening for 12-month, 48-month, ONE_TIME, and annual fee due dates', () => {
     const leapOpened = new Date('2024-02-29T00:00:00.000Z');

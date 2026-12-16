@@ -45,7 +45,7 @@ import {
 } from '../index.js';
 
 describe('Wave 1 core engine remediation regressions (C1-C7, H1-H10, M1-M10, L1-L6, Audit 3)', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
 
   it('C1: does not spawn overlapping multi-year (48/54-mo) cycles every Jan 1 when openedDate is null', async () => {
     const t2026 = new Date('2026-12-15T12:00:00.000Z');

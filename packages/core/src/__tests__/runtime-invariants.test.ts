@@ -8,13 +8,12 @@ import path from 'node:path';
 import {
   benefitUsageWays,
   buildCatalogSnapshotJson,
-  CATALOG_TRANSITION_MAP,
   computeLineFingerprint,
   createCatalogIndexFromSnapshot,
   PERKS_REMINDER_ATTRIBUTION,
   PERKS_REMINDER_SERVER_INFO,
   predefinedCardsData,
-  retiredBenefitsData,
+  resolveCatalogForDate,
   sha256Hex,
   validateRetiredBenefitsAndTransitions,
   validateStaticCatalog,
@@ -134,20 +133,17 @@ describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
   });
 
   it('validates canonical catalog cards, retired transitions, and catalog.json snapshot consistency', () => {
-    const summary = validateStaticCatalog(predefinedCardsData);
-    expect(summary.cards).toBe(predefinedCardsData.length);
+    expect(validateStaticCatalog(predefinedCardsData).cards).toBe(predefinedCardsData.length);
+    const catalog = resolveCatalogForDate('2026-12-15');
+    const summary = validateStaticCatalog(catalog.cards);
     expect(summary.cards).toBeGreaterThanOrEqual(45);
     expect(summary.benefits).toBeGreaterThanOrEqual(166);
     expect(() =>
-      validateRetiredBenefitsAndTransitions(
-        predefinedCardsData,
-        retiredBenefitsData,
-        CATALOG_TRANSITION_MAP
-      )
+      validateRetiredBenefitsAndTransitions(catalog.cards, catalog.retiredBenefits, catalog.transitions)
     ).not.toThrow();
     expect(benefitUsageWays.length).toBeGreaterThanOrEqual(34);
 
-    const snapshot = buildCatalogSnapshotJson();
+    const snapshot = buildCatalogSnapshotJson({ asOf: catalog.asOf });
     expect(snapshot.schemaVersion).toBe('1.0');
     expect(snapshot.counts).toEqual({
       cards: summary.cards,
@@ -167,4 +163,5 @@ describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
       )
     ).toBeDefined();
   });
+
 });

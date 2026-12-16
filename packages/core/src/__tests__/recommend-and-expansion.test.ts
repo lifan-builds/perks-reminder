@@ -27,7 +27,7 @@ import {
 } from '../index.js';
 
 describe('120-card catalog expansion, earn profiles & recommendBestCard engine', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const bulkCatalog = catalog.cards.map((c) => ({
     id: c.catalogKey,
     name: c.name,
@@ -42,7 +42,7 @@ describe('120-card catalog expansion, earn profiles & recommendBestCard engine',
     expect(summary.amexWritableBenefits).toBe(92);
 
     expect(() =>
-      validateRetiredBenefitsAndTransitions(predefinedCardsData, catalog.retiredBenefits, catalog.transitions),
+      validateRetiredBenefitsAndTransitions(catalog.cards, catalog.retiredBenefits, catalog.transitions),
     ).not.toThrow();
 
     const snapshot = buildCatalogSnapshotJson();

@@ -17,7 +17,7 @@ import {
 } from '../index.js';
 
 describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YTD ROI, and guides', () => {
-  const catalog = getDefaultCatalogIndex();
+  const catalog = getDefaultCatalogIndex('2026-12-15');
   const now = new Date('2026-12-05T12:00:00.000Z');
 
   it('adds realistic multi-issuer shorthand mixes cleanly in one call', async () => {

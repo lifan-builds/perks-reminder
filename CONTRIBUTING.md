@@ -9,8 +9,12 @@ The canonical catalog lives in `packages/core/src/catalog/static-catalog.ts` (88
 When updating or adding cards and benefits:
 
 1. **Keep every existing `catalogKey` immutable.** Never rename an existing card or benefit `catalogKey`; encode scheduled fee or credit changes with structured lifecycle metadata (`sunsetAfter`, `upcomingChanges`, `openDrift`, `lastVerifiedAt`) backed by official issuer URLs.
-2. **Keep `packages/core` strictly runtime-agnostic.** Zero Node.js builtin (`node:*`), database, or framework imports inside `packages/core/src/`.
-3. **Verify locally before opening your PR:**
+2. **Author issuer changes ahead of time; never on the effective day.** `resolveCatalogForDate(asOf)` projects the catalog in effect on any UTC day:
+   - *Ending benefit:* keep it on its card with `sunsetAfter` (last valid day). From the next day it resolves into a retirement record automatically.
+   - *Same-key change:* add an `upcomingChanges` entry whose patch fields (`annualFee` on cards; `maxAmount`, `description`, `usageTips` on benefits; `content`, `tips` on usage guides) apply from `effectiveOn`. An entry without patch fields is a notice.
+   - *Replacement:* end the old benefit with `sunsetAfter` and add the new one with `effectiveFrom` = the next day (plus `replacesCatalogKey` and a `CATALOG_TRANSITION_MAP` entry when user statuses should migrate). It stays hidden until it starts, so the card never lists both.
+3. **Keep `packages/core` strictly runtime-agnostic.** Zero Node.js builtin (`node:*`), database, or framework imports inside `packages/core/src/`.
+4. **Verify locally before opening your PR:**
 
 ```bash
 npm install

@@ -24,6 +24,8 @@ const SnapshotScheduledChangeSchema = z.object({
   summary: z.string().min(1),
   annualFee: z.number().finite().nonnegative().optional(),
   maxAmount: z.number().finite().nonnegative().optional(),
+  description: z.string().min(1).optional(),
+  usageTips: z.array(z.string()).optional(),
   sourceUrl: z.string().min(1).optional(),
 });
 
