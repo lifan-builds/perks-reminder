@@ -816,6 +816,23 @@ describe('Wave 1 core engine remediation regressions (C1-C7, H1-H10, M1-M10, L1-
     expect(directReturnRec.matchedBenefits).toHaveLength(0);
     expect(directReturnRec.unmatchedLines.some((l) => l.description.includes('BUDGET BLINDS'))).toBe(true);
 
+    // Regression: CSP "$100 Annual Hotel Credit (Booked through Chase Travel)" matches chase-travel-hotel cleanly
+    const cspRepo = new InMemoryLedgerRepository({ catalog, now: () => now });
+    await addCards(cspRepo, catalog, {
+      cards: [{ cardCatalogKey: 'card:csp', openedDate: '2026-01-01' }],
+      now,
+    });
+    const cspHotelRec = await reconcileStatementLines(cspRepo, catalog, {
+      mode: 'preview',
+      lines: [{ postedDate: '2026-12-18', description: 'HOTEL CREDIT CHASE TRAVEL', amount: 100 }],
+      now,
+    });
+    expect(
+      cspHotelRec.matchedBenefits.some((m) =>
+        m.benefitDescription.includes('Annual Hotel Credit (Booked through Chase Travel)')
+      )
+    ).toBe(true);
+
     // M4: App promo / passes are not statement-reimbursed missing credits
     expect(
       isStatementReimbursedBenefit({

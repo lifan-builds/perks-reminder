@@ -409,7 +409,7 @@ export const CREDIT_FAMILY_RULES: readonly CreditFamilyRule[] = [
     statementPattern:
       /\b(?:select\s+chase\s+travel\s+hotel|chase\s+travel\s+hotel|hotel\s+credit.*chase\s+travel)\b/i,
     benefitPattern:
-      /\b(?:select\s+chase\s+travel\s+hotel\s+credit|chase\s+travel\s+hotel\s+credit|hotel\s+credit\s*\(booked\s+through\s+chase\s+travel\))\b/i,
+      /\b(?:select\s+chase\s+travel\s+hotel\s+credit|chase\s+travel\s+hotel\s+credit|hotel\s+credit\s*\(booked\s+through\s+chase\s+travel\))/i,
     issuerHint: 'Chase',
   },
   {

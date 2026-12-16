@@ -416,5 +416,51 @@ describe('120-card catalog expansion, earn profiles & recommendBestCard engine',
     });
     expect(parseSpendQuery('Apple Pay').channel).toBe('apple_pay');
     expect(parseSpendQuery('房租').category).toBe('rent_mortgage');
+    expect(parseSpendQuery('Home Depot')).toMatchObject({
+      category: 'other',
+      merchant: 'home_improvement',
+    });
+    expect(parseSpendQuery("Macy's")).toMatchObject({
+      category: 'other',
+      merchant: 'department_store',
+    });
+  });
+
+  it('recommends official Q1 2027 rotating 5% categories for Chase Freedom Flex and Discover it accurately', async () => {
+    const q1Now = new Date('2027-01-15T12:00:00.000Z');
+
+    // Chase Freedom Flex Q1 2027: Grocery Stores & Top Streaming Services (excluding Walmart/Target)
+    const chaseRepo = new InMemoryLedgerRepository();
+    await addCards(chaseRepo, catalog, { shorthand: 'cff, cfu', now: q1Now });
+
+    const groceryRes = await recommendBestCard(chaseRepo, catalog, { query: "Trader Joe's", now: q1Now });
+    expect(groceryRes.bestCard?.cardCatalogKey).toBe('card:freedom-flex');
+    expect(groceryRes.bestCard?.matchedRate).toBe(5);
+    expect(groceryRes.bestCard?.isRotating).toBe(true);
+
+    const streamingRes = await recommendBestCard(chaseRepo, catalog, { query: 'Netflix', now: q1Now });
+    expect(streamingRes.bestCard?.cardCatalogKey).toBe('card:freedom-flex');
+    expect(streamingRes.bestCard?.matchedRate).toBe(5);
+    expect(streamingRes.bestCard?.isRotating).toBe(true);
+
+    const walmartRes = await recommendBestCard(chaseRepo, catalog, { query: 'Walmart', now: q1Now });
+    expect(walmartRes.bestCard?.cardCatalogKey).toBe('card:freedom-unlimited');
+
+    // Discover it Q1 2027: Grocery Stores, Home Improvement Stores & Department Stores
+    const discoverRepo = new InMemoryLedgerRepository();
+    await addCards(discoverRepo, catalog, { shorthand: 'discover it, fidelity visa', now: q1Now });
+
+    for (const q of ["Trader Joe's", 'Home Depot', "Lowe's", "Macy's", 'Nordstrom']) {
+      const res = await recommendBestCard(discoverRepo, catalog, { query: q, now: q1Now });
+      expect(res.bestCard?.cardCatalogKey).toBe('card:discover-it');
+      expect(res.bestCard?.matchedRate).toBe(5);
+      expect(res.bestCard?.isRotating).toBe(true);
+    }
+
+    for (const q of ['dining', 'CVS', 'insurance']) {
+      const res = await recommendBestCard(discoverRepo, catalog, { query: q, now: q1Now });
+      expect(res.bestCard?.cardCatalogKey).toBe('card:fidelity-rewards-visa');
+      expect(res.bestCard?.effectiveReturnPct).toBe(2);
+    }
   });
 });

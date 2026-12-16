@@ -254,6 +254,18 @@ const MERCHANT_PATTERNS: readonly MerchantPattern[] = [
     category: 'wholesale_clubs',
     perkKeywords: ['wholesale'],
   },
+  {
+    merchant: 'home_improvement',
+    pattern: /\b(home\s*depot|lowe'?s|ace\s*hardware|menards|home\s*improvement)\b|家得宝|家居建材|建材店/i,
+    category: 'other',
+    perkKeywords: ['home improvement'],
+  },
+  {
+    merchant: 'department_store',
+    pattern: /\b(macy'?s|nordstrom|bloomingdale'?s|kohl'?s|jcpenney|neiman\s*marcus|dillard'?s|department\s*stores?)\b|百货商店|百货公司/i,
+    category: 'other',
+    perkKeywords: ['department store'],
+  },
 ];
 
 const CATEGORY_PATTERNS: ReadonlyArray<{

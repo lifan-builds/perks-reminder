@@ -1415,7 +1415,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:freedom-flex',
     issuerSourceUrl: 'https://www.chase.com/personal/credit-cards/freedom/flex',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-15',
     name: 'Chase Freedom Flex',
     issuer: 'Chase',
     annualFee: 0,

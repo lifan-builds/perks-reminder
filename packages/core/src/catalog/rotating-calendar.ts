@@ -59,7 +59,7 @@ const CHASE_FREEDOM_ROTATING_QUARTERS: readonly RotatingQuarterEntry[] = [
   {
     quarter: '2027-Q1',
     categories: ['groceries', 'streaming'],
-    label: 'Q1 2027: Grocery Stores & Select Streaming (verify issuer activation)',
+    label: 'Q1 2027: Grocery Stores & Top Streaming Services',
     cap: STANDARD_ROTATING_CAP,
   },
 ];
@@ -92,8 +92,9 @@ const DISCOVER_IT_ROTATING_QUARTERS: readonly RotatingQuarterEntry[] = [
   },
   {
     quarter: '2027-Q1',
-    categories: ['dining', 'drugstores'],
-    label: 'Q1 2027: Restaurants & Drug Stores (verify issuer activation)',
+    categories: ['groceries', 'other'],
+    merchants: ['home_improvement', 'department_store', 'saks'],
+    label: 'Q1 2027: Grocery Stores, Home Improvement Stores & Department Stores',
     cap: STANDARD_ROTATING_CAP,
   },
 ];
@@ -150,7 +151,7 @@ export function getActiveRotatingRules(
     category,
     rate: 5,
     isRotating: true,
-    ...(entry.merchants && entry.merchants.length > 0 && category === 'online_retail'
+    ...(entry.merchants && entry.merchants.length > 0 && (category === 'online_retail' || category === 'other')
       ? { merchantWhitelist: entry.merchants }
       : {}),
     cap: entry.cap,
