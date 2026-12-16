@@ -3,6 +3,13 @@ name: publish-mcp
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or tag to check out and publish"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -18,6 +25,8 @@ jobs:
       MCP_PUBLISHER_VERSION: v1.8.21
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Download and verify mcp-publisher
         run: |

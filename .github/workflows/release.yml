@@ -142,3 +142,14 @@ jobs:
           else
             gh release create "$TAG_NAME" --title "$TAG_NAME" --generate-notes
           fi
+
+  publish-mcp:
+    name: Publish server.json to Official MCP Registry
+    needs: release
+    if: github.event_name == 'push' || inputs.dry_run == false
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-mcp.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
