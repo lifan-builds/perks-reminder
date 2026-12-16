@@ -31,7 +31,7 @@ Inspect live parameter schemas via MCP `tools/list` or `perks-reminder --help`:
 1. **Act in one call when intent is clear.** Skip confirmation loops for routine perk updates, tracking-mode switches, and unambiguous statement matches.
 2. **Prefer absolute, idempotent writes.** Pass absolute `usedAmount` or `markComplete: true` (over `addAmount`) with a deterministic `idempotencyKey`.
 3. **Never guess on ambiguity.** On `AMBIGUOUS_CARD` / `AMBIGUOUS_BENEFIT`, stop and ask one concise question listing returned candidates (`displayName`, `nickname`, `lastFourDigits`, `playerLabel`). Pass `playerLabel` and `lastFourDigits` whenever known.
-4. **Recover from structured errors:** `CONFLICT_REVISION` -> re-read `get_wallet_summary` and retry once; `NOT_FOUND` / `VALIDATION_ERROR` -> verify IDs or `YYYY-MM-DD` dates via `get_wallet_summary` / `list_catalog`.
+4. **Recover from structured errors.** On `CONFLICT_REVISION`, inspect newer edits before undoing. For a Web write, refresh `get_wallet_summary` and retry once. On `NOT_FOUND` or `VALIDATION_ERROR`, verify IDs and dates via `get_wallet_summary` or `list_catalog`.
 5. **Preserve history on closure.** Use `update_card` (`lifecycleStatus: "CLOSED"` or `"PRODUCT_CHANGED"`, `closedDate`, `appendEvent`) over `delete_card` unless explicit erasure is requested; only run destructive deletes or `undo_audit_entry` when asked.
 6. **Keep briefs scannable and reversible.** Tag multi-card / P1-P2 items with `[P1]`/`[P2]`, nickname, and last 4; lead with remaining USD and safe-by charge dates (**4d** default, **7d** slow-posting retail/airline/hotel credits, plus `sunsetAfter`/`upcomingChanges`); end every write with its `auditId` (`(audit: aud_...). Say "undo" to revert.`).
 

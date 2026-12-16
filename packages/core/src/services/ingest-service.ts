@@ -154,12 +154,6 @@ export const IngestBenefitStatusInputShape = {
     .optional()
     .default(false)
     .describe('Default false: direct single-call deterministic write. Set true to preview without mutating.'),
-  expectedRevision: z
-    .number()
-    .int()
-    .min(0)
-    .optional()
-    .describe('Optional CAS ledger revision guard.'),
   idempotencyKey: z
     .string()
     .min(1)
@@ -175,7 +169,6 @@ export interface IngestBenefitStatusServiceInput {
   statementLines?: IngestStatementLineInput[];
   createMissingCards?: boolean;
   dryRun?: boolean;
-  expectedRevision?: number;
   idempotencyKey?: string;
   audit?: AuditMeta;
   now?: Date;
@@ -1522,7 +1515,6 @@ export async function ingestBenefitStatus(
   }
 
   const batchOpts: RunAtomicBatchOptions = {
-    expectedRevision: input.expectedRevision,
     idempotencyKey: effectiveIdempotencyKey,
     dryRun,
     audit,
@@ -1549,10 +1541,7 @@ export async function ingestBenefitStatus(
     if (!dryRun && batchResult.mutated && !batchResult.replayed) {
       const nextDoc = await fallbackRepo.exportLedgerV2();
       nextDoc.revision = baseDoc.revision;
-      const imported = await repo.importLedgerV2(nextDoc, 'replace', undefined, {
-        expectedRevision: baseDoc.revision,
-        now,
-      });
+      const imported = await repo.importLedgerV2(nextDoc, 'replace', undefined, { now });
       batchResult = {
         ...batchResult,
         revision: imported.revision,

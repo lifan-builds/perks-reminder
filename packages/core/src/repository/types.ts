@@ -142,7 +142,6 @@ export interface AtomicBatchOutcome<T> {
 }
 
 export interface RunAtomicBatchOptions {
-  expectedRevision?: number;
   idempotencyKey?: string;
   dryRun?: boolean;
   audit: AuditMeta;
@@ -159,16 +158,11 @@ export interface RunAtomicBatchResult<T> {
 }
 
 export interface RepoMutationOptions {
-  expectedRevision?: number;
   now?: Date;
 }
 
 export interface UpdateCardRepoOptions extends RepoMutationOptions {
   catalog?: CatalogIndex;
-}
-
-export interface UndoAuditRepoOptions extends RepoMutationOptions {
-  force?: boolean;
 }
 
 /**
@@ -228,7 +222,6 @@ export interface LedgerRepository {
   applyBenefitUsageUpdates(
     updates: BenefitUsageWrite[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -245,8 +238,7 @@ export interface LedgerRepository {
     mode: BenefitTrackingMode,
     now: Date,
     audit: AuditMeta,
-    catalog?: CatalogIndex,
-    opts?: { expectedRevision?: number }
+    catalog?: CatalogIndex
   ): Promise<{
     trackingPreference: TrackingPreferenceRecord;
     updatedOpenStatus: BenefitStatusRecord | null;
@@ -258,7 +250,6 @@ export interface LedgerRepository {
   applyReconciledClaims(
     claims: ReconcileClaimSelection[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -276,7 +267,7 @@ export interface LedgerRepository {
   undoAuditEntry(
     auditId: string,
     audit: AuditMeta,
-    opts?: UndoAuditRepoOptions
+    opts?: RepoMutationOptions
   ): Promise<UndoAuditResult>;
 
   exportLedgerV2(): Promise<LedgerDocumentV2>;

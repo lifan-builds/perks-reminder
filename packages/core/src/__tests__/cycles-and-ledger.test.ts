@@ -23,7 +23,7 @@ import {
   updateCard,
 } from '../index.js';
 
-describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger v2.0 portability', () => {
+describe('@perks-reminder/core cycle edge cases, tracking modes, and ledger v2.0 portability', () => {
   const catalog = getDefaultCatalogIndex('2026-12-15');
 
   it('handles Feb 29 leap-day card opening for 12-month, 48-month, ONE_TIME, and annual fee due dates', () => {
@@ -96,25 +96,10 @@ describe('@perks-reminder/core cycle edge cases, CAS, tracking modes, and ledger
     expect(geAfter?.cycleEndDate.slice(0, 10)).toBe('2028-02-28');
   });
 
-  it('enforces CAS expectedRevision with structured CONFLICT_REVISION error', async () => {
+  it('reports ambiguous benefit matches for overlapping December credits', async () => {
     const now = new Date('2026-12-05T12:00:00.000Z');
     const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
     await addCards(repo, catalog, { shorthand: 'plat', now });
-
-    const rev = await repo.getRevision();
-    await expect(
-      setBenefitUsage(repo, catalog, {
-        cardQuery: 'plat',
-        benefitQuery: 'Lululemon',
-        usedAmount: 25,
-        expectedRevision: rev + 5,
-        now,
-      })
-    ).rejects.toMatchObject({
-      code: PerksErrorCode.CONFLICT_REVISION,
-      expectedRevision: rev + 5,
-      actualRevision: rev,
-    });
 
     // In December, Amex Platinum has both $15 monthly + $20 December bonus Uber Cash -> AMBIGUOUS_BENEFIT
     await expect(

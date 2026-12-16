@@ -17,7 +17,6 @@ import { resolveTrackingTargetSelector, type BenefitSelectorInput } from './sele
 
 export interface SetTrackingModeInput extends BenefitSelectorInput {
   mode: BenefitTrackingMode;
-  expectedRevision?: number;
   audit?: AuditMeta;
   now?: Date;
 }
@@ -50,9 +49,7 @@ export async function setTrackingMode(
   const state = await repo.loadWalletState(now);
   const target = resolveTrackingTargetSelector(state, catalog, now, input);
 
-  const result = await repo.setTrackingMode(target, input.mode, now, audit, catalog, {
-    expectedRevision: input.expectedRevision,
-  });
+  const result = await repo.setTrackingMode(target, input.mode, now, audit, catalog);
   return {
     trackingPreference: result.trackingPreference,
     updatedOpenStatus: result.updatedOpenStatus,

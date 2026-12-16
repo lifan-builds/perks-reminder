@@ -104,7 +104,7 @@ describe('Ledger path config & precedence', () => {
   });
 });
 
-describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement', () => {
+describe('JsonLedgerRepository persistence and atomic writes', () => {
   const catalog = getDefaultCatalogIndex();
   const fixedNow = new Date('2026-12-05T12:00:00.000Z');
   let tmpDir: string;
@@ -257,15 +257,14 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
     expect(remaining.filter((name) => name.endsWith('.tmp'))).toEqual([]);
   });
 
-  it('enforces CAS CONFLICT_REVISION when an external write advances disk revision (explicit expectedRevision)', async () => {
-    const ledgerPath = path.join(tmpDir, 'cas-explicit.json');
+  it('reloads changes from another instance between sequential writes', async () => {
+    const ledgerPath = path.join(tmpDir, 'shared.json');
     const repoA = new JsonLedgerRepository({ ledgerPath, catalog, now: () => fixedNow });
     const repoB = new JsonLedgerRepository({ ledgerPath, catalog, now: () => fixedNow });
 
     await addCards(repoA, catalog, { shorthand: 'plat', now: fixedNow });
-    const staleRev = await repoA.getRevision();
+    const initialRev = await repoA.getRevision();
 
-    // External writer B advances revision on disk
     await setBenefitUsage(repoB, catalog, {
       cardQuery: 'plat',
       benefitQuery: 'Resy',
@@ -273,64 +272,18 @@ describe('JsonLedgerRepository persistence, atomic writes, and CAS enforcement',
       now: fixedNow,
     });
     const freshRev = await repoB.getRevision();
-    expect(freshRev).toBe(staleRev + 1);
+    expect(freshRev).toBe(initialRev + 1);
 
-    // Writer A attempts write with stale expectedRevision -> reloads disk and rejects with CONFLICT_REVISION
-    await expect(
-      setBenefitUsage(repoA, catalog, {
-        cardQuery: 'plat',
-        benefitQuery: 'Lululemon',
-        usedAmount: 75,
-        expectedRevision: staleRev,
-        now: fixedNow,
-      })
-    ).rejects.toMatchObject({
-      code: PerksErrorCode.CONFLICT_REVISION,
-      expectedRevision: staleRev,
-      actualRevision: freshRev,
+    await setBenefitUsage(repoA, catalog, {
+      cardQuery: 'plat',
+      benefitQuery: 'Lululemon',
+      usedAmount: 75,
+      now: fixedNow,
     });
 
-    // External writer B's $100 Resy claim remains intact on disk
-    const afterSummary = await getWalletSummary(repoB, catalog, { status: 'all', now: fixedNow });
-    expect(afterSummary.totals.claimedUsd).toBe(100);
-  });
-
-  it('enforces reload-before-write CAS CONFLICT_REVISION if an external process writes mid-transaction before rename', async () => {
-    const ledgerPath = path.join(tmpDir, 'cas-inflight.json');
-    const externalRepo = new JsonLedgerRepository({ ledgerPath, catalog, now: () => fixedNow });
-    const added = await addCards(externalRepo, catalog, { shorthand: 'plat', now: fixedNow });
-    const cardId = added.cards[0].id;
-    const revBeforeRace = await externalRepo.getRevision();
-
-    // Simulate an external write landing AFTER repoA loaded diskDoc and BEFORE atomic rename
-    let injectedExternalWrite = false;
-    const repoA = new JsonLedgerRepository({
-      ledgerPath,
-      catalog,
-      now: () => {
-        if (!injectedExternalWrite) {
-          injectedExternalWrite = true;
-          const doc = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
-          doc.revision += 1;
-          doc.cards[0].nickname = 'External Writer Won';
-          fs.writeFileSync(ledgerPath, JSON.stringify(doc, null, 2), 'utf8');
-        }
-        return fixedNow;
-      },
-    });
-
-    await expect(
-      repoA.updateCard(cardId, { nickname: 'Stale Writer Lost' }, { actor: 'agent', toolName: 'update_card' })
-    ).rejects.toMatchObject({
-      code: PerksErrorCode.CONFLICT_REVISION,
-      expectedRevision: revBeforeRace,
-      actualRevision: revBeforeRace + 1,
-    });
-
-    // Verify external write was NOT clobbered
-    const finalDoc = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
-    expect(finalDoc.revision).toBe(revBeforeRace + 1);
-    expect(finalDoc.cards[0].nickname).toBe('External Writer Won');
+    const summary = await getWalletSummary(repoB, catalog, { status: 'all', now: fixedNow });
+    expect(summary.revision).toBe(freshRev + 1);
+    expect(summary.totals.claimedUsd).toBe(175);
   });
 
   it('rejects corrupted JSON on disk with VALIDATION_ERROR without overwriting the file', async () => {

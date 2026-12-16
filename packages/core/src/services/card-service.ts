@@ -38,7 +38,6 @@ export interface AddCardsServiceInput {
   playerLabel?: string | null;
   openedDate?: string | null;
   lastFourDigits?: string | null;
-  expectedRevision?: number;
   audit?: AuditMeta;
   now?: Date;
 }
@@ -222,10 +221,7 @@ export async function addCards(
     }
   }
 
-  const created = await repo.createCards(createInputs, audit, {
-    expectedRevision: input.expectedRevision,
-    now,
-  });
+  const created = await repo.createCards(createInputs, audit, { now });
   const { inserted } = await repo.ensureCyclesMaterialized(now, catalog);
 
   return {
@@ -238,7 +234,6 @@ export async function addCards(
 
 export interface UpdateCardServiceInput extends UpdateCardInput {
   cardId: string;
-  expectedRevision?: number;
   audit?: AuditMeta;
   now?: Date;
 }
@@ -366,7 +361,6 @@ export async function updateCard(
   };
 
   const result = await repo.updateCard(input.cardId, patch, audit, {
-    expectedRevision: input.expectedRevision,
     now,
     catalog,
   });
@@ -378,14 +372,11 @@ export async function updateCard(
 
 export async function deleteCard(
   repo: LedgerRepository,
-  input: { cardId: string; expectedRevision?: number; audit?: AuditMeta; now?: Date }
+  input: { cardId: string; audit?: AuditMeta; now?: Date }
 ): Promise<{ deletedCardId: string; auditId: string; revision: number }> {
   const audit: AuditMeta = input.audit ?? {
     actor: 'agent',
     toolName: 'delete_card',
   };
-  return repo.deleteCard(input.cardId, audit, {
-    expectedRevision: input.expectedRevision,
-    now: input.now,
-  });
+  return repo.deleteCard(input.cardId, audit, { now: input.now });
 }

@@ -56,7 +56,9 @@ npx -y perks-reminder ics --horizon 30
 npx -y perks-reminder update [--check] [--json]
 ```
 
-Background auto-updates check npm every 12h and apply silently for writable global/npx installs; set `DISABLE_AUTOUPDATER=1` (or `PERKS_REMINDER_NO_AUTO_UPDATE=1`) to opt out.
+Run `perks-reminder update --check` to check npm or `perks-reminder update` to install the latest release. Interactive commands cache the latest version for 12 hours. Set `PERKS_REMINDER_NO_UPDATE_CHECK=1` to skip these notices.
+
+Write to a local ledger from one process at a time. Simultaneous writes from different processes can overwrite each other.
 
 ## 14 MCP Tools
 

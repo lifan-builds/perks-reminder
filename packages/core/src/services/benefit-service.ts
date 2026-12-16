@@ -40,7 +40,6 @@ export interface SetBenefitUsageItem extends BenefitSelectorInput {
 }
 
 export interface SetBenefitUsageInput extends SetBenefitUsageItem {
-  expectedRevision?: number;
   idempotencyKey?: string;
   audit?: AuditMeta;
   now?: Date;
@@ -48,7 +47,6 @@ export interface SetBenefitUsageInput extends SetBenefitUsageItem {
 
 export interface BatchSetBenefitUsageInput {
   updates: SetBenefitUsageItem[];
-  expectedRevision?: number;
   idempotencyKey?: string;
   audit?: AuditMeta;
   now?: Date;
@@ -142,7 +140,6 @@ export async function setBenefitUsage(
   const write = computeBenefitUsageWrite(resolved, input, state, now);
 
   const result = await repo.applyBenefitUsageUpdates([write], {
-    expectedRevision: input.expectedRevision,
     idempotencyKey,
     audit: {
       ...audit,
@@ -234,7 +231,6 @@ export async function batchSetBenefitUsage(
   }
 
   return repo.applyBenefitUsageUpdates(writes, {
-    expectedRevision: input.expectedRevision,
     idempotencyKey,
     audit,
     now,
@@ -244,14 +240,12 @@ export async function batchSetBenefitUsage(
 export type ManageCustomBenefitInput =
   | ({
       action: 'create';
-      expectedRevision?: number;
       audit?: AuditMeta;
       now?: Date;
     } & CreateCustomBenefitInput)
   | {
       action: 'delete';
       benefitId: string;
-      expectedRevision?: number;
       audit?: AuditMeta;
       now?: Date;
     };
@@ -277,10 +271,7 @@ export async function manageCustomBenefit(
         'benefitId is required when action is "delete".'
       );
     }
-    return repo.deleteCustomBenefit(input.benefitId.trim(), audit, {
-      expectedRevision: input.expectedRevision,
-      now,
-    });
+    return repo.deleteCustomBenefit(input.benefitId.trim(), audit, { now });
   }
 
   // H6: Validate complete CustomBenefitRecordSchema (occurrencesInCycle 1..12, endDate >= startDate,
@@ -324,7 +315,7 @@ export async function manageCustomBenefit(
       occurrencesInCycle: parsed.data.occurrencesInCycle,
     },
     audit,
-    { expectedRevision: input.expectedRevision, now }
+    { now }
   );
   const { inserted } = await repo.ensureCyclesMaterialized(now, catalog);
 

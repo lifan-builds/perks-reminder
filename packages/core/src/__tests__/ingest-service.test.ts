@@ -162,16 +162,14 @@ describe('ingest_benefit_status structured ingestion service', () => {
       maxAmount: null,
     });
 
-    // Non-latest undo of onboarding rejects cleanly without force because FNA was edited later (C5),
-    // and reverts the entire wallet cleanly when force: true is specified.
+    // Undo the two later edits before reverting the original batch.
     await expect(
       undoOrListAuditEntries(repo, { auditId: receipt.auditId! })
     ).rejects.toMatchObject({ code: PerksErrorCode.CONFLICT_REVISION });
 
-    const undoRes = await undoOrListAuditEntries(repo, {
-      auditId: receipt.auditId!,
-      force: true,
-    });
+    await undoOrListAuditEntries(repo, { auditId: fnaUnused.auditId! });
+    await undoOrListAuditEntries(repo, { auditId: fnaNotUsable.auditId! });
+    const undoRes = await undoOrListAuditEntries(repo, { auditId: receipt.auditId! });
     expect('undoneAuditId' in undoRes && undoRes.undoneAuditId).toBe(receipt.auditId);
 
     const exported = await repo.exportLedgerV2();

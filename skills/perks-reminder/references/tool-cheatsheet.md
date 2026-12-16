@@ -8,7 +8,7 @@ Live schemas and CLI flags come from MCP `tools/list` and `perks-reminder --help
 |---|---|---|
 | `AMBIGUOUS_CARD` | Multiple cards match query (`candidates[]`). | Ask one question listing `displayName`, `nickname`, `lastFourDigits`, `playerLabel`; re-call with `cardId`. |
 | `AMBIGUOUS_BENEFIT` | Multiple benefits match `benefitQuery`. | Ask one question listing candidates; re-call with `benefitStatusId`. |
-| `CONFLICT_REVISION` | CAS mismatch (`expectedRevision` stale). | Re-read `get_wallet_summary` and retry once. |
+| `CONFLICT_REVISION` | A later edit conflicts with undo or a Web write raced another change. | Inspect recent edits before undoing. For a Web write, refresh `get_wallet_summary` and retry once. |
 | `NOT_FOUND` | Unknown card, benefit, audit, or catalog ID. | Verify via `get_wallet_summary`, `list_catalog`, or `undo_audit_entry({ listRecentLimit })`. |
 | `VALIDATION_ERROR` | Bad `YYYY-MM-DD` date, enum, or amount. | Fix arguments and re-call. |
 
@@ -29,4 +29,4 @@ Live schemas and CLI flags come from MCP `tools/list` and `perks-reminder --help
 
 Run `perks-reminder --help` for flags (`best`, `status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`). Default ledger: `~/.perks-reminder/ledger.json` (`PERKS_REMINDER_LEDGER`).
 
-`ledger.json` v2.0 (shared with Web `/api/ledger/{export,import}`) anchors cards on immutable `cardCatalogKey` (`card:...`) and standard statuses/tracking preferences on `(creditCardId, benefitCatalogKey)` (`benefit:...`) — never Postgres CUIDs — with monotonic CAS `revision` and a 500-entry local audit cap.
+`ledger.json` v2.0 (shared with Web `/api/ledger/{export,import}`) anchors cards on immutable `cardCatalogKey` (`card:...`) and standard statuses/tracking preferences on `(creditCardId, benefitCatalogKey)` (`benefit:...`) — never Postgres CUIDs — with a monotonic `revision` and a 500-entry local audit cap. Write to each local file from one process at a time.

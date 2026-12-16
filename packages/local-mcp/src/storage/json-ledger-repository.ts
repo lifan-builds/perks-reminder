@@ -31,7 +31,6 @@ import {
   type StatementReconcileApplyResult,
   type TrackingPreferenceRecord,
   type TrackingTarget,
-  type UndoAuditRepoOptions,
   type UndoAuditResult,
   type UpdateCardInput,
   type UpdateCardRepoOptions,
@@ -57,9 +56,7 @@ export interface JsonLedgerRepositoryOptions {
  *
  * Guarantees:
  * - Auto-initializes a clean empty `LedgerDocumentV2` if the target file does not exist.
- * - Reloads from disk before every read and write so concurrent CLI/MCP processes stay coherent.
- * - Enforces CAS `revision` checks both on explicit `expectedRevision` and right before atomic
- *   rename (`CONFLICT_REVISION` if an external write changed disk revision while in flight).
+ * - Reloads from disk before each read and serializes writes within this instance.
  * - Writes atomically via same-directory temp file + `fsync` + `renameSync`.
  * - Delegates all domain state transitions to `@perks-reminder/core`'s `InMemoryLedgerRepository`
  *   to avoid duplicating business rules.
@@ -172,28 +169,14 @@ export class JsonLedgerRepository implements LedgerRepository {
 
   private withWriteTransaction<T>(fn: (repo: InMemoryLedgerRepository) => Promise<T>): Promise<T> {
     return this.runSerialized(async () => {
-      const diskDoc = this.loadOrInitDocument();
-      const baseRevision = diskDoc.revision;
-
       let committedDoc: LedgerDocumentV2 | null = null;
-      const memRepo = this.createMemoryRepo(diskDoc, (nextDoc) => {
+      const memRepo = this.createMemoryRepo(this.loadOrInitDocument(), (nextDoc) => {
         committedDoc = nextDoc;
       });
 
       const result = await fn(memRepo);
 
       if (committedDoc !== null) {
-        const latestDiskDoc = this.tryReadExistingDocument();
-        if (latestDiskDoc !== null && latestDiskDoc.revision !== baseRevision) {
-          throw new PerksCoreError(
-            PerksErrorCode.CONFLICT_REVISION,
-            `Revision conflict: external write changed ledger revision from ${baseRevision} to ${latestDiskDoc.revision}.`,
-            {
-              expectedRevision: baseRevision,
-              actualRevision: latestDiskDoc.revision,
-            }
-          );
-        }
         atomicWriteFileSync(this.ledgerPath, `${JSON.stringify(committedDoc, null, 2)}\n`);
       }
 
@@ -267,7 +250,6 @@ export class JsonLedgerRepository implements LedgerRepository {
   async applyBenefitUsageUpdates(
     updates: BenefitUsageWrite[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -286,8 +268,7 @@ export class JsonLedgerRepository implements LedgerRepository {
     mode: BenefitTrackingMode,
     now: Date,
     audit: AuditMeta,
-    catalog?: CatalogIndex,
-    opts?: { expectedRevision?: number }
+    catalog?: CatalogIndex
   ): Promise<{
     trackingPreference: TrackingPreferenceRecord;
     updatedOpenStatus: BenefitStatusRecord | null;
@@ -296,14 +277,13 @@ export class JsonLedgerRepository implements LedgerRepository {
     revision: number;
   }> {
     return this.withWriteTransaction((repo) =>
-      repo.setTrackingMode(target, mode, now, audit, catalog ?? this.getCatalog(), opts)
+      repo.setTrackingMode(target, mode, now, audit, catalog ?? this.getCatalog())
     );
   }
 
   async applyReconciledClaims(
     claims: ReconcileClaimSelection[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -344,7 +324,7 @@ export class JsonLedgerRepository implements LedgerRepository {
   async undoAuditEntry(
     auditId: string,
     audit: AuditMeta,
-    opts?: UndoAuditRepoOptions
+    opts?: RepoMutationOptions
   ): Promise<UndoAuditResult> {
     return this.withWriteTransaction((repo) => repo.undoAuditEntry(auditId, audit, opts));
   }

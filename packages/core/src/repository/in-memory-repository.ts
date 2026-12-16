@@ -59,7 +59,6 @@ import type {
   RunAtomicBatchOptions,
   RunAtomicBatchResult,
   TrackingTarget,
-  UndoAuditRepoOptions,
   UndoAuditResult,
   UpdateCardInput,
   UpdateCardRepoOptions,
@@ -205,7 +204,7 @@ export interface InMemoryLedgerRepositoryOptions {
 
 /**
  * Reference in-memory implementation of `LedgerRepository` backed by
- * `LedgerDocumentV2`. Enforces CAS `revision`, operation-scoped `idempotencyKey`
+ * `LedgerDocumentV2`. Supports operation-scoped `idempotencyKey`
  * replay, per-entity `auditLog` deltas, and conflict-checked targeted `undoAuditEntry`.
  */
 export class InMemoryLedgerRepository implements LedgerRepository {
@@ -301,19 +300,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     }
     this.doc.revision += 1;
     return entry;
-  }
-
-  private assertExpectedRevision(expectedRevision?: number): void {
-    if (expectedRevision !== undefined && expectedRevision !== this.doc.revision) {
-      throw new PerksCoreError(
-        PerksErrorCode.CONFLICT_REVISION,
-        `Revision conflict: expected revision ${expectedRevision}, but current ledger revision is ${this.doc.revision}.`,
-        {
-          expectedRevision,
-          actualRevision: this.doc.revision,
-        }
-      );
-    }
   }
 
   private findScopedIdempotentEntry(
@@ -684,7 +670,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit: AuditMeta,
     opts?: RepoMutationOptions
   ): Promise<{ cards: CardRecord[]; auditId: string; revision: number }> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     const beforeState = this.snapshotCollections();
 
@@ -764,7 +749,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit: AuditMeta,
     opts?: UpdateCardRepoOptions
   ): Promise<{ card: CardRecord; auditId: string; revision: number }> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     const catalog = opts?.catalog ?? this.defaultCatalog;
     const index = this.doc.cards.findIndex((c) => c.id === cardId);
@@ -1004,7 +988,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit: AuditMeta,
     opts?: RepoMutationOptions
   ): Promise<{ deletedCardId: string; auditId: string; revision: number }> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     const existing = this.doc.cards.find((c) => c.id === cardId);
     if (!existing) {
@@ -1060,7 +1043,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit: AuditMeta,
     opts?: RepoMutationOptions
   ): Promise<{ benefit: CustomBenefitRecord; auditId: string; revision: number }> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     if (input.creditCardId) {
       const cardExists = this.doc.cards.some((c) => c.id === input.creditCardId);
@@ -1125,7 +1107,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit: AuditMeta,
     opts?: RepoMutationOptions
   ): Promise<{ deletedBenefitId: string; auditId: string; revision: number }> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     const existing = this.doc.customBenefits.find((b) => b.id === benefitId);
     if (!existing) {
@@ -1166,7 +1147,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
   async applyBenefitUsageUpdates(
     updates: BenefitUsageWrite[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -1194,7 +1174,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       };
     }
 
-    this.assertExpectedRevision(opts.expectedRevision);
     const now = opts.now ?? this.now();
 
     const statusIndexById = new Map(this.doc.benefitStatuses.map((s, idx) => [s.id, idx]));
@@ -1267,8 +1246,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     mode: BenefitTrackingMode,
     now: Date,
     audit: AuditMeta,
-    catalog: CatalogIndex = this.defaultCatalog,
-    opts?: { expectedRevision?: number }
+    catalog: CatalogIndex = this.defaultCatalog
   ): Promise<{
     trackingPreference: TrackingPreferenceRecord;
     updatedOpenStatus: BenefitStatusRecord | null;
@@ -1283,7 +1261,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       );
     }
 
-    this.assertExpectedRevision(opts?.expectedRevision);
     const targetKey = trackingNaturalKey(target);
     const existingPrefIdx = this.doc.trackingPreferences.findIndex(
       (p) => trackingNaturalKey(p) === targetKey
@@ -1418,7 +1395,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
   async applyReconciledClaims(
     claims: ReconcileClaimSelection[],
     opts: {
-      expectedRevision?: number;
       idempotencyKey?: string;
       audit: AuditMeta;
       now?: Date;
@@ -1451,7 +1427,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       };
     }
 
-    this.assertExpectedRevision(opts.expectedRevision);
     const now = opts.now ?? this.now();
     const catalog = opts.catalog ?? this.defaultCatalog;
 
@@ -1667,9 +1642,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
   async undoAuditEntry(
     auditId: string,
     audit: AuditMeta,
-    opts?: UndoAuditRepoOptions
+    opts?: RepoMutationOptions
   ): Promise<UndoAuditResult> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const now = opts?.now ?? this.now();
     const targetIdx = this.doc.auditLog.findIndex((e) => e.id === auditId);
     if (targetIdx === -1) {
@@ -1689,50 +1663,11 @@ export class InMemoryLedgerRepository implements LedgerRepository {
 
     const beforeState = this.snapshotCollections();
 
+    let targetDeltas: EntityDelta[];
     if (isEntityDeltaEnvelope(target.after)) {
-      const targetDeltas = target.after.deltas;
-
-      // C5: Conflict detection per touched entity unless forced — allows non-latest
-      // undo of disjoint records cleanly while protecting overwritten records.
-      if (!opts?.force) {
-        const conflictedIds: string[] = [];
-        for (const delta of targetDeltas) {
-          const current = this.getCollectionArray(delta.collection).find((x) => x.id === delta.id) ?? null;
-          if (!stableDeepEqual(current, delta.after)) {
-            conflictedIds.push(`${delta.collection}:${delta.id}`);
-          }
-        }
-        if (conflictedIds.length > 0) {
-          throw new PerksCoreError(
-            PerksErrorCode.CONFLICT_REVISION,
-            `Cannot undo audit entry ${auditId}: later mutation modified ${conflictedIds.join(', ')}. Undo newer changes first or pass force.`,
-            {
-              actualRevision: this.doc.revision,
-              details: { conflictedEntities: conflictedIds },
-            }
-          );
-        }
-      }
-
-      for (const delta of targetDeltas) {
-        const arr = this.getCollectionArray(delta.collection);
-        const existingIdx = arr.findIndex((item) => item.id === delta.id);
-        if (delta.before === null) {
-          if (existingIdx !== -1) arr.splice(existingIdx, 1);
-        } else if (existingIdx !== -1) {
-          arr[existingIdx] = clone(delta.before) as { id: string };
-        } else {
-          arr.push(clone(delta.before) as { id: string });
-        }
-      }
-
-      if (isEntityDeltaEnvelope(target.before) && target.before.catalogVersion) {
-        this.doc.catalogVersion = target.before.catalogVersion;
-      }
-
-      this.cascadeOrphansFromRestoredEntities();
+      targetDeltas = target.after.deltas;
     } else {
-      // Backward-compatible legacy whole-slice snapshot fallback (still conflict-checked via diff)
+      // Older entries recorded whole collections instead of individual changes.
       const legacyBefore = (target.before ?? {}) as LegacySliceSnapshot;
       const legacyAfter = (target.after ?? {}) as LegacySliceSnapshot;
       const syntheticBefore: LedgerCollections = {
@@ -1751,39 +1686,43 @@ export class InMemoryLedgerRepository implements LedgerRepository {
         statementClaims: legacyAfter.statementClaims ?? this.doc.statementClaims,
         catalogVersion: this.doc.catalogVersion,
       };
-      const legacyDeltas = computeEntityDeltas(syntheticBefore, syntheticAfter);
-      if (!opts?.force) {
-        const conflictedIds: string[] = [];
-        for (const delta of legacyDeltas) {
-          const current = this.getCollectionArray(delta.collection).find((x) => x.id === delta.id) ?? null;
-          if (!stableDeepEqual(current, delta.after)) {
-            conflictedIds.push(`${delta.collection}:${delta.id}`);
-          }
-        }
-        if (conflictedIds.length > 0) {
-          throw new PerksCoreError(
-            PerksErrorCode.CONFLICT_REVISION,
-            `Cannot undo audit entry ${auditId}: later mutation modified ${conflictedIds.join(', ')}.`,
-            {
-              actualRevision: this.doc.revision,
-              details: { conflictedEntities: conflictedIds },
-            }
-          );
-        }
-      }
-      for (const delta of legacyDeltas) {
-        const arr = this.getCollectionArray(delta.collection);
-        const existingIdx = arr.findIndex((item) => item.id === delta.id);
-        if (delta.before === null) {
-          if (existingIdx !== -1) arr.splice(existingIdx, 1);
-        } else if (existingIdx !== -1) {
-          arr[existingIdx] = clone(delta.before) as { id: string };
-        } else {
-          arr.push(clone(delta.before) as { id: string });
-        }
-      }
-      this.cascadeOrphansFromRestoredEntities();
+      targetDeltas = computeEntityDeltas(syntheticBefore, syntheticAfter);
     }
+
+    const conflictedIds: string[] = [];
+    for (const delta of targetDeltas) {
+      const current = this.getCollectionArray(delta.collection).find((x) => x.id === delta.id) ?? null;
+      if (!stableDeepEqual(current, delta.after)) {
+        conflictedIds.push(`${delta.collection}:${delta.id}`);
+      }
+    }
+    if (conflictedIds.length > 0) {
+      throw new PerksCoreError(
+        PerksErrorCode.CONFLICT_REVISION,
+        `Cannot undo audit entry ${auditId}: later mutation modified ${conflictedIds.join(', ')}. Undo newer changes first.`,
+        {
+          actualRevision: this.doc.revision,
+          details: { conflictedEntities: conflictedIds },
+        }
+      );
+    }
+
+    for (const delta of targetDeltas) {
+      const arr = this.getCollectionArray(delta.collection);
+      const existingIdx = arr.findIndex((item) => item.id === delta.id);
+      if (delta.before === null) {
+        if (existingIdx !== -1) arr.splice(existingIdx, 1);
+      } else if (existingIdx !== -1) {
+        arr[existingIdx] = clone(delta.before) as { id: string };
+      } else {
+        arr.push(clone(delta.before) as { id: string });
+      }
+    }
+
+    if (isEntityDeltaEnvelope(target.before) && target.before.catalogVersion) {
+      this.doc.catalogVersion = target.before.catalogVersion;
+    }
+    this.cascadeOrphansFromRestoredEntities();
 
     const restoredSummary = `Reverted "${target.summary}" (${target.id})`;
     const compensating = this.appendDeltaAuditEntry({
@@ -1820,7 +1759,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     audit?: AuditMeta,
     opts?: RepoMutationOptions
   ): Promise<ImportLedgerResult> {
-    this.assertExpectedRevision(opts?.expectedRevision);
     const parsed = LedgerDocumentV2Schema.safeParse(rawDoc);
     if (!parsed.success) {
       throw new PerksCoreError(
@@ -1900,7 +1838,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       }
     }
 
-    this.assertExpectedRevision(opts.expectedRevision);
     const now = opts.now ?? this.now();
     const catalog = opts.catalog ?? this.defaultCatalog;
     const beforeState = this.snapshotCollections();

@@ -289,7 +289,7 @@ describe('Wave 1 core engine remediation regressions (C1-C7, H1-H10, M1-M10, L1-
     expect(lulu?.usedAmount).toBe(75);
     expect(lulu?.isCompleted).toBe(true);
 
-    // Same-entity later modification must block unforced non-latest undo with CONFLICT_REVISION
+    // Same-entity later modification must block non-latest undo with CONFLICT_REVISION
     const luluPartial = await setBenefitUsage(repo, catalog, {
       cardId: platId,
       benefitQuery: 'Lululemon',

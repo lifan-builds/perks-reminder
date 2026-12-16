@@ -104,7 +104,7 @@ Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://ww
 | `add_cards` | Write | Add physical cards via shorthand (`"plat x2, csr, aspire"`) or structured `cards[]` and materialize cycles |
 | `update_card` | Write | Update `openedDate`, `nickname`, `playerLabel`, `lastFourDigits`, lifecycle status, or timeline events |
 | `delete_card` | Write | Remove a card while storing its full pre-delete snapshot for instant undo |
-| `set_benefit_usage` | Write | Single-call deterministic perk update with optional CAS `expectedRevision` and `idempotencyKey` |
+| `set_benefit_usage` | Write | Update one perk and use `idempotencyKey` for safe retries |
 | `batch_set_benefit_usage` | Write | Atomically apply multiple perk updates under one undoable `auditId` |
 | `set_tracking_mode` | Write | Set cycle-independent `TRACK`, `AUTO_CLAIM`, or `IGNORE` preference (preserves manual edits) |
 | `manage_custom_benefit` | Write | Create or delete non-catalog perks (retention offers, certificates, custom credits) |
@@ -135,7 +135,7 @@ npx -y perks-reminder import ledger.json [--mode merge|replace]              # I
 npx -y perks-reminder ics [--days 45] [--player P] [--out perks.ics]         # Export expiring credits .ics
 npx -y perks-reminder catalog refresh [--url <url>]                          # ETag-refresh cached catalog
 npx -y perks-reminder config [show | set-ledger <path> | clear-ledger]       # Inspect or save persistent ledger path
-npx -y perks-reminder update [--check] [--json]                              # Check for or install the latest CLI release (DISABLE_AUTOUPDATER=1 opts out of background auto-update)
+npx -y perks-reminder update [--check] [--json]                              # Check for or install the latest CLI release
 npx -y perks-reminder --version                                              # Print version & attribution notice
 ```
 

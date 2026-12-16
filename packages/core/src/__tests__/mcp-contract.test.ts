@@ -83,6 +83,10 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       const { tools } = await harness.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
       expect(tools).toHaveLength(15);
+      for (const tool of tools) {
+        expect(tool.inputSchema.properties).not.toHaveProperty('expectedRevision');
+        expect(tool.inputSchema.properties).not.toHaveProperty('force');
+      }
 
       const byName = new Map(tools.map((t) => [t.name, t.annotations]));
       const expectedAnnotations: Record<
@@ -241,14 +245,12 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(ambigBenefit.data.error.candidates.length).toBeGreaterThan(1);
 
       // Single-call deterministic write + idempotencyKey replay
-      const preRev = (await harness.callTool('get_wallet_summary', {})).data.revision;
       const firstWrite = await harness.callTool('set_benefit_usage', {
         cardQuery: 'plat',
         benefitQuery: 'Lululemon',
         playerLabel: 'P1',
         lastFourDigits: '1008',
         usedAmount: 75,
-        expectedRevision: preRev,
         idempotencyKey: 'chat-2026-12-05-plat-1008-lululemon-75',
       });
       expect(firstWrite.isError).toBe(false);
@@ -262,7 +264,6 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         playerLabel: 'P1',
         lastFourDigits: '1008',
         usedAmount: 75,
-        expectedRevision: preRev,
         idempotencyKey: 'chat-2026-12-05-plat-1008-lululemon-75',
       });
       expect(replayWrite.isError).toBe(false);

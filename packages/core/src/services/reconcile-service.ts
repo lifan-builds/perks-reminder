@@ -53,7 +53,6 @@ export interface ReconcileStatementLinesInput {
   mode?: 'apply' | 'preview';
   playerFilter?: string | null;
   creditCardId?: string | null;
-  expectedRevision?: number;
   idempotencyKey?: string;
   audit?: AuditMeta;
   now?: Date;
@@ -394,7 +393,6 @@ export async function reconcileStatementLines(
     .filter((selection) => selection.lines.length > 0);
 
   const applied = await repo.applyReconciledClaims(selections, {
-    expectedRevision: input.expectedRevision,
     idempotencyKey: input.idempotencyKey,
     audit,
     now,

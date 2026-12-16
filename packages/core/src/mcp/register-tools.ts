@@ -773,7 +773,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         'Single-call deterministic update of a benefit cycle usage status by benefitStatusId or natural selectors. Returns AMBIGUOUS_CARD or AMBIGUOUS_BENEFIT rather than guessing.',
       inputSchema: {
         ...benefitUsageItemShape,
-        expectedRevision: z.number().int().min(0).optional().describe('Optional CAS ledger revision.'),
         idempotencyKey: z
           .string()
           .min(1)
@@ -809,7 +808,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .array(benefitUsageItemSchema)
           .min(1)
           .describe('Array of benefit usage updates (same shape as set_benefit_usage).'),
-        expectedRevision: z.number().int().min(0).optional().describe('Optional CAS ledger revision.'),
         idempotencyKey: z
           .string()
           .min(1)
@@ -827,7 +825,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       runTool('batch_set_benefit_usage', () =>
         batchSetBenefitUsage(deps.repo, getCatalog(), {
           updates: args.updates,
-          expectedRevision: args.expectedRevision,
           idempotencyKey: args.idempotencyKey,
           audit: makeAudit('batch_set_benefit_usage', args.idempotencyKey),
           now: getNow(),
@@ -1036,10 +1033,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           .max(500)
           .optional()
           .describe('When auditId is omitted, return the N most recent audit entries (default 10).'),
-        force: z
-          .boolean()
-          .optional()
-          .describe('Bypass conflict guard when reverting an older entry whose entities were modified later.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -1053,7 +1046,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         undoOrListAuditEntries(deps.repo, {
           auditId: args.auditId,
           listRecentLimit: args.listRecentLimit,
-          force: args.force,
           audit: makeAudit('undo_audit_entry'),
         })
       )
@@ -1082,7 +1074,6 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
           statementLines: args.statementLines,
           createMissingCards: args.createMissingCards,
           dryRun: args.dryRun,
-          expectedRevision: args.expectedRevision,
           idempotencyKey: args.idempotencyKey,
           audit: makeAudit('ingest_benefit_status', args.idempotencyKey),
           now: getNow(),

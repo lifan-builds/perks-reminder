@@ -3,7 +3,6 @@
 FROM node:22-slim
 
 WORKDIR /app
-ENV DISABLE_AUTOUPDATER=1
 
 COPY package.json package-lock.json tsconfig.json ./
 COPY packages/core ./packages/core
