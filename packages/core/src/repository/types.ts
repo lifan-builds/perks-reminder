@@ -186,6 +186,9 @@ export interface LedgerRepository {
 
   ensureCyclesMaterialized(now: Date, catalog: CatalogIndex): Promise<{ inserted: number }>;
 
+  /** Read the freshly materialized state in one transaction when supported. */
+  loadMaterializedWalletState?(now: Date, catalog: CatalogIndex): Promise<WalletState>;
+
   loadWalletState(now: Date): Promise<WalletState>;
 
   createCards(

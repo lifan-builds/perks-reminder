@@ -6,18 +6,22 @@
  * public Year-End Rescue surfaces, dashboard banners, and statement reconciliation.
  */
 
+const usdFormatters: Intl.NumberFormat[] = [];
+let shortUtcDate: Intl.DateTimeFormat | undefined;
+
 export function formatUsd(
   amount: number,
   options?: { fixedCents?: boolean }
 ): string {
   const hasFractionalCents = Math.abs(amount % 1) > 1e-6;
   const decimals = options?.fixedCents || hasFractionalCents ? 2 : 0;
-  return amount.toLocaleString('en-US', {
+  const formatter = usdFormatters[decimals] ??= new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
+  return formatter.format(amount);
 }
 
 export function formatUsdFixed(amount: number): string {
@@ -32,11 +36,12 @@ export function formatShortUtcDate(
   const datePart = isoOrDay.slice(0, 10);
   const parsed = new Date(`${datePart}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return datePart;
-  return parsed.toLocaleDateString('en-US', {
+  shortUtcDate ??= new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
+  return shortUtcDate.format(parsed);
 }
 
 export function formatRescueMoney(amount: number): string {

@@ -43,34 +43,19 @@ function createLiveCatalogSupplier(options: StartStdioMcpServerOptions): () => C
     return () => fixed;
   }
 
-  const cachePath = getCatalogCachePath({
-    cacheDir: options.cacheDir,
-    homeDir: options.homeDir,
-  });
-  let cachedCatalog = loadCatalog({
-    cacheDir: options.cacheDir,
-    homeDir: options.homeDir,
-  }).catalog;
-  let lastMtimeMs: number | null = null;
-  try {
-    lastMtimeMs = fs.statSync(cachePath).mtimeMs;
-  } catch {
-    lastMtimeMs = null;
-  }
-
+  const cachePath = getCatalogCachePath(options);
+  let cachedCatalog: CatalogIndex | undefined;
+  let lastMtimeMs: number | undefined;
   return () => {
-    let currentMtimeMs: number | null = null;
+    let mtimeMs: number | undefined;
     try {
-      currentMtimeMs = fs.statSync(cachePath).mtimeMs;
+      mtimeMs = fs.statSync(cachePath, { throwIfNoEntry: false })?.mtimeMs;
     } catch {
-      currentMtimeMs = null;
+      // Treat an inaccessible cache as absent.
     }
-    if (currentMtimeMs !== lastMtimeMs) {
-      lastMtimeMs = currentMtimeMs;
-      cachedCatalog = loadCatalog({
-        cacheDir: options.cacheDir,
-        homeDir: options.homeDir,
-      }).catalog;
+    if (!cachedCatalog || mtimeMs !== lastMtimeMs) {
+      cachedCatalog = loadCatalog(options).catalog;
+      lastMtimeMs = mtimeMs;
     }
     return cachedCatalog;
   };

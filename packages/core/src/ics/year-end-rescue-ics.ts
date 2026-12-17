@@ -28,7 +28,6 @@ export function shortenCardName(cardName: string): string {
 
 const ICS_MAX_OCTETS = 75;
 const ICS_UID_TOKEN_MAX_LENGTH = 80;
-const UTF8_ENCODER = new TextEncoder();
 
 /** RFC 5545 §3.3.11 TEXT escaping. */
 export function escapeIcsText(value: string): string {
@@ -46,31 +45,24 @@ export function sanitizeIcsUri(url: string): string {
 
 /** RFC 5545 §3.1 line folding at 75 UTF-8 octets with CRLF + single space continuation. */
 export function foldIcsLine(line: string): string {
-  if (UTF8_ENCODER.encode(line).length <= ICS_MAX_OCTETS) {
-    return line;
-  }
+  // One UTF-16 code unit takes at most three UTF-8 octets.
+  if (line.length * 3 <= ICS_MAX_OCTETS) return line;
 
-  const chunks: string[] = [];
-  let current = '';
-  let currentBytes = 0;
-  let limit = ICS_MAX_OCTETS;
-
-  for (const char of line) {
-    const charBytes = UTF8_ENCODER.encode(char).length;
-    if (currentBytes + charBytes > limit && current.length > 0) {
-      chunks.push(current);
-      current = char;
-      currentBytes = charBytes;
-      limit = ICS_MAX_OCTETS - 1; // Reserve 1 octet for the leading space on continuation lines.
-    } else {
-      current += char;
-      currentBytes += charBytes;
+  let start = 0;
+  let bytes = 0;
+  let folded = '';
+  for (let i = 0; i < line.length; i++) {
+    const code = line.codePointAt(i)!;
+    const size = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    if (bytes + size > ICS_MAX_OCTETS) {
+      folded += line.slice(start, i) + '\r\n ';
+      start = i;
+      bytes = 1; // Continuation space.
     }
+    bytes += size;
+    if (size === 4) i++; // Skip the trailing surrogate.
   }
-  if (current.length > 0) {
-    chunks.push(current);
-  }
-  return chunks.join('\r\n ');
+  return start === 0 ? line : folded + line.slice(start);
 }
 
 export function formatIcsDate(isoDay: string): string {

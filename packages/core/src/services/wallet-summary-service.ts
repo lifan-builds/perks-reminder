@@ -31,7 +31,7 @@ import {
   PerksCoreError,
   PerksErrorCode,
 } from '../types/index.js';
-import { enrichCardsWithDisplayNames, type EnrichedCardRecord } from './selectors.js';
+import { loadMaterializedWalletState, enrichCardsWithDisplayNames, type EnrichedCardRecord } from './selectors.js';
 
 export type WalletStatusFilter = 'open' | 'completed' | 'ignored' | 'all';
 
@@ -199,8 +199,7 @@ export async function getWalletSummary(
     );
   }
 
-  await repo.ensureCyclesMaterialized(now, catalog);
-  const state = await repo.loadWalletState(now);
+  const state = await loadMaterializedWalletState(repo, now, catalog);
 
   if (state.cards.length === 0 && state.customBenefits.length === 0) {
     return {

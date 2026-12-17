@@ -380,26 +380,36 @@ export function normalizeFingerprintDescription(description: string): string {
     .trim();
 }
 
-export function computeLineFingerprintBaseKey(input: {
+interface FingerprintFields {
   postedDate: string | null;
   description: string;
   amount: number;
   cardDigitsHint: string | null;
-}): string {
+}
+
+export function computeLineFingerprintBaseKey(input: FingerprintFields): string {
   const normalizedDesc = normalizeFingerprintDescription(input.description);
   const cents = Math.round(input.amount * 100);
   return `${input.postedDate ?? 'undated'}|${normalizedDesc}|${cents}|${input.cardDigitsHint ?? ''}`;
 }
 
-export function computeLineFingerprint(input: {
-  postedDate: string | null;
-  description: string;
-  amount: number;
-  cardDigitsHint: string | null;
-  duplicateIndex: number;
-}): string {
-  const canonical = `${computeLineFingerprintBaseKey(input)}|#${input.duplicateIndex}`;
-  return sha256Hex(canonical).slice(0, 32);
+function fingerprintDigest(baseKey: string, duplicateIndex: number): string {
+  return sha256Hex(`${baseKey}|#${duplicateIndex}`).slice(0, 32);
+}
+
+export function computeLineFingerprint(input: FingerprintFields & { duplicateIndex: number }): string {
+  return fingerprintDigest(computeLineFingerprintBaseKey(input), input.duplicateIndex);
+}
+
+/** Count duplicate occurrences within a single statement, in source order. */
+export function createStatementFingerprinter() {
+  const counts = new Map<string, number>();
+  return (line: FingerprintFields): string => {
+    const key = computeLineFingerprintBaseKey(line);
+    const index = counts.get(key) ?? 0;
+    counts.set(key, index + 1);
+    return fingerprintDigest(key, index);
+  };
 }
 
 export function parseCurrencyToken(raw: string): ParsedAmountToken | null {

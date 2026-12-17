@@ -10,6 +10,8 @@ import {
   buildCatalogSnapshotJson,
   computeLineFingerprint,
   createCatalogIndexFromSnapshot,
+  createStatementFingerprinter,
+  foldIcsLine,
   PERKS_REMINDER_ATTRIBUTION,
   PERKS_REMINDER_SERVER_INFO,
   predefinedCardsData,
@@ -108,6 +110,26 @@ describe('@perks-reminder/core runtime-agnostic & licensing invariants', () => {
       .digest('hex')
       .slice(0, 32);
     expect(fp).toBe(expectedFp);
+  });
+
+  it('counts normalized duplicates within each statement and keeps card hints distinct', () => {
+    const line = { postedDate: null, description: 'Resy Credit', amount: 10, cardDigitsHint: null };
+    const fingerprint = createStatementFingerprinter();
+    const first = fingerprint(line);
+    expect(fingerprint({ ...line, description: 'RESY  CREDIT' })).toBe(
+      computeLineFingerprint({ ...line, duplicateIndex: 1 })
+    );
+    expect(fingerprint({ ...line, cardDigitsHint: '1234' })).toBe(
+      computeLineFingerprint({ ...line, cardDigitsHint: '1234', duplicateIndex: 0 })
+    );
+    expect(createStatementFingerprinter()(line)).toBe(first);
+  });
+
+  it('folds calendar lines at 75 octets including the continuation space', () => {
+    const line = 'a'.repeat(72) + '💳' + '卡'.repeat(23) + 'é' + 'b'.repeat(72);
+    const parts = foldIcsLine(line).split('\r\n');
+    expect(parts).toEqual(['a'.repeat(72), ' 💳' + '卡'.repeat(23), ' é' + 'b'.repeat(72)]);
+    expect(parts.map((part) => Buffer.byteLength(part))).toEqual([72, 74, 75]);
   });
 
   it('ships AGPL-3.0-only LICENSE, ATTRIBUTION.md, and TRADEMARKS.md copied verbatim from repo root', () => {

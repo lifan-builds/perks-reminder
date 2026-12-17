@@ -16,8 +16,7 @@ import {
 } from '../reconciler/matcher.js';
 import { parseStatementContent } from '../reconciler/parser.js';
 import {
-  computeLineFingerprint,
-  computeLineFingerprintBaseKey,
+  createStatementFingerprinter,
   normalizeFingerprintDescription,
 } from '../reconciler/parsing-primitives.js';
 import type {
@@ -34,7 +33,7 @@ import type {
 } from '../reconciler/types.js';
 import type { AuditMeta, LedgerRepository } from '../repository/types.js';
 import { CardLifecycleStatus, PerksCoreError, PerksErrorCode } from '../types/index.js';
-import { enrichCardsWithDisplayNames } from './selectors.js';
+import { loadMaterializedWalletState, enrichCardsWithDisplayNames } from './selectors.js';
 
 export interface StructuredStatementLineInput {
   postedDate: string | null;
@@ -80,7 +79,7 @@ export interface ReconcileStatementLinesResult {
 function normalizeStructuredLines(
   lines: readonly StructuredStatementLineInput[]
 ): { metadata: StatementMetadata; creditLines: ParsedStatementCreditLine[] } {
-  const occurrenceCounter = new Map<string, number>();
+  const fingerprint = createStatementFingerprinter();
   const creditLines: ParsedStatementCreditLine[] = [];
 
   for (const line of lines) {
@@ -109,23 +108,8 @@ function normalizeStructuredLines(
     const cardMemberHint = line.cardMemberHint?.trim() || null;
     const cardProductHint = line.cardProductHint?.trim() || null;
 
-    const baseKey = computeLineFingerprintBaseKey({
-      postedDate: line.postedDate,
-      description,
-      amount,
-      cardDigitsHint,
-    });
-    const duplicateIndex = occurrenceCounter.get(baseKey) ?? 0;
-    occurrenceCounter.set(baseKey, duplicateIndex + 1);
-
     creditLines.push({
-      lineFingerprint: computeLineFingerprint({
-        postedDate: line.postedDate,
-        description,
-        amount,
-        cardDigitsHint,
-        duplicateIndex,
-      }),
+      lineFingerprint: fingerprint({ postedDate: line.postedDate, description, amount, cardDigitsHint }),
       postedDate: line.postedDate,
       description,
       amount,
@@ -195,8 +179,7 @@ export async function reconcileStatementLines(
     idempotencyKey: input.idempotencyKey,
   };
 
-  await repo.ensureCyclesMaterialized(now, catalog);
-  const state = await repo.loadWalletState(now);
+  const state = await loadMaterializedWalletState(repo, now, catalog);
   const today = catalogDay(now);
 
   const enrichedCards = enrichCardsWithDisplayNames(state.cards);

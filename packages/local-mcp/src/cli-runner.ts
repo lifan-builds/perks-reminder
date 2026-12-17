@@ -29,7 +29,6 @@ import {
   type WalletStatusFilter,
 } from '@perks-reminder/core';
 import { loadCatalog, refreshCatalog } from './catalog/catalog-loader.js';
-import { runStdioMcpServer } from './mcp-stdio.js';
 import { extractTextFromPdfBuffer } from './pdf-text.js';
 import { atomicWriteFileSync } from './storage/atomic-write.js';
 import {
@@ -498,6 +497,7 @@ export async function runCli(
     const cliLedgerPath = parsed.values.get('--ledger');
 
     if (command === 'mcp') {
+      const { runStdioMcpServer } = await import('./mcp-stdio.js');
       await runStdioMcpServer({
         ledgerPath: cliLedgerPath,
         cacheDir,

@@ -13,7 +13,7 @@ import {
   PerksErrorCode,
   type BenefitTrackingMode,
 } from '../types/index.js';
-import { resolveTrackingTargetSelector, type BenefitSelectorInput } from './selectors.js';
+import { loadMaterializedWalletState, resolveTrackingTargetSelector, type BenefitSelectorInput } from './selectors.js';
 
 export interface SetTrackingModeInput extends BenefitSelectorInput {
   mode: BenefitTrackingMode;
@@ -45,8 +45,7 @@ export async function setTrackingMode(
     toolName: 'set_tracking_mode',
   };
 
-  await repo.ensureCyclesMaterialized(now, catalog);
-  const state = await repo.loadWalletState(now);
+  const state = await loadMaterializedWalletState(repo, now, catalog);
   const target = resolveTrackingTargetSelector(state, catalog, now, input);
 
   const result = await repo.setTrackingMode(target, input.mode, now, audit, catalog);

@@ -11,7 +11,7 @@ import {
   type CatalogLifecycleMetadata,
   type CatalogScheduledChange,
 } from './lifecycle.js';
-import { projectCatalog, validateCatalogSource, type CatalogSource, type ResolvedCatalog } from './projection.js';
+import { projectCatalog, type CatalogSource, type ResolvedCatalog } from './projection.js';
 
 export type StaticBenefitFrequency = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'ONE_TIME';
 export type StaticBenefitCycleAlignment = 'CARD_ANNIVERSARY' | 'CALENDAR_FIXED';
@@ -5963,8 +5963,6 @@ const catalogSource: CatalogSource = {
   transitions: CATALOG_TRANSITION_MAP,
   usageWays: benefitUsageWays,
 };
-
-validateCatalogSource(catalogSource);
 
 let lastResolvedCatalog: ResolvedCatalog | null = null;
 

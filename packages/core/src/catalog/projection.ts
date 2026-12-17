@@ -51,21 +51,25 @@ export interface ResolvedCatalog {
   usageWays: readonly StaticBenefitUsageWay[];
 }
 
-/** Every day on which some projection of `source` can change, ascending. */
-export function catalogProjectionDates(source: CatalogSource): CatalogIsoDate[] {
-  const dates = new Set<CatalogIsoDate>();
+function visitProjectionDates(source: CatalogSource, visit: (day: CatalogIsoDate) => void) {
   const collect = (definition: Pick<StaticPredefinedBenefit, 'effectiveFrom' | 'sunsetAfter'> & {
     upcomingChanges?: readonly { effectiveOn: CatalogIsoDate }[];
   }) => {
-    if (definition.effectiveFrom) dates.add(definition.effectiveFrom);
-    if (definition.sunsetAfter) dates.add(nextCatalogDay(definition.sunsetAfter));
-    for (const change of definition.upcomingChanges ?? []) dates.add(change.effectiveOn);
+    if (definition.effectiveFrom) visit(definition.effectiveFrom);
+    if (definition.sunsetAfter) visit(nextCatalogDay(definition.sunsetAfter));
+    for (const change of definition.upcomingChanges ?? []) visit(change.effectiveOn);
   };
   for (const card of source.cards) {
     collect({ effectiveFrom: card.effectiveFrom, upcomingChanges: card.upcomingChanges });
     card.benefits.forEach(collect);
   }
   source.usageWays.forEach(collect);
+}
+
+/** Every day on which some projection of `source` can change, ascending. */
+export function catalogProjectionDates(source: CatalogSource): CatalogIsoDate[] {
+  const dates = new Set<CatalogIsoDate>();
+  visitProjectionDates(source, (day) => dates.add(day));
   return [...dates].sort();
 }
 
@@ -78,6 +82,7 @@ export function projectCatalog(source: CatalogSource, asOf: CatalogIsoDate): Res
   if (!isCatalogIsoDate(asOf)) throw new Error(`Invalid catalog date ${asOf}; expected YYYY-MM-DD.`);
   const pending = new Set<string>();
   const ended: RetiredCatalogBenefit[] = [];
+  const replacementOf = new Map<string, string>();
   const cards = source.cards.map((card) => {
     const benefits: StaticPredefinedBenefit[] = [];
     for (const benefit of card.benefits) {
@@ -92,18 +97,21 @@ export function projectCatalog(source: CatalogSource, asOf: CatalogIsoDate): Res
       } else if (isHandoverSuccessor(card, benefit, asOf)) {
         pending.add(benefit.catalogKey);
       } else {
-        benefits.push(applyScheduledChanges(benefit, asOf));
+        const active = applyScheduledChanges(benefit, asOf);
+        benefits.push(active);
+        if (active.replacesCatalogKey) replacementOf.set(active.replacesCatalogKey, active.catalogKey);
       }
     }
     return { ...applyScheduledChanges(card, asOf), benefits };
   });
-  const replacementOf = new Map(cards.flatMap((card) => card.benefits.flatMap((benefit) =>
-    benefit.replacesCatalogKey ? [[benefit.replacesCatalogKey, benefit.catalogKey] as const] : [])));
-  const changedOn = catalogProjectionDates(source).filter((date) => date <= asOf).at(-1);
+  let version = source.updatedAt;
+  visitProjectionDates(source, (day) => {
+    if (day <= asOf && day > version) version = day;
+  });
 
   return {
     asOf,
-    version: changedOn && changedOn > source.updatedAt ? changedOn : source.updatedAt,
+    version,
     cards,
     retiredBenefits: [
       ...source.retiredBenefits,

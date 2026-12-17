@@ -210,17 +210,18 @@ export function validateCatalogSnapshot(raw: unknown): {
     );
   }
   const snapshot = parsed.data as unknown as CatalogSnapshotJson;
+  return { snapshot, catalog: indexSnapshot(snapshot) };
+}
+
+function indexSnapshot(snapshot: CatalogSnapshotJson): CatalogIndex {
   const catalog = createCatalogIndexFromSnapshot(snapshot);
-  if (catalog.cards.length === 0) {
-    throw new Error('Invalid catalog snapshot: cards list is empty.');
-  }
   for (const card of catalog.cards) {
     assertCatalogLifecycle(card.catalogKey, card);
     for (const benefit of card.benefits) {
       assertCatalogLifecycle(benefit.catalogKey, benefit);
     }
   }
-  return { snapshot, catalog };
+  return catalog;
 }
 
 function readValidCacheFile(cachePath: string): {
@@ -234,17 +235,8 @@ function readValidCacheFile(cachePath: string): {
     if (!parsedFile.success) {
       return null;
     }
-    const { snapshot, catalog } = validateCatalogSnapshot(parsedFile.data.snapshot);
-    return {
-      cacheFile: {
-        schemaVersion: '1.0',
-        etag: parsedFile.data.etag,
-        sourceUrl: parsedFile.data.sourceUrl,
-        fetchedAt: parsedFile.data.fetchedAt,
-        snapshot,
-      },
-      catalog,
-    };
+    const cacheFile = parsedFile.data as unknown as CachedCatalogFile;
+    return { cacheFile, catalog: indexSnapshot(cacheFile.snapshot) };
   } catch {
     return null;
   }
@@ -258,8 +250,11 @@ function readValidCacheFile(cachePath: string): {
  */
 export function loadCatalog(options: LoadCatalogOptions = {}): LoadedCatalog {
   const cachePath = getCatalogCachePath(options);
+  return selectCatalog(cachePath, readValidCacheFile(cachePath));
+}
+
+function selectCatalog(cachePath: string, cached: ReturnType<typeof readValidCacheFile>): LoadedCatalog {
   const bundled = getDefaultCatalogIndex();
-  const cached = readValidCacheFile(cachePath);
 
   if (cached && compareCatalogVersions(cached.catalog.version, bundled.version) >= 0) {
     return {
@@ -335,7 +330,6 @@ export async function refreshCatalog(
       signal: controller.signal,
     });
   } catch (error) {
-    clearTimeout(timer);
     return fallback(
       `Unable to reach ${url} (${error instanceof Error ? error.message : String(error)}); using offline catalog.`
     );
@@ -355,7 +349,7 @@ export async function refreshCatalog(
       };
       atomicWriteFileSync(cachePath, `${JSON.stringify(updatedMeta, null, 2)}\n`);
     }
-    const loaded = loadCatalog(options);
+    const loaded = existing ? selectCatalog(cachePath, existing) : loadCatalog(options);
     return {
       status: 'not_modified',
       catalog: loaded.catalog,

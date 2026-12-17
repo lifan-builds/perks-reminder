@@ -2,11 +2,11 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import fs from 'node:fs';
+import { ZodError } from 'zod';
 import {
   createEmptyLedgerDocumentV2,
   getDefaultCatalogIndex,
   InMemoryLedgerRepository,
-  LedgerDocumentV2Schema,
   PerksCoreError,
   PerksErrorCode,
   type AtomicBatchOutcome,
@@ -82,10 +82,9 @@ export class JsonLedgerRepository implements LedgerRepository {
     this.nowProvider = options.now ?? (() => new Date());
   }
 
-  private tryReadExistingDocument(): LedgerDocumentV2 | null {
-    let raw: string;
+  private readLedgerFile(): string | null {
     try {
-      raw = fs.readFileSync(this.ledgerPath, 'utf8');
+      return fs.readFileSync(this.ledgerPath, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
         return null;
@@ -95,34 +94,11 @@ export class JsonLedgerRepository implements LedgerRepository {
         `Failed to read ledger file ${this.ledgerPath}: ${error instanceof Error ? error.message : String(error)}`
       );
     }
-
-    let parsedJson: unknown;
-    try {
-      parsedJson = JSON.parse(raw);
-    } catch (error) {
-      throw new PerksCoreError(
-        PerksErrorCode.VALIDATION_ERROR,
-        `Corrupted JSON in ledger file ${this.ledgerPath}: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-
-    const parsed = LedgerDocumentV2Schema.safeParse(parsedJson);
-    if (!parsed.success) {
-      throw new PerksCoreError(
-        PerksErrorCode.VALIDATION_ERROR,
-        `Invalid ledger.json v2.0 schema in ${this.ledgerPath}: ${parsed.error.issues[0]?.message ?? 'schema mismatch'}`,
-        { details: { issues: parsed.error.issues } }
-      );
-    }
-
-    return parsed.data;
   }
 
   private loadOrInitDocument(): LedgerDocumentV2 {
-    const existing = this.tryReadExistingDocument();
-    if (existing) {
-      return existing;
-    }
+    const raw = this.readLedgerFile();
+    if (raw !== null) return this.parseJson(raw);
 
     const initial = createEmptyLedgerDocumentV2({
       now: this.nowProvider(),
@@ -135,27 +111,47 @@ export class JsonLedgerRepository implements LedgerRepository {
     }
 
     // Another process created the file concurrently; read their initialized copy.
-    const concurrent = this.tryReadExistingDocument();
-    if (!concurrent) {
+    const concurrent = this.readLedgerFile();
+    if (concurrent === null) {
       throw new PerksCoreError(
         PerksErrorCode.VALIDATION_ERROR,
         `Ledger file disappeared during initialization: ${this.ledgerPath}`
       );
     }
-    return concurrent;
+    return this.parseJson(concurrent);
   }
 
-  private createMemoryRepo(
-    initialDocument: LedgerDocumentV2,
-    onCommit?: (doc: LedgerDocumentV2) => void
-  ): InMemoryLedgerRepository {
-    return new InMemoryLedgerRepository({
-      initialDocument,
-      catalog: this.getCatalog(),
-      maxAuditEntries: this.maxAuditEntries,
-      now: this.nowProvider,
-      onCommit,
-    });
+  private parseJson(raw: string): LedgerDocumentV2 {
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        `Corrupted JSON in ledger file ${this.ledgerPath}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  private openLedger(onCommit?: (doc: LedgerDocumentV2) => void): InMemoryLedgerRepository {
+    const initialDocument = this.loadOrInitDocument();
+    const catalog = this.getCatalog();
+    try {
+      // The repository constructor validates the entire document, including audit history.
+      return new InMemoryLedgerRepository({
+        initialDocument,
+        catalog,
+        maxAuditEntries: this.maxAuditEntries,
+        now: this.nowProvider,
+        onCommit,
+      });
+    } catch (error) {
+      if (!(error instanceof ZodError)) throw error;
+      throw new PerksCoreError(
+        PerksErrorCode.VALIDATION_ERROR,
+        `Invalid ledger.json v2.0 schema in ${this.ledgerPath}: ${error.issues[0]?.message ?? 'schema mismatch'}`,
+        { details: { issues: error.issues } }
+      );
+    }
   }
 
   private runSerialized<T>(fn: () => Promise<T>): Promise<T> {
@@ -170,7 +166,7 @@ export class JsonLedgerRepository implements LedgerRepository {
   private withWriteTransaction<T>(fn: (repo: InMemoryLedgerRepository) => Promise<T>): Promise<T> {
     return this.runSerialized(async () => {
       let committedDoc: LedgerDocumentV2 | null = null;
-      const memRepo = this.createMemoryRepo(this.loadOrInitDocument(), (nextDoc) => {
+      const memRepo = this.openLedger((nextDoc) => {
         committedDoc = nextDoc;
       });
 
@@ -185,8 +181,7 @@ export class JsonLedgerRepository implements LedgerRepository {
   }
 
   async getRevision(): Promise<number> {
-    const doc = this.loadOrInitDocument();
-    return doc.revision;
+    return this.openLedger().getRevision();
   }
 
   async ensureCyclesMaterialized(
@@ -196,9 +191,15 @@ export class JsonLedgerRepository implements LedgerRepository {
     return this.withWriteTransaction((repo) => repo.ensureCyclesMaterialized(now, catalog));
   }
 
+  async loadMaterializedWalletState(now: Date, catalog: CatalogIndex): Promise<WalletState> {
+    return this.withWriteTransaction(async (repo) => {
+      await repo.ensureCyclesMaterialized(now, catalog);
+      return repo.loadWalletState(now);
+    });
+  }
+
   async loadWalletState(now: Date): Promise<WalletState> {
-    const doc = this.loadOrInitDocument();
-    return this.createMemoryRepo(doc).loadWalletState(now);
+    return this.openLedger().loadWalletState(now);
   }
 
   async createCards(
@@ -312,13 +313,11 @@ export class JsonLedgerRepository implements LedgerRepository {
     replayPayload: unknown;
     requestHash?: string;
   } | null> {
-    const doc = this.loadOrInitDocument();
-    return this.createMemoryRepo(doc).findIdempotentReplay(operation, idempotencyKey);
+    return this.openLedger().findIdempotentReplay(operation, idempotencyKey);
   }
 
   async listAuditLog(limit: number): Promise<AuditLogEntry[]> {
-    const doc = this.loadOrInitDocument();
-    return this.createMemoryRepo(doc).listAuditLog(limit);
+    return this.openLedger().listAuditLog(limit);
   }
 
   async undoAuditEntry(
@@ -330,8 +329,7 @@ export class JsonLedgerRepository implements LedgerRepository {
   }
 
   async exportLedgerV2(): Promise<LedgerDocumentV2> {
-    const doc = this.loadOrInitDocument();
-    return this.createMemoryRepo(doc).exportLedgerV2();
+    return this.openLedger().exportLedgerV2();
   }
 
   async importLedgerV2(

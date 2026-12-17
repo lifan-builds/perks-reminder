@@ -26,6 +26,7 @@ import {
   PerksErrorCode,
 } from '../types/index.js';
 import {
+  loadMaterializedWalletState,
   resolveBenefitStatusSelector,
   type BenefitSelectorInput,
   type ResolvedStatusDescriptor,
@@ -131,8 +132,7 @@ export async function setBenefitUsage(
     }
   }
 
-  await repo.ensureCyclesMaterialized(now, catalog);
-  const state = await repo.loadWalletState(now);
+  const state = await loadMaterializedWalletState(repo, now, catalog);
   const resolved = resolveBenefitStatusSelector(state, catalog, now, {
     ...input,
     preferClaimed: input.markUnused === true,
@@ -195,8 +195,7 @@ export async function batchSetBenefitUsage(
     }
   }
 
-  await repo.ensureCyclesMaterialized(now, catalog);
-  const baseState = await repo.loadWalletState(now);
+  const baseState = await loadMaterializedWalletState(repo, now, catalog);
 
   // H4: Evaluate batch updates sequentially against an evolving in-memory copy of
   // benefitStatuses so consecutive addAmount entries accumulate and multi-occurrence

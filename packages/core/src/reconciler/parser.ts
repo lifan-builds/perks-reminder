@@ -7,8 +7,7 @@ import type {
   StatementSourceFormat,
 } from './types.js';
 import {
-  computeLineFingerprint,
-  computeLineFingerprintBaseKey,
+  createStatementFingerprinter,
   detectCardProductFromText,
   detectHeaderMetadata,
   extractDigitsHintFromText,
@@ -666,28 +665,11 @@ export function parseStatementContent(input: {
     ? parseDelimitedStatement(delimitedRecords, detectedDelimiter, headerMeta, referenceDate)
     : parseFreeformStatementText(rawLines, headerMeta, referenceDate);
 
-  const occurrenceCounter = new Map<string, number>();
-  const creditLines: ParsedStatementCreditLine[] = rawCredits.map((credit) => {
-    const baseKey = computeLineFingerprintBaseKey({
-      postedDate: credit.postedDate,
-      description: credit.description,
-      amount: credit.amount,
-      cardDigitsHint: credit.cardDigitsHint,
-    });
-    const duplicateIndex = occurrenceCounter.get(baseKey) ?? 0;
-    occurrenceCounter.set(baseKey, duplicateIndex + 1);
-
-    return {
-      ...credit,
-      lineFingerprint: computeLineFingerprint({
-        postedDate: credit.postedDate,
-        description: credit.description,
-        amount: credit.amount,
-        cardDigitsHint: credit.cardDigitsHint,
-        duplicateIndex,
-      }),
-    };
-  });
+  const fingerprint = createStatementFingerprinter();
+  const creditLines = rawCredits.map((credit) => ({
+    ...credit,
+    lineFingerprint: fingerprint(credit),
+  }));
 
   const distinctRowDigits = new Set(
     creditLines

@@ -219,7 +219,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     this.maxAuditEntries = options.maxAuditEntries ?? DEFAULT_MAX_AUDIT_ENTRIES;
     this.nowProvider = options.now ?? (() => new Date());
     this.onCommit = options.onCommit;
-    this.doc = options.initialDocument
+    this.doc = options.initialDocument !== undefined
       ? clone(LedgerDocumentV2Schema.parse(options.initialDocument))
       : createEmptyLedgerDocumentV2({
           now: this.nowProvider(),
@@ -1843,7 +1843,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
     const beforeState = this.snapshotCollections();
 
     const staging = new InMemoryLedgerRepository({
-      initialDocument: clone(this.doc),
+      initialDocument: this.doc,
       catalog,
       maxAuditEntries: this.maxAuditEntries,
       now: () => now,

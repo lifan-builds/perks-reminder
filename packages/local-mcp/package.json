@@ -1,7 +1,7 @@
 {
   "name": "perks-reminder",
   "mcpName": "io.github.lifan-builds/perks-reminder",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Perks Reminder Local — headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -49,7 +49,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json --emitDeclarationOnly && esbuild src/cli.ts src/index.ts src/pdf-text.ts --bundle --splitting --format=esm --platform=node --target=node20 --external:@modelcontextprotocol/sdk --external:zod --outdir=dist && node -e \"const fs=require('node:fs');try{fs.chmodSync('dist/cli.js',0o755)}catch{}\"",
+    "build": "rm -rf dist && tsc -p tsconfig.json --emitDeclarationOnly && esbuild src/cli.ts src/index.ts src/pdf-text.ts --bundle --minify-whitespace --minify-syntax --splitting --format=esm --platform=node --target=node20 --external:@modelcontextprotocol/sdk --external:zod --outdir=dist && node -e \"const fs=require('node:fs');try{fs.chmodSync('dist/cli.js',0o755)}catch{}\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest --config jest.config.mjs"
   },
@@ -58,6 +58,6 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@perks-reminder/core": "^0.5.0"
+    "@perks-reminder/core": "^0.5.1"
   }
 }

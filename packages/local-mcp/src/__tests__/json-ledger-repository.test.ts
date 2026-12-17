@@ -286,6 +286,26 @@ describe('JsonLedgerRepository persistence and atomic writes', () => {
     expect(summary.totals.claimedUsd).toBe(175);
   });
 
+  it('reads once per summary and sees external changes on the next call', async () => {
+    const ledgerPath = path.join(tmpDir, 'ledger.json');
+    const repo = new JsonLedgerRepository({ ledgerPath, catalog, now: () => fixedNow });
+    await addCards(repo, catalog, { shorthand: 'plat', now: fixedNow });
+    const read = jest.spyOn(fs, 'readFileSync');
+    try {
+      const summary = await getWalletSummary(repo, catalog, { now: fixedNow });
+      expect(read.mock.calls.filter(([file]) => file === ledgerPath)).toHaveLength(1);
+      expect(summary.benefitStatuses.length).toBeGreaterThan(0);
+    } finally {
+      read.mockRestore();
+    }
+    fs.writeFileSync(ledgerPath, 'null');
+    await expect(getWalletSummary(repo, catalog, { now: fixedNow })).rejects.toMatchObject({
+      code: PerksErrorCode.VALIDATION_ERROR,
+      message: expect.stringContaining('Invalid ledger.json v2.0 schema'),
+    });
+    expect(fs.readFileSync(ledgerPath, 'utf8')).toBe('null');
+  });
+
   it('rejects corrupted JSON on disk with VALIDATION_ERROR without overwriting the file', async () => {
     const ledgerPath = path.join(tmpDir, 'corrupt.json');
     fs.writeFileSync(ledgerPath, '{not valid json', 'utf8');

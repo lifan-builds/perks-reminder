@@ -126,16 +126,25 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
-function matchesWordBoundaryToken(
-  token: string,
-  tokenList: readonly string[],
-  tokenSet: ReadonlySet<string>
-): boolean {
-  if (tokenSet.has(token)) return true;
+function searchTokens(text: string): Set<string> {
+  return new Set(normalizeBulkCardToken(text).split(' ').filter(Boolean));
+}
+
+function matchesWordBoundaryToken(token: string, tokens: ReadonlySet<string>): boolean {
+  if (tokens.has(token)) return true;
   if (token.length >= 4) {
-    return tokenList.some((candidate) => candidate.startsWith(token));
+    for (const candidate of tokens) if (candidate.startsWith(token)) return true;
   }
   return false;
+}
+
+function compareCards(a: StaticPredefinedCard, b: StaticPredefinedCard): number {
+  return a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name);
+}
+
+interface CardTokens {
+  identity: Set<string>;
+  full?: Set<string>;
 }
 
 export class CatalogIndex {
@@ -246,6 +255,18 @@ export class CatalogIndex {
     };
   }
 
+  // Build tokens only for searches. Exact keys, aliases and wallet calls need no text index.
+  private readonly searchIndex = new Map<StaticPredefinedCard, CardTokens>();
+
+  private tokensFor(card: StaticPredefinedCard): CardTokens {
+    let tokens = this.searchIndex.get(card);
+    if (!tokens) {
+      tokens = { identity: searchTokens(`${card.catalogKey} ${card.name} ${card.issuer}`) };
+      this.searchIndex.set(card, tokens);
+    }
+    return tokens;
+  }
+
   listCards(filter: CatalogCardQuery = {}): StaticPredefinedCard[] {
     if (filter.cardCatalogKey) {
       const exact = this.cardByKey.get(filter.cardCatalogKey.trim());
@@ -257,27 +278,22 @@ export class CatalogIndex {
       ? (ISSUER_ALIAS_MAP[issuerNeedle] ?? issuerNeedle)
       : '';
 
+    const needleTokens = expandCardQueryTokens(resolvedIssuerNeedle.split(' ').filter(Boolean));
     const issuerPool = resolvedIssuerNeedle
       ? this.cards.filter((card) => {
           const cardIssuer = normalizeBulkCardToken(card.issuer);
           if (cardIssuer === resolvedIssuerNeedle) return true;
-          const issuerTokens = cardIssuer.split(' ').filter(Boolean);
-          const issuerTokenSet = new Set(issuerTokens);
-          const needleTokens = expandCardQueryTokens(
-            resolvedIssuerNeedle.split(' ').filter(Boolean)
-          );
+          const issuerTokens = new Set(cardIssuer.split(' ').filter(Boolean));
           return (
             needleTokens.length > 0 &&
-            needleTokens.every((t) => matchesWordBoundaryToken(t, issuerTokens, issuerTokenSet))
+            needleTokens.every((t) => matchesWordBoundaryToken(t, issuerTokens))
           );
         })
       : this.cards;
 
     const queryNormalized = filter.query ? normalizeBulkCardToken(filter.query) : '';
     if (!queryNormalized) {
-      return [...issuerPool].sort(
-        (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
-      );
+      return [...issuerPool].sort(compareCards);
     }
 
     // 1. Canonical alias lookup shared with bulk-card-parser (e.g. VX, BoA PRE, CIP, USB AR, SW Priority)
@@ -293,20 +309,14 @@ export class CatalogIndex {
 
     // 2. Word-boundary matching against card identity (catalogKey, name, issuer)
     const identityMatches = issuerPool.filter((card) => {
-      const identityText = normalizeBulkCardToken(
-        `${card.catalogKey} ${card.name} ${card.issuer}`
-      );
-      const identityTokens = identityText.split(' ').filter(Boolean);
-      const identitySet = new Set(identityTokens);
+      const { identity } = this.tokensFor(card);
       return expandedTokens.every((token) =>
-        matchesWordBoundaryToken(token, identityTokens, identitySet)
+        matchesWordBoundaryToken(token, identity)
       );
     });
 
     if (identityMatches.length > 0) {
-      return [...identityMatches].sort(
-        (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
-      );
+      return identityMatches.sort(compareCards);
     }
 
     // 3. Benefit-text fallback for perk/merchant searches (e.g. "Resy", "Uber Cash", "Amex Resy").
@@ -314,20 +324,17 @@ export class CatalogIndex {
     // so non-existent card queries (e.g. "Robinhood Gold") never falsely match another tier
     // whose benefit description happens to mention that phrase.
     const benefitMatches = issuerPool.filter((card) => {
-      const identityText = normalizeBulkCardToken(
-        `${card.catalogKey} ${card.name} ${card.issuer}`
-      );
-      const identityTokens = identityText.split(' ').filter(Boolean);
-      const identitySet = new Set(identityTokens);
+      const tokens = this.tokensFor(card);
+      const { identity } = tokens;
 
       const hasPerkSpecificToken = expandedTokens.some(
         (token) =>
-          !matchesWordBoundaryToken(token, identityTokens, identitySet) &&
+          !matchesWordBoundaryToken(token, identity) &&
           !CARD_PRODUCT_TIER_TOKENS.has(token)
       );
       if (!hasPerkSpecificToken) return false;
 
-      const fullText = normalizeBulkCardToken(
+      const full = tokens.full ??= searchTokens(
         [
           card.catalogKey,
           card.name,
@@ -335,17 +342,10 @@ export class CatalogIndex {
           ...card.benefits.flatMap((b) => [b.catalogKey, b.description, b.category]),
         ].join(' ')
       );
-      const fullTokens = fullText.split(' ').filter(Boolean);
-      const fullSet = new Set(fullTokens);
-
-      return expandedTokens.every((token) =>
-        matchesWordBoundaryToken(token, fullTokens, fullSet)
-      );
+      return expandedTokens.every((token) => matchesWordBoundaryToken(token, full));
     });
 
-    return [...benefitMatches].sort(
-      (a, b) => a.issuer.localeCompare(b.issuer) || a.name.localeCompare(b.name)
-    );
+    return benefitMatches.sort(compareCards);
   }
 
   findUsageGuides(input: {

@@ -139,7 +139,6 @@ export function buildExpiringCreditsIcs({
     );
     const safeDayEnd = nextIsoDay(safeByDate);
     const safeDayShort = formatShortUtcDay(safeByDate);
-    const idealSafeDayShort = formatShortUtcDay(idealSafeByDate);
     const endDayShort = formatShortUtcDay(cycleEndDay);
     const endYear = cycleEndDay.slice(0, 4);
     const amountLabel = item.remainingAmount > 0 ? formatRescueMoney(item.remainingAmount) : 'Perk';
@@ -150,7 +149,7 @@ export function buildExpiringCreditsIcs({
     const summary = `${playerPrefix}Use ${amountLabel} — ${shortCard}${digitsSuffix}: ${item.description}`;
 
     const postingLine = bufferPassed
-      ? `Charge immediately (ideal ${bufferDays}-day posting buffer passed on ${idealSafeDayShort}); cycle closes ${endDayShort}, ${endYear}.`
+      ? `Charge immediately (ideal ${bufferDays}-day posting buffer passed on ${formatShortUtcDay(idealSafeByDate)}); cycle closes ${endDayShort}, ${endYear}.`
       : slowPosting
         ? `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day slow-posting buffer so the charge posts before cycle close).`
         : `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day posting buffer so the charge posts before cycle close).`;

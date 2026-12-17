@@ -14,7 +14,7 @@ import type {
   CardRecord,
   CustomBenefitRecord,
 } from '../repository/ledger-schema.js';
-import type { TrackingTarget, WalletState } from '../repository/types.js';
+import type { LedgerRepository, TrackingTarget, WalletState } from '../repository/types.js';
 import {
   CardLifecycleStatus,
   PerksCoreError,
@@ -22,6 +22,16 @@ import {
   type AmbiguousBenefitCandidate,
   type AmbiguousCardCandidate,
 } from '../types/index.js';
+
+export async function loadMaterializedWalletState(
+  repo: LedgerRepository,
+  now: Date,
+  catalog: CatalogIndex
+): Promise<WalletState> {
+  if (repo.loadMaterializedWalletState) return repo.loadMaterializedWalletState(now, catalog);
+  await repo.ensureCyclesMaterialized(now, catalog);
+  return repo.loadWalletState(now);
+}
 
 export type EnrichedCardRecord = CardRecord & {
   displayName: string;
