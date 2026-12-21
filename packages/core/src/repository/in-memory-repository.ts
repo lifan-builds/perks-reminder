@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { accountBenefitsForCard } from '../catalog/static-catalog.js';
+import { biltAccountError, biltWindows, isBiltCredit, BILT_OLD_CASH, biltCashExpiry } from '../cycles/bilt.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import { getDefaultCatalogIndex } from '../catalog/catalog-index.js';
 import { catalogDay, catalogLifecycleState } from '../catalog/lifecycle.js';
@@ -384,6 +386,24 @@ export class InMemoryLedgerRepository implements LedgerRepository {
   ): Promise<{ inserted: number }> {
     const today = catalogDay(now);
     const nowMs = now.getTime();
+    let revised = false;
+    // Each 2026 account had a single opening grant, originally recorded as a
+    // calendar placeholder. Corrections must preserve the original ID and claims.
+    const cardById = new Map(this.doc.cards.map(c => [c.id, c]));
+    for (const status of this.doc.benefitStatuses) {
+      if (!status.creditCardId || status.benefitCatalogKey !== BILT_OLD_CASH ||
+          !status.cycleStartDate.startsWith('2026-')) continue;
+      const opened = cardById.get(status.creditCardId)?.openedDate;
+      if (!opened || !opened.startsWith('2026-')) continue;
+      const start = new Date(opened).toISOString();
+      const end = biltCashExpiry(opened).toISOString();
+      if (start === status.cycleStartDate && end === status.cycleEndDate) continue;
+      if (this.doc.benefitStatuses.some(other => other !== status && other.creditCardId === status.creditCardId &&
+          other.benefitCatalogKey === BILT_OLD_CASH && other.cycleStartDate === start)) continue;
+      status.cycleStartDate = start;
+      status.cycleEndDate = end;
+      revised = true;
+    }
     const existingKeys = new Set(this.doc.benefitStatuses.map((s) => statusNaturalKey(s)));
     const modeMap = buildBenefitTrackingModeMap(
       this.doc.trackingPreferences.map((pref) => ({
@@ -394,7 +414,6 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       }))
     );
 
-    const cardById = new Map(this.doc.cards.map((card) => [card.id, card]));
     const customById = new Map(this.doc.customBenefits.map((custom) => [custom.id, custom]));
     let inserted = 0;
 
@@ -409,7 +428,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       const fallbackYear = this.deriveCardFallbackAnchorYear(card, now);
       const fallbackCalendarAnchor = new Date(Date.UTC(fallbackYear, 0, 1, 0, 0, 0, 0));
 
-      for (const benefit of catalogCard.benefits) {
+      for (const benefit of accountBenefitsForCard(catalogCard)) {
         if (catalogLifecycleState(benefit, today) !== 'active') continue;
 
         const effectiveAlignment =
@@ -426,7 +445,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
           (benefit.frequency === BenefitFrequency.YEARLY &&
             (benefit.fixedCycleDurationMonths ?? 0) > 12);
 
-        const materialized = materializeStandardBenefitStatusRows(
+        const bilt = biltWindows(benefit.catalogKey, card, now);
+        const materialized = bilt ? { rows: bilt } : materializeStandardBenefitStatusRows(
           {
             id: benefit.catalogKey,
             creditCardId: card.id,
@@ -478,7 +498,16 @@ export class InMemoryLedgerRepository implements LedgerRepository {
             cycleStartDate: cycleStartIso,
             occurrenceIndex: row.occurrenceIndex,
           });
-          if (existingKeys.has(key)) continue;
+          if (existingKeys.has(key)) {
+            if (bilt) {
+              const existing = this.doc.benefitStatuses.find(s => statusNaturalKey(s) === key)!;
+              if (existing.cycleEndDate !== cycleEndIso) {
+                existing.cycleEndDate = cycleEndIso;
+                revised = true;
+              }
+            }
+            continue;
+          }
 
           // Audit 3 C5: only auto-claim when the materialized window actually contains `now`.
           const windowActiveNow =
@@ -603,6 +632,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
         const ownerCard = cardById.get(status.creditCardId);
         if (!ownerCard || ownerCard.lifecycleStatus !== CardLifecycleStatus.ACTIVE) continue;
         if (status.benefitCatalogKey) {
+          const windows = biltWindows(status.benefitCatalogKey, ownerCard, now);
+          if (windows && !windows.some(w => w.cycleStartDate.toISOString() === status.cycleStartDate)) continue;
           const catalogCard = catalog.getCardByKey(ownerCard.cardCatalogKey);
           const catalogEntry = catalog.getBenefitByKey(status.benefitCatalogKey);
           if (!catalogCard || !catalogEntry) continue;
@@ -644,7 +675,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       autoSwept += 1;
     }
 
-    if (inserted > 0 || autoSwept > 0) {
+    if (inserted > 0 || autoSwept > 0 || revised) {
       this.doc.catalogVersion = catalog.version;
       await this.commitDocument(now);
     }
@@ -675,6 +706,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
 
     const created: CardRecord[] = [];
     for (const item of items) {
+      const error = biltAccountError(item);
+      if (error) throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR, error);
       const openedDate = item.openedDate ?? null;
       const derivedFeeDue =
         item.annualFeeDueDate !== undefined
@@ -701,6 +734,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
         playerLabel: normalizePlayerLabel(item.playerLabel),
         lastFourDigits: item.lastFourDigits?.trim() || null,
         openedDate,
+        biltFirstAnniversary: item.biltFirstAnniversary,
+        biltLegacyElection: item.biltLegacyElection,
         lifecycleStatus: CardLifecycleStatus.ACTIVE,
         closedDate: null,
         annualFeeAmount: item.annualFeeAmount ?? null,
@@ -769,6 +804,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       ...(patch.lastFourDigits !== undefined
         ? { lastFourDigits: patch.lastFourDigits?.trim() || null }
         : {}),
+      ...(patch.biltFirstAnniversary !== undefined ? { biltFirstAnniversary: patch.biltFirstAnniversary } : {}),
+      ...(patch.biltLegacyElection !== undefined ? { biltLegacyElection: patch.biltLegacyElection } : {}),
       ...(patch.openedDate !== undefined ? { openedDate: patch.openedDate } : {}),
       ...(patch.lifecycleStatus !== undefined ? { lifecycleStatus: patch.lifecycleStatus } : {}),
       ...(patch.closedDate !== undefined ? { closedDate: patch.closedDate } : {}),
@@ -805,6 +842,8 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       });
     }
 
+    const biltError = biltAccountError(candidate);
+    if (biltError) throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR, biltError);
     const parsed = CardRecordSchema.safeParse(candidate);
     if (!parsed.success) {
       throw new PerksCoreError(
@@ -825,6 +864,7 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       const standardBenefitByKey = new Map(
         (catalogCard?.benefits ?? [])
           .filter((b) => {
+            if (isBiltCredit(b.catalogKey)) return false;
             const align =
               b.cycleAlignment ??
               (b.frequency === BenefitFrequency.YEARLY

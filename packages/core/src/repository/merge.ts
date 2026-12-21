@@ -199,6 +199,8 @@ function mergeCardRecords(base: CardRecord, incoming: CardRecord): CardRecord {
         : coalesceNullable(base.playerLabel, incoming.playerLabel, false),
     lastFourDigits: coalesceNullable(base.lastFourDigits, incoming.lastFourDigits, incomingIsNewer),
     openedDate: coalesceNullable(base.openedDate, incoming.openedDate, incomingIsNewer),
+    biltFirstAnniversary: coalesceNullable(base.biltFirstAnniversary ?? null, incoming.biltFirstAnniversary ?? null, incomingIsNewer),
+    biltLegacyElection: coalesceNullable(base.biltLegacyElection ?? null, incoming.biltLegacyElection ?? null, incomingIsNewer),
     lifecycleStatus,
     closedDate:
       lifecycleStatus === CardLifecycleStatus.ACTIVE

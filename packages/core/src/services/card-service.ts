@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { isBiltCard } from '../cycles/bilt.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import { parseBulkCardInput } from '../cycles/bulk-card-parser.js';
 import { validateCardDigits } from '../cycles/cardDisplayUtils.js';
@@ -26,6 +27,8 @@ import { resolveCatalogCardToken } from './selectors.js';
 export interface StructuredAddCardItem {
   cardCatalogKey: string;
   openedDate?: string | null;
+  biltFirstAnniversary?: string | null;
+  biltLegacyElection?: boolean | null;
   lastFourDigits?: string | null;
   nickname?: string | null;
   playerLabel?: string | null;
@@ -37,6 +40,8 @@ export interface AddCardsServiceInput {
   nickname?: string | null;
   playerLabel?: string | null;
   openedDate?: string | null;
+  biltFirstAnniversary?: string | null;
+  biltLegacyElection?: boolean | null;
   lastFourDigits?: string | null;
   audit?: AuditMeta;
   now?: Date;
@@ -180,6 +185,8 @@ export async function addCards(
         name: catalogCard.name,
         issuer: catalogCard.issuer,
         openedDate: sharedOpened,
+        biltFirstAnniversary: validateOptionalDate(input.biltFirstAnniversary, 'biltFirstAnniversary'),
+        biltLegacyElection: input.biltLegacyElection,
         lastFourDigits: digits,
         nickname: sharedNickname,
         playerLabel: input.playerLabel ?? null,
@@ -213,6 +220,8 @@ export async function addCards(
         name: catalogCard.name,
         issuer: catalogCard.issuer,
         openedDate,
+        biltFirstAnniversary: validateOptionalDate(item.biltFirstAnniversary, 'biltFirstAnniversary'),
+        biltLegacyElection: item.biltLegacyElection,
         lastFourDigits: digits,
         nickname: normalizeClearableString(item.nickname) ?? sharedNickname,
         playerLabel: item.playerLabel ?? input.playerLabel ?? null,
@@ -221,6 +230,9 @@ export async function addCards(
     }
   }
 
+  if (createInputs.some(item => (item.biltFirstAnniversary || item.biltLegacyElection != null) && !isBiltCard(item.cardCatalogKey))) {
+    throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR, 'Bilt terms require an Obsidian or Palladium card.');
+  }
   const created = await repo.createCards(createInputs, audit, { now });
   const { inserted } = await repo.ensureCyclesMaterialized(now, catalog);
 
@@ -269,6 +281,10 @@ export async function updateCard(
     }
   }
 
+  if ((input.biltFirstAnniversary !== undefined || input.biltLegacyElection !== undefined) && !isBiltCard(existing.cardCatalogKey)) {
+    throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR, 'Bilt terms require an Obsidian or Palladium card.');
+  }
+
   // H6: Validate annualFeeAmount, lifecycleStatus, and appendEvent.eventType upfront.
   if (input.annualFeeAmount !== undefined && input.annualFeeAmount !== null) {
     if (
@@ -294,6 +310,9 @@ export async function updateCard(
   }
 
   const patch: UpdateCardInput = {
+    ...(input.biltFirstAnniversary !== undefined
+      ? { biltFirstAnniversary: validateOptionalDate(input.biltFirstAnniversary, 'biltFirstAnniversary') } : {}),
+    ...(input.biltLegacyElection !== undefined ? { biltLegacyElection: input.biltLegacyElection } : {}),
     ...(input.nickname !== undefined ? { nickname: normalizeClearableString(input.nickname) } : {}),
     ...(input.playerLabel !== undefined
       ? { playerLabel: normalizeClearableString(input.playerLabel) }
@@ -364,7 +383,8 @@ export async function updateCard(
     now,
     catalog,
   });
-  if (input.openedDate !== undefined || input.lifecycleStatus !== undefined) {
+  if (input.openedDate !== undefined || input.lifecycleStatus !== undefined ||
+      input.biltFirstAnniversary !== undefined || input.biltLegacyElection !== undefined) {
     await repo.ensureCyclesMaterialized(now, catalog);
   }
   return result;

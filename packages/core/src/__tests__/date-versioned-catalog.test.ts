@@ -76,7 +76,7 @@ describe('resolveCatalogForDate on 2026-12-21 (exact 2026 catalog)', () => {
     expect(catalog.cards).toHaveLength(120);
     expect(benefitCount(catalog)).toBe(381);
     expect(catalog.retiredBenefits).toHaveLength(retiredBenefitsData.length);
-    expect(catalog.transitions).toHaveLength(CATALOG_TRANSITION_MAP.length - 1);
+    expect(catalog.transitions).toHaveLength(CATALOG_TRANSITION_MAP.length);
     expect(transitionPairs(catalog)).not.toContain(PALLADIUM_TRANSITION);
     expect(validateStaticCatalog(catalog.cards)).toEqual({
       cards: 120, benefits: 381, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
@@ -180,12 +180,12 @@ describe('resolveCatalogForDate on 2026-12-21 (exact 2026 catalog)', () => {
 describe('resolveCatalogForDate on 2027-01-01 (automatic Wave A/B flip)', () => {
   const catalog = resolveCatalogForDate('2027-01-01');
 
-  it('projects 120 cards and 374 benefits at version 2027-01-01 with 9 new retirement records and the Palladium transition', () => {
+  it('projects 120 cards and 374 benefits at version 2027-01-01 with 4 retirements and no global Palladium transition', () => {
     expect(catalog.version).toBe('2027-01-01');
     expect(catalog.cards).toHaveLength(120);
     expect(benefitCount(catalog)).toBe(374);
-    expect(catalog.retiredBenefits).toHaveLength(retiredBenefitsData.length + 9);
-    expect(transitionPairs(catalog)).toContain(PALLADIUM_TRANSITION);
+    expect(catalog.retiredBenefits).toHaveLength(retiredBenefitsData.length + 4);
+    expect(transitionPairs(catalog)).not.toContain(PALLADIUM_TRANSITION);
     expect(catalog.transitions).toHaveLength(CATALOG_TRANSITION_MAP.length);
     expect(validateStaticCatalog(catalog.cards)).toEqual({
       cards: 120, benefits: 374, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
@@ -193,19 +193,19 @@ describe('resolveCatalogForDate on 2027-01-01 (automatic Wave A/B flip)', () => 
     expect(() => validateRetiredBenefitsAndTransitions(catalog.cards, catalog.retiredBenefits, catalog.transitions)).not.toThrow();
   });
 
-  it('retires Wave A and the 2026 Bilt credits on 2027-01-01, preserving their 2026 amounts for historical ROI', () => {
+  it('retires Wave A and preserves account-specific Bilt eligibility', () => {
     const keys = activeKeys(catalog);
     for (const key of [...WAVE_A, ...BILT_2026]) {
       expect(keys.has(key)).toBe(false);
+      if (BILT_2026.includes(key)) {
+        expect(retired(catalog, key)).toBeUndefined();
+        expect(getDefaultCatalogIndex('2027-01-01').getBenefitByKey(key)?.benefit.sunsetAfter).toBeUndefined();
+        continue;
+      }
       expect(retired(catalog, key)).toMatchObject({ sunsetAfter: '2026-12-31', retiredAt: '2027-01-01' });
       expect(retired(catalog, key)?.upcomingChanges).toBeUndefined();
     }
     expect(retired(catalog, WAVE_A[1])).toMatchObject({ maxAmount: 250, cardCatalogKey: 'card:csr' });
-    expect(retired(catalog, 'benefit:bilt-palladium:200-annual-bilt-cash-credit')).toMatchObject({
-      maxAmount: 200,
-      cycleAlignment: 'CALENDAR_FIXED',
-      replacedByCatalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
-    });
     expect(benefit(catalog, 'benefit:marriott-boundless:50-semi-annual-airline-credit-jan-jun')).toMatchObject({ sunsetAfter: '2027-06-30' });
   });
 
@@ -383,11 +383,10 @@ describe('projectCatalog engine', () => {
     const source = catalogSource();
     const broken: CatalogSource = {
       ...source,
-      cards: source.cards.map((c) => c.catalogKey !== 'card:bilt-palladium' ? c : {
-        ...c,
-        benefits: c.benefits.map((b) => b.catalogKey === 'benefit:bilt-palladium:200-annual-bilt-cash-credit'
-          ? { ...b, sunsetAfter: undefined } : b),
-      }),
+      transitions: [...source.transitions, {
+        oldCatalogKey: BILT_2026[4], newCatalogKey: BILT_2027[1],
+        cardCatalogKey: 'card:bilt-palladium', reason: 'Incorrectly merging a potentially active legacy balance',
+      }],
     };
     expect(() => validateCatalogSource(source)).not.toThrow();
     expect(() => validateCatalogSource(broken)).toThrow(/bilt-palladium/);

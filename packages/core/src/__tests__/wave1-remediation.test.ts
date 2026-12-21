@@ -762,7 +762,7 @@ describe('Wave 1 core engine remediation regressions (C1-C7, H1-H10, M1-M10, L1-
     const enriched = await ingestBenefitStatus(repo, catalog, {
       cards: [
         { card: 'Amex Plat 10001', benefits: [{ benefit: 'Lululemon', status: 'completed' }] },
-        { card: 'Bilt Palladium', benefits: [{ benefit: 'Bilt Cash', usedAmount: 100 }] },
+        { card: 'Bilt Palladium', openedDate: '2026-02-07', benefits: [{ benefit: 'Bilt Cash', usedAmount: 100 }] },
         { card: 'Sapphire Reserve for Business', openedDate: '2026-01-01' },
       ],
       now,

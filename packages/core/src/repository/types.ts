@@ -50,6 +50,8 @@ export interface CreateCardInput {
   name: string;
   issuer: string;
   openedDate?: string | null;
+  biltFirstAnniversary?: string | null;
+  biltLegacyElection?: boolean | null;
   lastFourDigits?: string | null;
   nickname?: string | null;
   playerLabel?: string | null;
@@ -70,6 +72,8 @@ export interface UpdateCardInput {
   playerLabel?: string | null;
   lastFourDigits?: string | null;
   openedDate?: string | null;
+  biltFirstAnniversary?: string | null;
+  biltLegacyElection?: boolean | null;
   lifecycleStatus?: CardLifecycleStatus;
   closedDate?: string | null;
   annualFeeAmount?: number | null;

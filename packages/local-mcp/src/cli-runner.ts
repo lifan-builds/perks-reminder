@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   addCards,
+  updateCard,
   exportExpiringIcs,
   exportLedgerV2,
   importLedgerV2,
@@ -85,6 +86,8 @@ const VALUE_FLAGS = new Set([
   '--card',
   '--status',
   '--opened',
+  '--bilt-anniversary',
+  '--bilt-election',
   '--last4',
   '--last5',
   '--nickname',
@@ -287,6 +290,7 @@ function formatHelpText(): string {
     '       [--category <cat>] [--limit N] [--catalog-gaps] [--json]',
     '  status [--expiring-days N|--expiring N] [--player P]   Show open perks, ROI, and expiring queue',
     '         [--card <id>] [--status open|completed|ignored|all] [--json]',
+    '  bilt <card-id> [--opened YYYY-MM-DD] [--bilt-anniversary YYYY-MM-DD] [--bilt-election legacy|automatic|unconfirmed]',
     '  add <shorthand...> [--player P] [--opened YYYY-MM-DD]  Add cards via shorthand (e.g. "plat x2, vx, csr")',
     '      [--last4 1234|12345] [--nickname N] [--json]',
     '  use <card> <benefit> [--amount N | --complete |        Record benefit cycle usage',
@@ -1023,6 +1027,7 @@ export async function runCli(
                 c.lastFourDigits && !c.displayName.includes(c.lastFourDigits);
               const tags = [
                 c.playerLabel && !c.displayName.includes(c.playerLabel) ? `[${c.playerLabel}]` : '',
+                c.bilt?.missing.length ? 'Bilt unconfirmed (' + c.bilt.missing.join(', ') + ')' : '',
                 showDigits ? `••${c.lastFourDigits}` : '',
               ]
                 .filter(Boolean)
@@ -1072,6 +1077,25 @@ export async function runCli(
         }
         writeStdout(`${lines.join('\n')}\n`);
       }
+      return 0;
+    }
+
+    if (command === 'bilt') {
+      const cardId = parsed.positionals[1];
+      const election = parsed.values.get('--bilt-election');
+      const anniversary = parsed.values.get('--bilt-anniversary');
+      const openedDate = parsed.values.get('--opened');
+      if (!cardId || (!election && !anniversary && !openedDate) ||
+          (election && !['legacy', 'automatic', 'unconfirmed'].includes(election))) {
+        throw new PerksCoreError(PerksErrorCode.VALIDATION_ERROR,
+          'Use bilt <card-id> with --opened, --bilt-anniversary or --bilt-election legacy|automatic|unconfirmed.');
+      }
+      const result = await updateCard(repo, catalog, {
+        cardId, openedDate, biltFirstAnniversary: anniversary,
+        biltLegacyElection: election === undefined ? undefined : election === 'unconfirmed' ? null : election === 'legacy',
+        audit: { actor: 'human', toolName: 'update_card' }, now: getNow(),
+      });
+      writeStdout(jsonMode ? JSON.stringify(result, null, 2) + '\n' : 'Updated ' + result.card.name + '\n');
       return 0;
     }
 

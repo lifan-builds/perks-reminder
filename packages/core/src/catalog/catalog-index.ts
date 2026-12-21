@@ -10,6 +10,7 @@ import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import { getCardEarnProfile } from './earn-rates.js';
 import { catalogDay, type CatalogIsoDate } from './lifecycle.js';
 import {
+  accountBenefitsForCard,
   getPublicStaticCards,
   resolveCatalogForDate,
   type CatalogTransitionEntry,
@@ -189,7 +190,7 @@ export class CatalogIndex {
     for (const card of enrichedCards) {
       this.cardByKey.set(card.catalogKey, card);
       this.cardByLowerName.set(card.name.toLowerCase(), card);
-      for (const benefit of card.benefits) {
+      for (const benefit of accountBenefitsForCard(card)) {
         this.benefitByKey.set(benefit.catalogKey, { card, benefit });
       }
     }

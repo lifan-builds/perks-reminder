@@ -63,6 +63,8 @@ export const CardRecordSchema = z.object({
   playerLabel: z.string().nullable(),
   lastFourDigits: z.string().nullable(),
   openedDate: IsoDateSchema.nullable(),
+  biltFirstAnniversary: IsoDateSchema.nullable().optional(),
+  biltLegacyElection: z.boolean().nullable().optional(),
   lifecycleStatus: CardLifecycleStatusSchema,
   closedDate: IsoDateSchema.nullable(),
   annualFeeAmount: z.number().finite().nonnegative().nullable(),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { BILT_OLD_CASH, isBiltCard, biltDay, biltEligibility, biltWindows, isBiltCredit } from '../cycles/bilt.js';
 import { inferBenefitUsageWaySlug } from '../catalog/benefit-usage-matching.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import {
@@ -57,6 +58,11 @@ export interface WalletSummaryCard {
   annualFeeAmount: number;
   annualFeeDueDate: string | null;
   needsOpenedDate: boolean;
+  bilt?: ReturnType<typeof biltEligibility> & {
+    biltFirstAnniversary?: string | null;
+    biltLegacyElection?: boolean | null;
+    unconfirmedCash?: { issuedUsd: number; usedUsd: number };
+  };
   lastVerifiedAt?: string;
   sunsetAfter?: string;
   upcomingChanges?: readonly CatalogScheduledChange[];
@@ -85,6 +91,7 @@ export interface WalletSummaryBenefitStatus {
   trackingMode: BenefitTrackingMode;
   cycleStartDate: string;
   cycleEndDate: string;
+  issuerEndDay?: string;
   occurrenceIndex: number;
   daysUntilCycleEnd: number;
   safeByDate: string;
@@ -390,6 +397,14 @@ export async function getWalletSummary(
       lifecycleBlockedOnRead = true;
     }
 
+    const isBilt = isBiltCredit(status.benefitCatalogKey);
+    const issuerNow = isBilt ? new Date(biltDay(now)) : now;
+    if (isBilt && card) {
+      const windows = biltWindows(status.benefitCatalogKey, card, now);
+      if (!windows?.some(w => w.cycleStartDate.toISOString().slice(0, 10) === cycleStartDay)) lifecycleBlockedOnRead = true;
+      // Keep the issuer's civil day in calendar exports and compute activity with the true instant.
+      effectiveCycleEndIso = endOfUtcDay(biltDay(new Date(effectiveEndMs))).toISOString();
+    }
     const overlapsCurrentYear = startMs <= yearEndMs && effectiveEndMs >= yearStartMs;
     const isActiveNow =
       !lifecycleBlockedOnRead &&
@@ -452,9 +467,9 @@ export async function getWalletSummary(
       effectiveCycleEndIso,
       { description, usageGuide },
       DEFAULT_POSTING_BUFFER_DAYS,
-      { now, cycleStartIso: status.cycleStartDate }
+      { now: issuerNow, cycleStartIso: status.cycleStartDate }
     );
-    const daysUntilCycleEnd = daysUntil(now, cycleEndDay);
+    const daysUntilCycleEnd = daysUntil(issuerNow, cycleEndDay);
 
     activeItems.push({
       id: status.id,
@@ -478,7 +493,8 @@ export async function getWalletSummary(
       claimSource: status.claimSource,
       trackingMode,
       cycleStartDate: status.cycleStartDate,
-      cycleEndDate: effectiveCycleEndIso,
+      cycleEndDate: isBilt ? status.cycleEndDate : effectiveCycleEndIso,
+      ...(isBilt ? { issuerEndDay: cycleEndDay } : {}),
       occurrenceIndex: status.occurrenceIndex,
       daysUntilCycleEnd,
       safeByDate,
@@ -511,6 +527,8 @@ export async function getWalletSummary(
     if (card.lifecycleStatus === CardLifecycleStatus.ACTIVE) {
       annualFeesUsd += annualFeeAmount;
     }
+    const pendingCash = card.cardCatalogKey === 'card:bilt-palladium' && !card.openedDate
+      ? state.benefitStatuses.find(s => s.creditCardId === card.id && s.benefitCatalogKey === BILT_OLD_CASH) : undefined;
     const needsOpenedDate =
       card.lifecycleStatus === CardLifecycleStatus.ACTIVE &&
       card.openedDate === null &&
@@ -538,6 +556,12 @@ export async function getWalletSummary(
       annualFeeAmount,
       annualFeeDueDate: card.annualFeeDueDate,
       needsOpenedDate,
+      ...(isBiltCard(card.cardCatalogKey) ? { bilt: {
+        ...biltEligibility(card, now),
+        biltFirstAnniversary: card.biltFirstAnniversary ?? null,
+        biltLegacyElection: card.biltLegacyElection ?? null,
+        ...(pendingCash ? { unconfirmedCash: { issuedUsd: 200, usedUsd: pendingCash.usedAmount } } : {}),
+      } } : {}),
       ...(catalogCard?.lastVerifiedAt ? { lastVerifiedAt: catalogCard.lastVerifiedAt } : {}),
       ...(catalogCard?.sunsetAfter ? { sunsetAfter: catalogCard.sunsetAfter } : {}),
       ...(catalogCard?.upcomingChanges && catalogCard.upcomingChanges.length > 0
@@ -546,16 +570,12 @@ export async function getWalletSummary(
     };
   });
 
-  // A rolling balance survives the issuance cycle. It needs an earning date for a deadline.
-  const hasCycleDeadline = (item: WalletSummaryBenefitStatus) =>
-    !item.benefitCatalogKey || !catalog.getBenefitByKey(item.benefitCatalogKey)?.benefit.balanceExpiry;
   const expiringHorizon = input.expiringWithinDays ?? 30;
   const expiringQueue: WalletSummaryExpiringItem[] = activeItems
     .filter((item) => {
       const ownerCard = item.creditCardId ? cardById.get(item.creditCardId) : null;
       if (ownerCard && ownerCard.lifecycleStatus !== CardLifecycleStatus.ACTIVE) return false;
       return (
-        hasCycleDeadline(item) &&
         item.trackingMode !== 'IGNORE' &&
         !item.isCompleted &&
         !item.isNotUsable &&
@@ -594,7 +614,7 @@ export async function getWalletSummary(
           }
           if (input.expiringWithinDays !== undefined) {
             return (
-              hasCycleDeadline(item) && item.daysUntilCycleEnd >= 0 && item.daysUntilCycleEnd <= input.expiringWithinDays
+              item.daysUntilCycleEnd >= 0 && item.daysUntilCycleEnd <= input.expiringWithinDays
             );
           }
           return true;

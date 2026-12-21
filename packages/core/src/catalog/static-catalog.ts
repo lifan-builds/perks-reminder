@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+import { isBiltCard } from '../cycles/bilt.js';
 import { inferBenefitUsageWaySlug } from './benefit-usage-matching.js';
 import { americanExpressCardCatalog } from './american-express-card-catalog.js';
 import { getCardEarnProfile, type CardEarnProfile } from './earn-rates.js';
@@ -516,6 +517,7 @@ export const predefinedCardsData = [
         cycleAlignment: 'CARD_ANNIVERSARY',
       },
       {
+        openDrift: 'The December 31 cutoff needs a current Business Select hotel disclosure. The Edit is a separate credit.',
         catalogKey: 'benefit:sapphire-reserve-business:250-select-chase-travel-hotel-credit-through-2026-12-31',
         sunsetAfter: '2026-12-31',
         parentCatalogKey: 'card:sapphire-reserve-business',
@@ -1414,6 +1416,7 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:ritz-carlton',
+    openDrift: 'The current $450 annual fee needs confirmation from cardholder pricing.',
     issuerSourceUrl: 'https://marriott.chase.com/ritz-carlton/benefits',
     lastVerifiedAt: '2026-12-14',
     closedToNewApplicants: 'Closed to new direct applications since 2018-07 (available via product change from eligible Chase Marriott cards after 12 months); official benefits page intentionally omits the $450 annual fee.',
@@ -3004,7 +3007,6 @@ export const predefinedCardsData = [
         issuerSourceUrl: biltOfferTerms,
         balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
         usageTips: biltTransitionTips,
-        openDrift: 'Existing Obsidian accounts need a billing-cycle anniversary and Legacy Election status to determine whether the new credit applies.',
         description: '$100 Annual Bilt Cash Credit (at opening or Bilt anniversary, excludes Legacy Election)',
         category: 'Bonus',
         maxAmount: 100,
@@ -3051,13 +3053,11 @@ export const predefinedCardsData = [
     benefits: [
       {
         catalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
-        replacesCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
         parentCatalogKey: 'card:bilt-palladium',
         effectiveFrom: '2027-01-01',
         issuerSourceUrl: biltOfferTerms,
         balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
         usageTips: biltTransitionTips,
-        openDrift: 'Existing Palladium accounts need a billing-cycle anniversary and Legacy Election status to determine whether the new credit applies.',
         description: '$600 Annual Bilt Cash Credit (at opening or Bilt anniversary, excludes Legacy Election)',
         category: 'Bonus',
         maxAmount: 600,
@@ -3098,7 +3098,6 @@ export const predefinedCardsData = [
         sunsetAfter: '2026-12-31',
         sunsetScope: 'NEW_ACCOUNTS',
         balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
-        openDrift: 'The $200 is issued at opening and on Bilt anniversaries for legacy accounts. The stored calendar cycle needs a reviewed migration. Each balance expires at month-end 12 months after earning.',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
@@ -3112,9 +3111,7 @@ export const predefinedCardsData = [
         maxAmount: 200,
         frequency: 'YEARLY',
         percentage: 0,
-        cycleAlignment: 'CALENDAR_FIXED',
-        fixedCycleStartMonth: 1,
-        fixedCycleDurationMonths: 12,
+        cycleAlignment: 'CARD_ANNIVERSARY',
       },
       {
         catalogKey: 'benefit:bilt-palladium:priority-pass-select-membership',
@@ -4721,12 +4718,6 @@ export const CATALOG_TRANSITION_MAP = [
     cardCatalogKey: 'card:atmos-summit',
     reason: 'Frequency and cycle alignment changed from YEARLY (CARD_ANNIVERSARY) to QUARTERLY (CALENDAR_FIXED, 2 passes per quarter)',
   },
-  {
-    oldCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
-    newCatalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
-    cardCatalogKey: 'card:bilt-palladium',
-    reason: 'New Palladium accounts receive $600 Bilt Cash from 2027-01-01. Earlier accounts switch on their first Bilt anniversary from that date unless they elect legacy benefits.',
-  },
 ] as const satisfies readonly CatalogTransitionEntry[];
 
 export const benefitUsageWays = [
@@ -6038,6 +6029,22 @@ let lastResolvedCatalog: ResolvedCatalog | null = null;
 export function resolveCatalogForDate(asOf: CatalogIsoDate = catalogDay(new Date())): ResolvedCatalog {
   if (lastResolvedCatalog?.asOf !== asOf) lastResolvedCatalog = projectCatalog(catalogSource, asOf);
   return lastResolvedCatalog;
+}
+
+// Public cards show the offer for new applicants. Wallets and sync also need
+// the original definitions when a cardholder keeps them indefinitely.
+export function accountBenefitsForCard(card: StaticPredefinedCard): readonly StaticPredefinedBenefit[] {
+  if (!isBiltCard(card.catalogKey)) return card.benefits;
+  const original: StaticPredefinedCard | undefined = predefinedCardsData.find(c => c.catalogKey === card.catalogKey);
+  const legacy = original?.benefits.filter(b => b.sunsetScope === 'NEW_ACCOUNTS') ?? [];
+  const current = card.benefits.filter(b => !b.sunsetScope);
+  return [...current, ...legacy.map(({ sunsetAfter: _end, upcomingChanges, ...benefit }) =>
+    current.some(b => b.balanceExpiry) ? benefit : { ...benefit, upcomingChanges })];
+}
+
+export function resolveAccountCatalogForDate(asOf?: CatalogIsoDate): ResolvedCatalog {
+  const catalog = resolveCatalogForDate(asOf);
+  return { ...catalog, cards: catalog.cards.map(card => ({ ...card, benefits: accountBenefitsForCard(card) })) };
 }
 
 export function calculateAnnualBenefitValue(

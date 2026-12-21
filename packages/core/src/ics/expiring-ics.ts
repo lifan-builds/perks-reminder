@@ -32,7 +32,8 @@ export interface ExpiringCreditIcsItem {
   remainingAmount: number;
   maxAmount: number;
   cycleStartDate?: string; // optional ISO string or YYYY-MM-DD lower clamp
-  cycleEndDate: string; // ISO string or YYYY-MM-DD
+  cycleEndDate: string;
+  issuerToday?: string; // ISO string or YYYY-MM-DD
   usageGuide: { slug: string; title: string } | null;
   triggerInstructions?: string | null;
   sunsetAfter?: string | null;
@@ -135,7 +136,7 @@ export function buildExpiringCreditsIcs({
       item.cycleEndDate,
       { description: item.description, usageGuide: item.usageGuide },
       baseBufferDays,
-      { now, cycleStartIso: item.cycleStartDate }
+      { now: item.issuerToday ? new Date(item.issuerToday) : now, cycleStartIso: item.cycleStartDate }
     );
     const safeDayEnd = nextIsoDay(safeByDate);
     const safeDayShort = formatShortUtcDay(safeByDate);

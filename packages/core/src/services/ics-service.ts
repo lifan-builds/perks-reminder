@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
+import { biltDay } from '../cycles/bilt.js';
 import type { CatalogIndex } from '../catalog/catalog-index.js';
 import {
   buildExpiringCreditsIcs,
@@ -76,7 +77,8 @@ export async function exportExpiringIcs(
       remainingAmount: item.remainingAmount,
       maxAmount: item.maxAmount,
       cycleStartDate: item.cycleStartDate,
-      cycleEndDate: item.cycleEndDate,
+      cycleEndDate: item.issuerEndDay ?? item.cycleEndDate,
+      issuerToday: item.issuerEndDay ? biltDay(now) : undefined,
       usageGuide: way ? { slug: way.slug, title: way.title } : null,
       triggerInstructions,
       sunsetAfter: item.sunsetAfter ?? null,

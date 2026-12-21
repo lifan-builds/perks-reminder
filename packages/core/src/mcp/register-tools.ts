@@ -644,6 +644,8 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
             z.object({
               cardCatalogKey: z.string().min(1).describe('Immutable catalog key (card:...).'),
               openedDate: z.string().optional().describe('Card opened date (YYYY-MM-DD).'),
+              biltFirstAnniversary: z.string().optional().describe('First Bilt billing anniversary from the issuer, YYYY-MM-DD.'),
+              biltLegacyElection: z.enum(['legacy', 'automatic', 'unconfirmed']).optional().describe('Bilt holder’s confirmed election. Omit if unknown.'),
               lastFourDigits: z.string().optional().describe('Last 4 digits (or 5 for Amex).'),
               nickname: z.string().optional().describe('Optional card nickname.'),
               playerLabel: z.string().optional().describe('Household player label (e.g. "P1", "P2").'),
@@ -679,7 +681,9 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       runTool('add_cards', () =>
         addCards(deps.repo, getCatalog(), {
           shorthand: args.shorthand,
-          cards: args.cards,
+          cards: args.cards?.map(card => ({ ...card, biltLegacyElection:
+            card.biltLegacyElection === 'unconfirmed' ? null :
+              card.biltLegacyElection === undefined ? undefined : card.biltLegacyElection === 'legacy' })),
           nickname: args.nickname,
           playerLabel: args.playerLabel,
           openedDate: args.openedDate,
@@ -703,6 +707,8 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         playerLabel: z.string().optional().describe('Household player label such as "P1" or "P2" (pass "" to clear).'),
         lastFourDigits: z.string().optional().describe('Last 4 digits (or 5 for Amex; pass "" to clear).'),
         openedDate: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
+        biltFirstAnniversary: z.string().optional().describe('First Bilt billing anniversary from the issuer, YYYY-MM-DD.'),
+        biltLegacyElection: z.enum(['legacy', 'automatic', 'unconfirmed']).optional().describe('Bilt holder’s confirmed election. Omit if unknown.'),
         lifecycleStatus: CardLifecycleStatusSchema.optional(),
         closedDate: z.string().optional().describe('YYYY-MM-DD (pass "" to clear).'),
         annualFeeAmount: z.number().finite().nonnegative().optional().describe('Annual fee USD amount (0 for no annual fee).'),
@@ -735,6 +741,8 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       runTool('update_card', () =>
         updateCard(deps.repo, getCatalog(), {
           ...args,
+          biltLegacyElection: args.biltLegacyElection === 'unconfirmed' ? null :
+            args.biltLegacyElection === undefined ? undefined : args.biltLegacyElection === 'legacy',
           audit: makeAudit('update_card'),
           now: getNow(),
         })

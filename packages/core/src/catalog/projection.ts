@@ -87,14 +87,13 @@ export function projectCatalog(source: CatalogSource, asOf: CatalogIsoDate): Res
     const benefits: StaticPredefinedBenefit[] = [];
     for (const benefit of card.benefits) {
       if (benefit.sunsetAfter && benefit.sunsetAfter < asOf) {
+        if (benefit.sunsetScope === 'NEW_ACCOUNTS') continue;
         const { upcomingChanges: _lapsedNotices, ...definition } = benefit;
         ended.push({
           ...definition,
           cardCatalogKey: card.catalogKey,
           retiredAt: nextCatalogDay(benefit.sunsetAfter),
-          retirementReason: benefit.sunsetScope === 'NEW_ACCOUNTS'
-            ? `New accounts use the replacement terms after ${benefit.sunsetAfter}.`
-            : `Ended after ${benefit.sunsetAfter}.`,
+          retirementReason: `Ended after ${benefit.sunsetAfter}.`,
         });
       } else if (isHandoverSuccessor(card, benefit, asOf)) {
         pending.add(benefit.catalogKey);

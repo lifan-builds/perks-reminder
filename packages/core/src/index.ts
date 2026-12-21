@@ -20,6 +20,7 @@ export * from './catalog/static-catalog.js';
 export * from './catalog/catalog-index.js';
 
 // Pure cycle engine, validation, materialization, transitions, tracking modes, household & bulk parsing
+export * from './cycles/bilt.js';
 export * from './cycles/dateUtils.js';
 export * from './cycles/cycle-engine.js';
 export * from './cycles/format-currency-date.js';
