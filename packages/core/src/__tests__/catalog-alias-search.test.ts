@@ -179,11 +179,8 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
     expect(csp?.issuerSourceUrl).toBe(
       'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred'
     );
-    expect(
-      csp?.benefits
-        .filter((b) => b.issuerSourceUrl)
-        .every((b) => b.issuerSourceUrl === 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred')
-    ).toBe(true);
+    expect(csp?.benefits.find((b) => b.catalogKey.includes('apple-tv'))?.issuerSourceUrl)
+      .toBe('https://www.chase.com/sapphire-cards/personal/preferred');
   });
 
   it('tracks live-verified Bilt 2026/2027 opt-out & Chase canonical upcomingChanges without premature 2027 flips', () => {
@@ -193,7 +190,7 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
     expect(
       obsidian?.benefits.every((b) =>
         b.upcomingChanges?.some(
-          (c) => c.effectiveOn === '2027-01-01' && c.summary.includes('before first 2027 anniversary')
+          (c) => c.effectiveOn === '2027-01-01' && c.summary.includes('before that anniversary') && c.sourceUrl === 'https://www.bilt.com/terms/bilt-card-offer-terms'
         )
       )
     ).toBe(true);

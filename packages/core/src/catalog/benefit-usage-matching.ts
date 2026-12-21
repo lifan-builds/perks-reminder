@@ -68,7 +68,7 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
   if (includesAny(text, ['southwest annual travel', 'southwest flight discount'])) return 'southwest-travel-credit';
   if (includesAny(text, ['trueblue travel', 'jetblue vacations'])) return 'jetblue-travel-credits';
   if (includesAny(text, ['u.s. bank travel center'])) return 'usbank-altitude-travel-credit';
-  if (includesAny(text, ['onekeycash']) || (cardName.includes('autograph journey') && includesAny(text, ['airline']))) {
+  if (includesAny(text, ['onekeycash']) || (includesAny(cardName, ['autograph journey', 'premier autograph']) && includesAny(text, ['airline']))) {
     return 'wells-fargo-travel-credits';
   }
   if (includesAny(text, ['air canada', 'reward flight statement credit'])) return 'air-canada-avios-flight-credits';

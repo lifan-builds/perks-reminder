@@ -131,6 +131,13 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         catalogRes.data.cards[0].benefits.some((b: any) => b.sunsetAfter === '2026-12-31')
       ).toBe(true);
 
+      const bilt = await harness.callTool('list_catalog', { cardCatalogKey: 'card:bilt-palladium' });
+      expect(bilt.data.cards[0].benefits).toContainEqual(expect.objectContaining({
+        benefitCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
+        sunsetScope: 'NEW_ACCOUNTS',
+        balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
+      }));
+
       const guideRes = await harness.callTool('get_benefit_guide', {
         query: 'Saks',
       });

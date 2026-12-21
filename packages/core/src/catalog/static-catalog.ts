@@ -26,6 +26,12 @@ export interface StaticPredefinedBenefit extends CatalogLifecycleMetadata<Catalo
   category: string;
   description: string;
   usageTips?: readonly string[];
+  /** Issuer-specific reset when the standard anniversary is only an estimate. */
+  cycleRuleLabel?: string;
+  /** A product change for new applicants can leave existing accounts on earlier terms. */
+  sunsetScope?: 'NEW_ACCOUNTS';
+  /** A balance can outlive the cycle in which it was issued. */
+  balanceExpiry?: 'MONTH_END_12_MONTHS_AFTER_EARNING';
   percentage: number;
   maxAmount: number;
   frequency: StaticBenefitFrequency;
@@ -81,7 +87,7 @@ export interface PublicStaticCard extends Omit<StaticPredefinedCard, 'benefits'>
   updatedAt: string;
 }
 
-export const STATIC_CATALOG_UPDATED_AT = '2026-12-15';
+export const STATIC_CATALOG_UPDATED_AT = '2026-12-21';
 
 const sapphireAnnualTravelTips = [
   'Pay for eligible travel with your Sapphire Reserve card. You can book directly or through Chase Travel.',
@@ -91,6 +97,47 @@ const sapphireSelectHotelTips = [
   'Book a participating hotel through Chase Travel and choose Pay Now at checkout.',
   'Prepay for at least two nights with your Sapphire Reserve card.',
 ] as const;
+
+const biltOfferTerms = 'https://www.bilt.com/terms/bilt-card-offer-terms';
+const biltHotelTips = [
+  'Use your Bilt card to book at least two nights through Bilt Travel and select the credit at checkout.',
+  'The merchant must process the booking before 11:59 p.m. Pacific on June 30 or December 31. Check your Bilt anniversary before booking in 2027.',
+] as const;
+const biltObsidianHotel = {
+  issuerSourceUrl: biltOfferTerms,
+  sunsetAfter: '2026-12-31',
+  sunsetScope: 'NEW_ACCOUNTS',
+  upcomingChanges: [{
+    effectiveOn: '2027-01-01',
+    summary: 'Obsidian switches to $100 annual Bilt Cash at the first Bilt anniversary on or after January 1, 2027. Eligible members can make a Legacy Election in the app before that anniversary to keep their hotel credits.',
+    sourceUrl: biltOfferTerms,
+  }],
+  usageTips: biltHotelTips,
+} as const;
+const biltPalladiumHotel = {
+  issuerSourceUrl: biltOfferTerms,
+  sunsetAfter: '2026-12-31',
+  sunsetScope: 'NEW_ACCOUNTS',
+  upcomingChanges: [{
+    effectiveOn: '2027-01-01',
+    summary: 'Palladium switches to $600 annual Bilt Cash at the first Bilt anniversary on or after January 1, 2027. Eligible members can make a Legacy Election in the app before that anniversary to keep their hotel credits.',
+    sourceUrl: biltOfferTerms,
+  }],
+  usageTips: biltHotelTips,
+} as const;
+const biltTransitionTips = [
+  'New accounts receive Bilt Cash at opening. Earlier accounts switch on their first Bilt anniversary on or after January 1, 2027, unless they made a Legacy Election.',
+  'Check the anniversary in Bilt. It uses the first day of the first billing cycle starting after opening. Unused hotel credit expires at the automatic switch.',
+] as const;
+const autographAirlineCredit = {
+  cycleRuleLabel: 'Annual, starting on the first of the month after fee assessment',
+  description: '$50 Annual Airline Statement Credit (first $50+ airline purchase, resets the month after fee assessment)',
+  usageTips: [
+    'Make one purchase of at least $50 coded as an airline or air carrier. Charter and private jet flights are excluded.',
+    'Available at opening. The next period starts on the first of the month after the annual fee is assessed, then every 12 months.',
+  ],
+  openDrift: 'Renewal uses the first day of the month after fee assessment. The wallet uses the opening anniversary until the assessment date is available.',
+} as const;
 
 export const predefinedCardsData = [
   {
@@ -266,13 +313,14 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:csp:complimentary-apple-tv-subscription-through-2026-12-31',
         parentCatalogKey: 'card:csp',
         description: 'Complimentary 1-Year Apple TV Subscription ($180 value; activate by 12/31/2026)',
+        usageTips: ['Activate through Chase by December 31, 2026. Your subscription runs at least 12 months from activation.'],
         category: 'Entertainment',
         maxAmount: 180,
         frequency: 'ONE_TIME',
         percentage: 0,
         sunsetAfter: '2026-12-31',
-        issuerSourceUrl: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred',
-        lastVerifiedAt: '2026-12-14',
+        issuerSourceUrl: 'https://www.chase.com/sapphire-cards/personal/preferred',
+        lastVerifiedAt: '2026-12-21',
       },
     ],
   },
@@ -340,6 +388,8 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:csr:250-select-chase-travel-hotel-credit-through-12-31-2026',
         sunsetAfter: '2026-12-31',
         parentCatalogKey: 'card:csr',
+        issuerSourceUrl: 'https://www.chase.com/personal/credit-cards/offerdetails/chasesapphire',
+        lastVerifiedAt: '2026-12-21',
         description: '$250 Select Chase Travel Hotel Credit (IHG/Montage/Pendry/Omni/Virgin/Minor/Pan Pacific, 2+ nights prepaid; through 12/31/2026)',
         usageTips: sapphireSelectHotelTips,
         category: 'Travel',
@@ -1323,7 +1373,16 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:marriott-boundless:50-semi-annual-airline-credit-jan-jun',
         parentCatalogKey: 'card:marriott-boundless',
-        description: '$50 Semi-Annual Airline Statement Credit ($250+ direct airline spend; Jan-Jun; through 6/30/2027)',
+        description: '$50 Semi-Annual Airline Statement Credit ($250+ direct airline spend, Jan-Jun, through 6/30/2027)',
+        lastVerifiedAt: '2026-12-21',
+        usageTips: ['For eligible existing cardholders as of January 7, 2026, one-time activation is required.'],
+        upcomingChanges: [{
+          effectiveOn: '2027-01-01',
+          sourceUrl: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless',
+          summary: 'Only new cardmembers who applied June 4–December 31, 2026 qualify for the final airline credit.',
+          description: '$50 Airline Statement Credit ($250+ direct airline spend, June 4–December 31, 2026 applicants only, through 6/30/2027)',
+          usageTips: ['Registration is automatic at card activation for June 4–December 31, 2026 applicants. Spend $250 directly with airlines in January–June 2027.'],
+        }],
         category: 'Travel',
         maxAmount: 50,
         frequency: 'YEARLY',
@@ -1336,7 +1395,12 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:marriott-boundless:50-semi-annual-airline-credit-jul-dec',
         parentCatalogKey: 'card:marriott-boundless',
-        description: '$50 Semi-Annual Airline Statement Credit ($250+ direct airline spend; Jul-Dec; through 12/31/2026)',
+        description: '$50 Airline Statement Credit ($250+ direct airline spend, eligible accounts through 12/31/2026)',
+        lastVerifiedAt: '2026-12-21',
+        usageTips: [
+          'Cardmembers by January 7, 2026 must activate once and spend $250 directly with airlines in July–December.',
+          'June 4–December 31, 2026 applicants enroll at activation. Their first $250 spend window starts June 4 and ends December 31.',
+        ],
         category: 'Travel',
         maxAmount: 50,
         frequency: 'YEARLY',
@@ -1995,6 +2059,8 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:iberia:1000-discount-voucher-after-30k-spend',
         parentCatalogKey: 'card:iberia',
+        issuerSourceUrl: 'https://creditcards.chase.com/avios/iberia',
+        lastVerifiedAt: '2026-12-21',
         description: '$1,000 Iberia Flight Discount Voucher for 2 Tickets (after $30,000 calendar-year spend)',
         category: 'Travel',
         maxAmount: 1000,
@@ -2925,7 +2991,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-obsidian',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-15',
+    lastVerifiedAt: '2026-12-21',
     name: 'Bilt Obsidian Card',
     issuer: 'Bilt',
     annualFee: 95,
@@ -2935,8 +3001,11 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:bilt-obsidian:100-annual-bilt-cash-credit:anniversary',
         parentCatalogKey: 'card:bilt-obsidian',
         effectiveFrom: '2027-01-01',
-        openDrift: 'Effective 2027-01-01 new Bilt Obsidian accounts start on the consolidated $100 Annual Bilt Cash Credit (card anniversary). Accounts opened before 2027-01-01 transition automatically on their first 2027 card anniversary unless opted out in-app ("Legacy Election") to retain the two $50 semi-annual hotel credits and 4% Flexible Bilt Cash.',
-        description: '$100 Annual Bilt Cash Credit (rolling 12-month expiry; issued on card anniversary)',
+        issuerSourceUrl: biltOfferTerms,
+        balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
+        usageTips: biltTransitionTips,
+        openDrift: 'Existing Obsidian accounts need a billing-cycle anniversary and Legacy Election status to determine whether the new credit applies.',
+        description: '$100 Annual Bilt Cash Credit (at opening or Bilt anniversary, excludes Legacy Election)',
         category: 'Bonus',
         maxAmount: 100,
         frequency: 'YEARLY',
@@ -2946,14 +3015,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-obsidian:50-semi-annual-bilt-travel-hotel-credit-jan-jun',
         parentCatalogKey: 'card:bilt-obsidian',
-        sunsetAfter: '2026-12-31',
-        upcomingChanges: [
-          {
-            effectiveOn: '2027-01-01',
-            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            sourceUrl: 'https://www.bilt.com/card',
-          },
-        ],
+        ...biltObsidianHotel,
         description: '$50 Semi-Annual Bilt Travel Hotel Credit (Jan-Jun; 2-night minimum stay)',
         category: 'Travel',
         maxAmount: 50,
@@ -2966,14 +3028,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-obsidian:50-semi-annual-bilt-travel-hotel-credit-jul-dec',
         parentCatalogKey: 'card:bilt-obsidian',
-        sunsetAfter: '2026-12-31',
-        upcomingChanges: [
-          {
-            effectiveOn: '2027-01-01',
-            summary: 'Separate semi-annual $50 hotel credits transition on first 2027 card anniversary into a single $100 Annual Bilt Cash Credit (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            sourceUrl: 'https://www.bilt.com/card',
-          },
-        ],
+        ...biltObsidianHotel,
         description: '$50 Semi-Annual Bilt Travel Hotel Credit (Jul-Dec; 2-night minimum stay)',
         category: 'Travel',
         maxAmount: 50,
@@ -2988,7 +3043,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:bilt-palladium',
     issuerSourceUrl: 'https://www.bilt.com/card',
-    lastVerifiedAt: '2026-12-15',
+    lastVerifiedAt: '2026-12-21',
     name: 'Bilt Palladium Card',
     issuer: 'Bilt',
     annualFee: 495,
@@ -2999,8 +3054,11 @@ export const predefinedCardsData = [
         replacesCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
         parentCatalogKey: 'card:bilt-palladium',
         effectiveFrom: '2027-01-01',
-        openDrift: 'Effective 2027-01-01 new Bilt Palladium accounts start on the consolidated $600 Annual Bilt Cash Credit (card anniversary). Accounts opened before 2027-01-01 transition automatically on their first 2027 card anniversary unless opted out in-app ("Legacy Election"); existing DB rows on benefit:bilt-palladium:200-annual-bilt-cash-credit require a reviewed migrate:global-benefits dry run for CALENDAR_FIXED -> CARD_ANNIVERSARY.',
-        description: '$600 Annual Bilt Cash Credit (rolling 12-month expiry; issued on card anniversary)',
+        issuerSourceUrl: biltOfferTerms,
+        balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
+        usageTips: biltTransitionTips,
+        openDrift: 'Existing Palladium accounts need a billing-cycle anniversary and Legacy Election status to determine whether the new credit applies.',
+        description: '$600 Annual Bilt Cash Credit (at opening or Bilt anniversary, excludes Legacy Election)',
         category: 'Bonus',
         maxAmount: 600,
         frequency: 'YEARLY',
@@ -3010,14 +3068,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-palladium:200-semi-annual-bilt-travel-hotel-credit-jan-jun',
         parentCatalogKey: 'card:bilt-palladium',
-        sunsetAfter: '2026-12-31',
-        upcomingChanges: [
-          {
-            effectiveOn: '2027-01-01',
-            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            sourceUrl: 'https://www.bilt.com/card',
-          },
-        ],
+        ...biltPalladiumHotel,
         description: '$200 Semi-Annual Bilt Travel Hotel Credit (Jan-Jun; 2-night minimum stay)',
         category: 'Travel',
         maxAmount: 200,
@@ -3030,14 +3081,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-palladium:200-semi-annual-bilt-travel-hotel-credit-jul-dec',
         parentCatalogKey: 'card:bilt-palladium',
-        sunsetAfter: '2026-12-31',
-        upcomingChanges: [
-          {
-            effectiveOn: '2027-01-01',
-            summary: 'Semi-annual $200 hotel credits consolidate with $200 Bilt Cash into a single $600 Annual Bilt Cash Credit on first 2027 card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            sourceUrl: 'https://www.bilt.com/card',
-          },
-        ],
+        ...biltPalladiumHotel,
         description: '$200 Semi-Annual Bilt Travel Hotel Credit (Jul-Dec; 2-night minimum stay)',
         category: 'Travel',
         maxAmount: 200,
@@ -3050,16 +3094,20 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
         parentCatalogKey: 'card:bilt-palladium',
+        issuerSourceUrl: biltOfferTerms,
         sunsetAfter: '2026-12-31',
-        openDrift: 'As of 2026-10-27 Bilt Cash uses rolling 12-month expiration instead of Dec 31 expiry, and transitions to anniversary-year issuance in 2027 ($600 consolidated with hotel credits). Switching CALENDAR_FIXED to CARD_ANNIVERSARY requires a reviewed cycle migration.',
+        sunsetScope: 'NEW_ACCOUNTS',
+        balanceExpiry: 'MONTH_END_12_MONTHS_AFTER_EARNING',
+        openDrift: 'The $200 is issued at opening and on Bilt anniversaries for legacy accounts. The stored calendar cycle needs a reviewed migration. Each balance expires at month-end 12 months after earning.',
         upcomingChanges: [
           {
             effectiveOn: '2027-01-01',
-            summary: 'Combines with $400 hotel credits into a single $600 Annual Bilt Cash Credit issued on card anniversary (in-app opt-out available before first 2027 anniversary; accounts opened on/after 2027-01-01 start on consolidated Bilt Cash).',
-            sourceUrl: 'https://www.bilt.com/card',
+            summary: 'The $200 Bilt Cash and $400 in hotel credits become $600 in annual Bilt Cash at the first Bilt anniversary on or after January 1, 2027 unless you make a Legacy Election before that anniversary.',
+            sourceUrl: biltOfferTerms,
           },
         ],
-        description: '$200 Annual Bilt Cash Credit (rolling 12-month expiry; consolidating to $600 on 2027 anniversary)',
+        usageTips: ['Palladium issues $200 at opening and each Bilt anniversary under the original terms. Check your Bilt app for each balance expiration date.'],
+        description: '$200 Annual Bilt Cash Credit (expires at month-end 12 months after earning)',
         category: 'Bonus',
         maxAmount: 200,
         frequency: 'YEARLY',
@@ -3413,7 +3461,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:wf-autograph-journey',
     issuerSourceUrl: 'https://creditcards.wellsfargo.com/cards/autograph-journey-visa-credit-card/',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-21',
     name: 'Wells Fargo Autograph Journey℠ Card',
     issuer: 'Wells Fargo',
     annualFee: 95,
@@ -3422,7 +3470,7 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:wf-autograph-journey:50-annual-airline-statement-credit',
         parentCatalogKey: 'card:wf-autograph-journey',
-        description: '$50 Annual Airline Statement Credit ($50+ direct airline purchase; card anniversary year)',
+        ...autographAirlineCredit,
         category: 'Travel',
         maxAmount: 50,
         frequency: 'YEARLY',
@@ -3946,8 +3994,8 @@ export const predefinedCardsData = [
   // Tier 1 non-Amex additions (16 cards)
   {
     catalogKey: 'card:wf-premier-autograph',
-    issuerSourceUrl: 'https://www.wellsfargo.com/premier/',
-    lastVerifiedAt: '2026-12-15',
+    issuerSourceUrl: 'https://creditcards.wellsfargo.com/premier-autograph-visa-infinite-credit-card/',
+    lastVerifiedAt: '2026-12-21',
     name: 'Wells Fargo Premier Autograph',
     issuer: 'Wells Fargo',
     annualFee: 95,
@@ -3956,12 +4004,25 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:wf-premier-autograph:50-annual-airline-statement-credit',
         parentCatalogKey: 'card:wf-premier-autograph',
-        description: '$50 Annual Airline Statement Credit ($50+ direct airline purchase; card anniversary year)',
+        ...autographAirlineCredit,
         category: 'Travel',
         maxAmount: 50,
         frequency: 'YEARLY',
         percentage: 0,
         cycleAlignment: 'CARD_ANNIVERSARY',
+      },
+      {
+        catalogKey: 'benefit:wf-premier-autograph:120-trusted-traveler-credit',
+        parentCatalogKey: 'card:wf-premier-autograph',
+        issuerSourceUrl: 'https://www.wellsfargo.com/credit-cards/documents/premier-autograph-visa-infinite-benefits/',
+        lastVerifiedAt: '2026-12-21',
+        description: 'Up to $120 Trusted Traveler Credit (first eligible application or renewal, including Global Entry or TSA PreCheck, every 4 years)',
+        category: 'Travel',
+        maxAmount: 120,
+        frequency: 'YEARLY',
+        percentage: 0,
+        cycleAlignment: 'CARD_ANNIVERSARY',
+        fixedCycleDurationMonths: 48,
       },
     ],
   },
@@ -4211,8 +4272,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:aaa-daily-advantage',
-    issuerSourceUrl: 'https://finance.aaa.com/credit-card',
-    lastVerifiedAt: '2026-12-15',
+    issuerSourceUrl: 'https://finance.aaa.com/credit-cards',
+    lastVerifiedAt: '2026-12-21',
     name: 'AAA Daily Advantage Visa Signature Credit Card',
     issuer: 'AAA',
     annualFee: 0,
@@ -4241,8 +4302,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:sofi-unlimited-2',
-    issuerSourceUrl: 'https://www.sofi.com/card/',
-    lastVerifiedAt: '2026-12-15',
+    issuerSourceUrl: 'https://www.sofi.com/card/terms?cardType=c',
+    lastVerifiedAt: '2026-12-21',
     name: 'SoFi Unlimited 2% Credit Card',
     issuer: 'SoFi',
     annualFee: 0,
@@ -4664,7 +4725,7 @@ export const CATALOG_TRANSITION_MAP = [
     oldCatalogKey: 'benefit:bilt-palladium:200-annual-bilt-cash-credit',
     newCatalogKey: 'benefit:bilt-palladium:600-annual-bilt-cash-credit:anniversary',
     cardCatalogKey: 'card:bilt-palladium',
-    reason: 'Consolidated $200 CALENDAR_FIXED Bilt Cash and $400 semi-annual hotel credits into $600 CARD_ANNIVERSARY Bilt Cash effective 2027-01-01',
+    reason: 'New Palladium accounts receive $600 Bilt Cash from 2027-01-01. Earlier accounts switch on their first Bilt anniversary from that date unless they elect legacy benefits.',
   },
 ] as const satisfies readonly CatalogTransitionEntry[];
 
@@ -5202,9 +5263,10 @@ Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit.
 
 ## Bilt Cash Note
 
-- For **Bilt Palladium** ($200 Bilt Cash, consolidating with $400 hotel credits into **$600 Annual Bilt Cash** on 2027 card anniversaries) and **Bilt Obsidian** (transitioning to **$100 Annual Bilt Cash** in 2027): effective **October 27, 2026**, Bilt Cash expires on a **rolling 12-month** basis (end of month 12 months after earning) rather than December 31.
-- **2027 Opt-Out ("Legacy Election"):** Cardholders who opened their Bilt card before **January 1, 2027** transition automatically on their first 2027 card anniversary unless they opt out in the Bilt app (*Wallet → Your card rewards → Bonus rewards → Manage Card → Choose your rewards → Flexible Bilt Cash*) before that anniversary to retain 4% Flexible Bilt Cash and legacy semi-annual hotel credits. Once an anniversary passes without opting out, the switch is permanent.
-- **Bilt Travel Portal Redemption Cap:** Monthly Bilt Cash hotel redemptions run through **December 31, 2026**; starting **January 1, 2027**, Bilt Cash hotel portal redemptions are limited to **2 per calendar year**.
+- **Bilt Cash** expires at 11:59 p.m. Pacific on the last day of the month 12 months after earning. The earliest expiring balance is used first.
+- From **January 1, 2027**, new Palladium and Obsidian accounts earn $600 and $100 in annual Bilt Cash respectively. Existing accounts switch on their first Bilt anniversary on or after that date. This is the anniversary of the first day of the first billing cycle starting after opening.
+- **Legacy Election** lets Flexible Bilt Cash members keep their current rewards and hotel credits by opting in through the Bilt app before that anniversary. At an automatic switch, any remaining hotel credit expires.
+- Monthly Bilt Cash hotel redemptions run through **December 31, 2026**. Starting **January 1, 2027**, Bilt Cash hotel redemptions are limited to **2 per calendar year**.
 
 ## Timing & Hygiene
 
@@ -5212,14 +5274,14 @@ Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit.
 - Track calendar-year vs. card-anniversary resets carefully`,
       tips: [
         'Credits usually post within 1-2 billing cycles, not immediately',
-        'Bilt Cash now expires on a rolling 12-month basis (effective Oct 27, 2026)',
+        'Bilt Cash expires at month-end 12 months after earning',
         'Check whether enrollment is required before spending',
         'Keep receipts until the statement credit appears'
       ],
       upcomingChanges: [
         {
           effectiveOn: '2027-01-01',
-          summary: 'Bilt Palladium and Obsidian move to consolidated anniversary Bilt Cash ($600 / $100) and Bilt Travel Portal hotel redemptions are capped at 2 per calendar year.',
+          summary: 'New Palladium and Obsidian accounts receive $600 or $100 in Bilt Cash. Earlier accounts switch at their Bilt anniversary unless they make a Legacy Election. Bilt Cash hotel redemptions are capped at 2 per calendar year.',
           content: `## How Statement Credits Work
 
 Statement credits are automatic reimbursements or account bonuses that offset eligible spend or fees:
@@ -5234,9 +5296,10 @@ Chase Sapphire Reserve and Sapphire Reserve for Business both offer this credit.
 
 ## Bilt Cash Note
 
-- **Consolidated Anniversary Bilt Cash (Effective Jan 1, 2027):** **Bilt Palladium** issues **$600 Annual Bilt Cash** and **Bilt Obsidian** issues **$100 Annual Bilt Cash** on card anniversary. Bilt Cash expires on a **rolling 12-month** basis (end of month 12 months after earning, FIFO redemption; effective Oct 27, 2026).
-- **Pre-2027 Accounts ("Legacy Election" Opt-Out):** Cardholders who opened their Bilt card before **January 1, 2027** transition automatically on their first 2027 card anniversary unless they opt out in the Bilt app (*Wallet → Your card rewards → Bonus rewards → Manage Card → Choose your rewards → Flexible Bilt Cash*) before that anniversary to retain 4% Flexible Bilt Cash and legacy semi-annual hotel credits. Once an anniversary passes without opting out, the switch is permanent.
-- **Bilt Travel Portal Redemption Cap:** Bilt Cash hotel redemptions in the Bilt Travel Portal are limited to **2 per calendar year** (up to $200 per redemption for Palladium, $100 for Gold/Platinum, $50 for Blue/Silver; 2-night minimum stay).
+- **Consolidated Anniversary Bilt Cash (Effective Jan 1, 2027):** **Bilt Palladium** issues **$600 Annual Bilt Cash** and **Bilt Obsidian** issues **$100 Annual Bilt Cash** at opening for new accounts and on subsequent Bilt anniversaries. Bilt Cash expires at the end of the month 12 months after earning. The earliest expiring balance is used first.
+- **Pre-2027 accounts** keep $50 (Obsidian) or $200 (Palladium) each half-year for eligible hotel bookings until their first Bilt anniversary on or after January 1, 2027. The anniversary uses the first day of the first billing cycle starting after account opening. Unused hotel credit expires at the automatic switch.
+- **Legacy Election** lets Flexible Bilt Cash members keep those hotel credits and the old rewards structure by electing in the app before that anniversary. Palladium keeps $200 in annual Bilt Cash. If you switch later, the change is permanent.
+- **Bilt Travel Portal Redemption Cap:** Bilt Cash hotel redemptions in the Bilt Travel Portal are limited to **2 per calendar year** with a two-night minimum. Palladium on the new structure gets up to $200 per redemption. Other accounts, including legacy Palladium, use status limits of $100 for Gold/Platinum or $50 for Blue/Silver.
 
 ## Timing & Hygiene
 
@@ -5661,7 +5724,7 @@ Effective **October 1, 2026**, American Express replaced **FedEx** with **UPS.co
    - **Citi AA Platinum Select (eff. 1/24/2027):** 50% off annual FOX One subscription.`,
       tips: [
         'Bill streaming services directly on the provider website — avoid Apple/Google App Store billing',
-        'CSR Apple TV & Apple Music ($27/mo) must be activated by 6/22/2027; CSP 1-yr Apple TV ends 12/31/2026',
+        'CSR Apple TV & Apple Music ($27/mo) must be activated by 6/22/2027. Activate CSP Apple TV by 12/31/2026 for at least 12 months',
         'Enroll Amex Platinum Digital Entertainment and Blue Cash Disney Streaming before charging'
       ]
     },
@@ -5835,19 +5898,19 @@ Effective **December 15, 2025**, U.S. Bank **removed dining and direct travel pu
     {
       title: 'How to Use Wells Fargo Travel & One Key+ Credits',
       slug: 'wells-fargo-travel-credits',
-      description: 'Use Wells Fargo Autograph Journey $50 airline credit and One Key+ $100 anniversary OneKeyCash',
+      description: 'Use the $50 airline credit on Autograph Journey or Premier Autograph and the $100 One Key+ anniversary bonus',
       category: 'Travel',
-      content: `## Wells Fargo Autograph Journey ($50 Annual Airline Credit)
+      content: `## Wells Fargo Autograph Journey and Premier Autograph ($50 Annual Airline Credit)
 
-- **Trigger:** Make a single **$50+ direct airline purchase** (airfare, baggage, seat upgrade, or fees booked directly with an airline) each **card anniversary year**.
-- **Note:** Bookings through third-party OTAs do not qualify; the $50 statement credit posts automatically.
+- ${autographAirlineCredit.usageTips[0]}
+- ${autographAirlineCredit.usageTips[1]} A fee assessed on November 10 means a December 1 reset. Allow up to 60 days for the credit.
 
 ## One Key+ ($100 Annual OneKeyCash Anniversary Bonus)
 
 - **Trigger:** Deposits **$100 in OneKeyCash** into your linked One Key account each **card anniversary** (regardless of spend).
 - **Where to Spend:** Redeem across **Expedia, Hotels.com, and Vrbo** on eligible stays, flights, or packages.`,
       tips: [
-        'Autograph Journey requires a $50+ purchase booked directly with an airline each anniversary year',
+        autographAirlineCredit.usageTips[0],
         'One Key+ deposits $100 OneKeyCash on card anniversary for Expedia, Hotels.com, or Vrbo',
         'Check your One Key account after renewal to confirm the $100 deposit posted'
       ]

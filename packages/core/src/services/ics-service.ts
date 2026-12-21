@@ -59,7 +59,8 @@ export async function exportExpiringIcs(
 
   const items: ExpiringCreditIcsItem[] = summary.benefitStatuses.map((item) => {
     const way = item.usageWaySlug ? catalog.getUsageWayBySlug(item.usageWaySlug) : undefined;
-    const tips = way?.tips.filter(Boolean).slice(0, 2) ?? [];
+    const benefit = item.benefitCatalogKey ? catalog.getBenefitByKey(item.benefitCatalogKey)?.benefit : undefined;
+    const tips = (benefit?.usageTips ?? way?.tips)?.filter(Boolean).slice(0, 2) ?? [];
     const triggerInstructions =
       tips.length > 0 ? tips.join('. ').replace(/\.\.+/g, '.') : (way?.description ?? null);
 

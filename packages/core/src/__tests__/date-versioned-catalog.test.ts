@@ -3,6 +3,10 @@
 // Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
 
 import {
+  addCards,
+  exportExpiringIcs,
+  getWalletSummary,
+  InMemoryLedgerRepository,
   assertCatalogLifecycle,
   auditCatalogFreshness,
   benefitUsageWays,
@@ -64,18 +68,18 @@ const annualCreditValue = (catalog: ResolvedCatalog, cardKey: string) => card(ca
   .reduce((sum, b) => sum + calculateAnnualBenefitValue(b.maxAmount, b.frequency, b.fixedCycleDurationMonths) * (b.occurrencesInCycle ?? 1), 0);
 const freshness = (asOf: string) => auditCatalogFreshness(resolveCatalogForDate(asOf).cards, getPublicStaticCards(asOf), { today: asOf });
 
-describe('resolveCatalogForDate on 2026-12-15 (exact 2026 catalog)', () => {
-  const catalog = resolveCatalogForDate('2026-12-15');
+describe('resolveCatalogForDate on 2026-12-21 (exact 2026 catalog)', () => {
+  const catalog = resolveCatalogForDate('2026-12-21');
 
-  it('projects 120 cards and 380 benefits at catalog version 2026-12-15 with every 2026 transition intact', () => {
+  it('projects 120 cards and 381 benefits at catalog version 2026-12-21 with every 2026 transition intact', () => {
     expect(catalog.version).toBe(STATIC_CATALOG_UPDATED_AT);
     expect(catalog.cards).toHaveLength(120);
-    expect(benefitCount(catalog)).toBe(380);
+    expect(benefitCount(catalog)).toBe(381);
     expect(catalog.retiredBenefits).toHaveLength(retiredBenefitsData.length);
     expect(catalog.transitions).toHaveLength(CATALOG_TRANSITION_MAP.length - 1);
     expect(transitionPairs(catalog)).not.toContain(PALLADIUM_TRANSITION);
     expect(validateStaticCatalog(catalog.cards)).toEqual({
-      cards: 120, benefits: 380, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
+      cards: 120, benefits: 381, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
     });
     expect(() => validateRetiredBenefitsAndTransitions(catalog.cards, catalog.retiredBenefits, catalog.transitions)).not.toThrow();
   });
@@ -110,18 +114,63 @@ describe('resolveCatalogForDate on 2026-12-15 (exact 2026 catalog)', () => {
   });
 
   it('reports zero freshness errors while warning about the Dec 31 sunsets and Jan 1 / Jan 24 changes', () => {
-    const report = freshness('2026-12-15');
+    const report = freshness('2026-12-21');
     expect(report.counts.error).toBe(0);
     const codes = report.findings.map((f) => `${f.code}:${f.benefitCatalogKey ?? f.cardCatalogKey}`);
     expect(codes).toEqual(expect.arrayContaining([
-      ...[...WAVE_A, ...BILT_2026].map((key) => `sunset-soon:${key}`),
+      ...BILT_2026.map((key) => `scheduled-change-soon:${key}`),
+      ...WAVE_A.map((key) => `sunset-soon:${key}`),
       `scheduled-change-soon:${SRB_EDIT}`,
       'scheduled-change-soon:card:citi-aadvantage-platinum-select',
     ]));
   });
 
+  it('keeps both Bilt hotel deadlines without expiring the cash balance or promising a universal end', async () => {
+    const rescue = buildYearEndRescue(getPublicStaticCards('2026-12-31'), 2026);
+    const hotels = rescue.credits.filter((credit) => BILT_2026.includes(credit.key));
+    expect(hotels.map((credit) => credit.key).sort()).toEqual([BILT_2026[1], BILT_2026[3]]);
+    for (const hotel of hotels) {
+      expect(hotel.endsForGood).toBe(false);
+      expect(hotel.triggerInstructions).toContain('11:59 p.m. Pacific');
+      expect(hotel.changeNote).toContain('Bilt anniversary');
+    }
+    expect(freshness('2026-12-21').findings.filter((f) =>
+      f.code === 'sunset-soon' && f.benefitCatalogKey && BILT_2026.includes(f.benefitCatalogKey))).toEqual([]);
+
+    const now = new Date('2026-12-21T12:00:00Z');
+    const index = getDefaultCatalogIndex('2026-12-21');
+    const repo = new InMemoryLedgerRepository({ catalog: index, now: () => now });
+    await addCards(repo, index, { cards: [{ cardCatalogKey: 'card:bilt-palladium', openedDate: '2026-03-12' }], now });
+    const summary = await getWalletSummary(repo, index, { now });
+    expect(summary.benefitStatuses.some((b) => b.benefitCatalogKey === BILT_2026[4])).toBe(true);
+    expect(summary.expiringQueue.map((b) => b.description)).toEqual([expect.stringContaining('Hotel Credit')]);
+    expect(summary.expiringQueue[0].sunsetAfter).toBeUndefined();
+    const { ics, eventCount } = await exportExpiringIcs(repo, index, { now });
+    expect(eventCount).toBe(1);
+    expect(ics).toContain('Hotel Credit');
+    expect(ics).not.toContain('$200 Annual Bilt Cash');
+  });
+
+  it('limits the final Boundless period to the eligible application window', () => {
+    const key = 'benefit:marriott-boundless:50-semi-annual-airline-credit-jan-jun';
+    expect(benefit(catalog, WAVE_A[3])?.usageTips?.join(' ')).toContain('starts June 4');
+    expect(benefit(resolveCatalogForDate('2027-01-01'), key)?.description).toContain('June 4–December 31, 2026 applicants only');
+    expect(benefit(resolveCatalogForDate('2027-06-30'), key)?.maxAmount).toBe(50);
+    expect(benefit(resolveCatalogForDate('2027-07-01'), key)).toBeUndefined();
+  });
+
+  it('includes the Premier Autograph four-year fee credit separately from the first airline purchase', () => {
+    expect(benefit(catalog, 'benefit:wf-premier-autograph:120-trusted-traveler-credit'))
+      .toMatchObject({ maxAmount: 120, fixedCycleDurationMonths: 48, cycleAlignment: 'CARD_ANNIVERSARY' });
+    expect(annualCreditValue(catalog, 'card:wf-premier-autograph')).toBe(80);
+    for (const key of ['card:wf-premier-autograph', 'card:wf-autograph-journey']) {
+      const airline = card(catalog, key).benefits.find((b) => b.maxAmount === 50);
+      expect(airline?.usageTips?.join(' ')).toContain('first of the month after the annual fee');
+    }
+  });
+
   it('feeds Year-End Rescue the 2026 Wave A credits and the Jan 1 change note', () => {
-    const rescue = buildYearEndRescue(getPublicStaticCards('2026-12-15'), 2026);
+    const rescue = buildYearEndRescue(getPublicStaticCards('2026-12-21'), 2026);
     expect(rescue.credits.find((credit) => credit.key === WAVE_A[1]))
       .toEqual(expect.objectContaining({ endsForGood: true, window: 'calendar-year', amount: 250 }));
     expect(rescue.credits.find((credit) => credit.key === SRB_EDIT)?.changeNote).toContain('$1,000');
@@ -131,15 +180,15 @@ describe('resolveCatalogForDate on 2026-12-15 (exact 2026 catalog)', () => {
 describe('resolveCatalogForDate on 2027-01-01 (automatic Wave A/B flip)', () => {
   const catalog = resolveCatalogForDate('2027-01-01');
 
-  it('projects 120 cards and 373 benefits at version 2027-01-01 with 9 new retirement records and the Palladium transition', () => {
+  it('projects 120 cards and 374 benefits at version 2027-01-01 with 9 new retirement records and the Palladium transition', () => {
     expect(catalog.version).toBe('2027-01-01');
     expect(catalog.cards).toHaveLength(120);
-    expect(benefitCount(catalog)).toBe(373);
+    expect(benefitCount(catalog)).toBe(374);
     expect(catalog.retiredBenefits).toHaveLength(retiredBenefitsData.length + 9);
     expect(transitionPairs(catalog)).toContain(PALLADIUM_TRANSITION);
     expect(catalog.transitions).toHaveLength(CATALOG_TRANSITION_MAP.length);
     expect(validateStaticCatalog(catalog.cards)).toEqual({
-      cards: 120, benefits: 373, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
+      cards: 120, benefits: 374, amexCards: 25, amexBenefits: 123, amexWritableBenefits: 92,
     });
     expect(() => validateRetiredBenefitsAndTransitions(catalog.cards, catalog.retiredBenefits, catalog.transitions)).not.toThrow();
   });
@@ -183,7 +232,7 @@ describe('resolveCatalogForDate on 2027-01-01 (automatic Wave A/B flip)', () => 
       'benefit:bilt-palladium:priority-pass-select-membership',
     ]);
     expect(benefit(catalog, BILT_2027[1])).toMatchObject({ maxAmount: 600, cycleAlignment: 'CARD_ANNIVERSARY', effectiveFrom: '2027-01-01' });
-    const before = resolveCatalogForDate('2026-12-15');
+    const before = resolveCatalogForDate('2026-12-21');
     expect(annualCreditValue(before, 'card:bilt-palladium')).toBe(600);
     expect(annualCreditValue(catalog, 'card:bilt-palladium')).toBe(600);
     expect(annualCreditValue(before, 'card:bilt-obsidian')).toBe(100);
@@ -203,7 +252,7 @@ describe('resolveCatalogForDate on 2027-01-01 (automatic Wave A/B flip)', () => 
   it('reports zero expired-offer / scheduled-change-due errors and keeps Wave C staged', () => {
     const report = freshness('2027-01-01');
     expect(report.counts.error).toBe(0);
-    expect(report.benefits).toBe(373);
+    expect(report.benefits).toBe(374);
     expect(report.findings.filter((f) => f.code === 'scheduled-change-soon' && f.date === '2027-01-24')).toHaveLength(3);
     expect(card(catalog, 'card:citi-aadvantage-platinum-select')).toMatchObject({ annualFee: 99 });
   });
@@ -217,7 +266,7 @@ describe('resolveCatalogForDate on 2027-01-24 and later', () => {
 
     const catalog = resolveCatalogForDate('2027-01-24');
     expect(catalog.version).toBe('2027-01-24');
-    expect(benefitCount(catalog)).toBe(373);
+    expect(benefitCount(catalog)).toBe(374);
     for (const key of ['card:citi-aadvantage-platinum-select', 'card:citi-aadvantage-business']) {
       expect(card(catalog, key)).toMatchObject({ annualFee: 150 });
       expect(card(catalog, key).upcomingChanges).toBeUndefined();
@@ -232,7 +281,7 @@ describe('resolveCatalogForDate on 2027-01-24 and later', () => {
 
   it('retires the HSBC Elite 2027-01-31 sunsets on 2027-02-01 with zero freshness errors', () => {
     const catalog = resolveCatalogForDate('2027-02-01');
-    expect(benefitCount(catalog)).toBe(371);
+    expect(benefitCount(catalog)).toBe(372);
     expect(retired(catalog, 'benefit:hsbc-elite:10-monthly-instacart-credit-second-order')).toMatchObject({ retiredAt: '2027-02-01' });
     expect(freshness('2027-02-01').counts.error).toBe(0);
   });
@@ -250,16 +299,16 @@ describe('resolveCatalogForDate on 2027-01-24 and later', () => {
 
 describe('date-keyed catalog consumers', () => {
   it('caches getDefaultCatalogIndex per day and versions catalog.json snapshots by projection', () => {
-    expect(getDefaultCatalogIndex('2026-12-15')).toBe(getDefaultCatalogIndex('2026-12-15'));
-    expect(getDefaultCatalogIndex('2026-12-15').version).toBe('2026-12-15');
+    expect(getDefaultCatalogIndex('2026-12-21')).toBe(getDefaultCatalogIndex('2026-12-21'));
+    expect(getDefaultCatalogIndex('2026-12-21').version).toBe('2026-12-21');
     expect(getDefaultCatalogIndex('2027-01-01').version).toBe('2027-01-01');
     expect(getDefaultCatalogIndex('2027-01-01').getBenefitByKey(WAVE_A[1], { includeRetired: true })?.benefit)
       .toMatchObject({ retiredAt: '2027-01-01' });
 
-    const december = buildCatalogSnapshotJson({ asOf: '2026-12-15' });
+    const december = buildCatalogSnapshotJson({ asOf: '2026-12-21' });
     const january = buildCatalogSnapshotJson({ asOf: '2027-01-01' });
-    expect([december.catalogVersion, december.generatedAt, december.counts.benefits]).toEqual(['2026-12-15', '2026-12-15T00:00:00.000Z', 380]);
-    expect([january.catalogVersion, january.generatedAt, january.counts.benefits]).toEqual(['2027-01-01', '2027-01-01T00:00:00.000Z', 373]);
+    expect([december.catalogVersion, december.generatedAt, december.counts.benefits]).toEqual(['2026-12-21', '2026-12-21T00:00:00.000Z', 381]);
+    expect([january.catalogVersion, january.generatedAt, january.counts.benefits]).toEqual(['2027-01-01', '2027-01-01T00:00:00.000Z', 374]);
     expect(getPublicStaticCards('2027-01-01')[0].updatedAt).toBe('2027-01-01');
   });
 });

@@ -139,8 +139,9 @@ export function daysUntil(now: Date, isoDay: string): number {
 /** The Dec-31-closing window a definition has, if any. */
 export function yearEndWindow(benefit: Pick<
   PublicStaticBenefit,
-  'frequency' | 'cycleAlignment' | 'fixedCycleStartMonth' | 'fixedCycleDurationMonths'
+  'frequency' | 'cycleAlignment' | 'fixedCycleStartMonth' | 'fixedCycleDurationMonths' | 'balanceExpiry'
 >): RescueWindow | null {
+  if (benefit.balanceExpiry) return null;
   const fixed = benefit.cycleAlignment === 'CALENDAR_FIXED'
     && benefit.fixedCycleStartMonth !== undefined
     && benefit.fixedCycleDurationMonths !== undefined
@@ -205,9 +206,8 @@ export function buildYearEndRescue(
       const window = yearEndWindow(benefit);
       if (!window) continue;
       const change = benefit.upcomingChanges?.find((candidate) => candidate.effectiveOn === nextYear);
-      const triggerInstructions = benefit.usageWay
-        ? (guideInstructionsBySlug.get(benefit.usageWay.slug) ?? null)
-        : null;
+      const triggerInstructions = benefit.usageTips?.join(' ') ??
+        (benefit.usageWay ? guideInstructionsBySlug.get(benefit.usageWay.slug) ?? null : null);
       credits.push({
         key: benefit.catalogKey,
         cardCatalogKey: card.catalogKey,
@@ -218,7 +218,7 @@ export function buildYearEndRescue(
         category: benefit.category,
         amount: Math.round(benefit.maxAmount * (benefit.occurrencesInCycle ?? 1) * 100) / 100,
         window,
-        endsForGood: benefit.sunsetAfter === lastDay,
+        endsForGood: benefit.sunsetAfter === lastDay && benefit.sunsetScope !== 'NEW_ACCOUNTS',
         changeNote: change ? change.summary : null,
         usageGuide: benefit.usageWay,
         triggerInstructions,

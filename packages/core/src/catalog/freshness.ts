@@ -108,7 +108,7 @@ export function auditCatalogFreshness(
         message: `Ended ${metadata.sunsetAfter}; still in the Catalog.`,
         action: 'Remove the definition from static-catalog.ts so the guarded sync retires it (linked history is preserved).',
       });
-    } else if (metadata.sunsetAfter && daysBetween(today, metadata.sunsetAfter) <= horizonDays) {
+    } else if (metadata.sunsetAfter && benefit?.sunsetScope !== 'NEW_ACCOUNTS' && daysBetween(today, metadata.sunsetAfter) <= horizonDays) {
       findings.push({
         ...base,
         severity: 'warning',

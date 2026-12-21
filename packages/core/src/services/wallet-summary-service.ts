@@ -302,7 +302,7 @@ export async function getWalletSummary(
         category = lookup.benefit.category;
         frequency = lookup.benefit.frequency;
         maxAmount = Math.max(0, lookup.benefit.maxAmount ?? 0);
-        sunsetAfter = lookup.benefit.sunsetAfter;
+        sunsetAfter = lookup.benefit.sunsetScope === 'NEW_ACCOUNTS' ? undefined : lookup.benefit.sunsetAfter;
         effectiveFrom = lookup.benefit.effectiveFrom;
         upcomingChanges = lookup.benefit.upcomingChanges;
         usageWaySlug = lookup.usageWay?.slug ?? lookup.usageWaySlug;
@@ -546,12 +546,16 @@ export async function getWalletSummary(
     };
   });
 
+  // A rolling balance survives the issuance cycle. It needs an earning date for a deadline.
+  const hasCycleDeadline = (item: WalletSummaryBenefitStatus) =>
+    !item.benefitCatalogKey || !catalog.getBenefitByKey(item.benefitCatalogKey)?.benefit.balanceExpiry;
   const expiringHorizon = input.expiringWithinDays ?? 30;
   const expiringQueue: WalletSummaryExpiringItem[] = activeItems
     .filter((item) => {
       const ownerCard = item.creditCardId ? cardById.get(item.creditCardId) : null;
       if (ownerCard && ownerCard.lifecycleStatus !== CardLifecycleStatus.ACTIVE) return false;
       return (
+        hasCycleDeadline(item) &&
         item.trackingMode !== 'IGNORE' &&
         !item.isCompleted &&
         !item.isNotUsable &&
@@ -590,7 +594,7 @@ export async function getWalletSummary(
           }
           if (input.expiringWithinDays !== undefined) {
             return (
-              item.daysUntilCycleEnd >= 0 && item.daysUntilCycleEnd <= input.expiringWithinDays
+              hasCycleDeadline(item) && item.daysUntilCycleEnd >= 0 && item.daysUntilCycleEnd <= input.expiringWithinDays
             );
           }
           return true;
