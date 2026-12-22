@@ -18,6 +18,20 @@ describe('CatalogIndex.listCards() alias resolution & false-positive prevention'
     issuer: card.issuer,
   }));
 
+  it('ranks each full catalog name first', () => {
+    for (const card of catalog.cards) {
+      expect(catalog.listCards({ query: card.name })[0]?.catalogKey).toBe(card.catalogKey);
+    }
+  });
+
+  it('promotes normalized exact names while retaining broader matches', () => {
+    const partial = catalog.listCards({ query: 'American Express Gold' });
+    const exact = catalog.listCards({ query: 'american  express GOLD card' });
+    expect(exact[0]?.name).toBe('American Express Gold Card');
+    expect(partial[0]?.name).toBe('American Express Business Gold Card');
+    expect(exact.slice(1)).toEqual(partial.filter((card) => card !== exact[0]));
+  });
+
   it('keeps every CARD_ALIASES target mapped to a valid predefined card name', () => {
     const validNames = new Set(predefinedCardsData.map((card) => card.name));
     const missingTargets = Object.entries(CARD_ALIASES).filter(

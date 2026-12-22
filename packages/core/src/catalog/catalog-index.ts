@@ -317,7 +317,10 @@ export class CatalogIndex {
     });
 
     if (identityMatches.length > 0) {
-      return identityMatches.sort(compareCards);
+      const exact = identityMatches.find((card) => normalizeBulkCardToken(card.name) === queryNormalized);
+      return identityMatches.sort((a, b) =>
+        Number(b === exact) - Number(a === exact) || compareCards(a, b)
+      );
     }
 
     // 3. Benefit-text fallback for perk/merchant searches (e.g. "Resy", "Uber Cash", "Amex Resy").
