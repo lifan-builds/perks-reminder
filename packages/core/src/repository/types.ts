@@ -287,11 +287,11 @@ export interface LedgerRepository {
   ): Promise<ImportLedgerResult>;
 
   /**
-   * Optional single-audit atomic batch execution hook. Executes multi-step
-   * mutations against an isolated staging snapshot and commits all resulting
-   * changes under one undoable `batch` audit entry (with idempotency replay).
+   * Single-audit atomic batch execution hook. Executes multi-step mutations
+   * against an isolated staging snapshot and commits all resulting changes
+   * under one undoable `batch` audit entry (with idempotency replay).
    */
-  runAtomicBatch?<T>(
+  runAtomicBatch<T>(
     opts: RunAtomicBatchOptions,
     executor: (stagingRepo: LedgerRepository) => Promise<AtomicBatchOutcome<T>>
   ): Promise<RunAtomicBatchResult<T>>;

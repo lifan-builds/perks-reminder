@@ -11,7 +11,6 @@ import {
 } from '../cycles/benefit-tracking-modes.js';
 import { validateCardDigits } from '../cycles/cardDisplayUtils.js';
 import { matchesPlayerFilter, normalizePlayerLabel } from '../cycles/household-players.js';
-import { InMemoryLedgerRepository } from '../repository/in-memory-repository.js';
 import {
   BenefitTrackingModeSchema,
   IsoDateSchema,
@@ -23,7 +22,6 @@ import type {
   BenefitUsageWrite,
   LedgerRepository,
   RunAtomicBatchOptions,
-  RunAtomicBatchResult,
   UpdateCardInput,
 } from '../repository/types.js';
 import {
@@ -1526,28 +1524,7 @@ export async function ingestBenefitStatus(
     await repo.ensureCyclesMaterialized(now, catalog);
   }
 
-  let batchResult: RunAtomicBatchResult<IngestReceiptBody>;
-  if (typeof repo.runAtomicBatch === 'function') {
-    batchResult = await repo.runAtomicBatch(batchOpts, executor);
-  } else {
-    // Fallback for custom LedgerRepository implementations without native runAtomicBatch
-    const baseDoc = await repo.exportLedgerV2();
-    const fallbackRepo = new InMemoryLedgerRepository({
-      initialDocument: baseDoc,
-      catalog,
-      now: () => now,
-    });
-    batchResult = await fallbackRepo.runAtomicBatch(batchOpts, executor);
-    if (!dryRun && batchResult.mutated && !batchResult.replayed) {
-      const nextDoc = await fallbackRepo.exportLedgerV2();
-      nextDoc.revision = baseDoc.revision;
-      const imported = await repo.importLedgerV2(nextDoc, 'replace', undefined, { now });
-      batchResult = {
-        ...batchResult,
-        revision: imported.revision,
-      };
-    }
-  }
+  const batchResult = await repo.runAtomicBatch(batchOpts, executor);
 
   return {
     applied: batchResult.replayed ? true : !dryRun && batchResult.mutated,
