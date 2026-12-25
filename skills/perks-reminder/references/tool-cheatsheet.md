@@ -24,9 +24,10 @@ Live schemas and CLI flags come from MCP `tools/list` and `perks-reminder --help
 - **`ingest_benefit_status`**: Single-`auditId` batch for cards + statuses + tracking modes + statement lines. Matches existing cards by `cardId`, `(catalogKey + lastFourDigits)`, exact `nickname`, or single copy without duplicating; isolates ambiguous items in `needsDisambiguation[]` without aborting valid updates. One `undo_audit_entry` reverts the entire batch.
 - **`export_expiring_ics`**: RFC 5545 safe-by deadlines + 9 AM `VALARM`; 4d default buffer, 7d floor for slow-posting credits.
 - **`undo_audit_entry`**: `listRecentLimit` inspects read-only; `auditId` restores `before` snapshot and appends a compensating row.
+- **`report_issue`**: Submits a user-reported `bug`, `missing_perk`, `wrong_benefit`, `feature_request`, or `other` issue (`title`, `description`, optional `cardSlug`, `benefitId`, `sourceContext`) to Perks Reminder (`POST /api/agent/issues` or Remote MCP) and returns an `issueId` receipt. Rejects PII (emails, SSNs), 13-19 digit card numbers, and tokens/secrets; confirm with the user before sending.
 
 ## Local CLI & `ledger.json` v2.0
 
-Run `perks-reminder --help` for flags (`best`, `status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`). Default ledger: `~/.perks-reminder/ledger.json` (`PERKS_REMINDER_LEDGER`).
+Run `perks-reminder --help` for flags (`best`, `status`, `add`, `use`, `ingest`, `reconcile`, `undo`, `auth login|status|logout`, `pull`, `push`, `export`, `import`, `ics`, `mcp`, `catalog refresh`, `report-issue`). Default ledger: `~/.perks-reminder/ledger.json` (`PERKS_REMINDER_LEDGER`).
 
 `ledger.json` v2.0 (shared with Web `/api/ledger/{export,import}`) anchors cards on immutable `cardCatalogKey` (`card:...`) and standard statuses/tracking preferences on `(creditCardId, benefitCatalogKey)` (`benefit:...`) — never Postgres CUIDs — with a monotonic `revision` and a 500-entry local audit cap. Write to each local file from one process at a time.

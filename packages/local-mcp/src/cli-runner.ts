@@ -13,6 +13,7 @@ import {
   ingestBenefitStatus,
   IngestBenefitStatusInputSchema,
   isPerksCoreError,
+  parseAgentIssueInput,
   PERKS_REMINDER_ATTRIBUTION,
   PERKS_REMINDER_VERSION,
   PerksCoreError,
@@ -55,6 +56,7 @@ import {
   pushLocalLedgerV2,
   revokeCliAuthToken,
   startCliAuth,
+  submitAgentIssue,
 } from './web-sync.js';
 import { maybePrintUpdateNotice, PACKAGE_NAME, runUpdate, type CommandRunner } from './update.js';
 
@@ -104,6 +106,11 @@ const VALUE_FLAGS = new Set([
   '--timeout',
   '--category',
   '--limit',
+  '--title',
+  '--description',
+  '--card-slug',
+  '--benefit-id',
+  '--context',
 ]);
 
 const BOOLEAN_FLAGS = new Set([
@@ -285,7 +292,7 @@ function formatHelpText(): string {
     '  perks-reminder <command> [options]',
     '',
     'Commands:',
-    '  mcp [--ledger <path>]                                  Start stdio MCP server (15 tools)',
+    '  mcp [--ledger <path>]                                  Start stdio MCP server (16 tools)',
     '  best <query...> [--foreign] [--cashback] [--player P]  Recommend best wallet card + active perk alerts',
     '       [--category <cat>] [--limit N] [--catalog-gaps] [--json]',
     '  status [--expiring-days N|--expiring N] [--player P]   Show open perks, ROI, and expiring queue',
@@ -312,6 +319,8 @@ function formatHelpText(): string {
     '  import <file|-> [--mode merge|replace] [--json]        Import ledger.json v2.0 (default: merge)',
     '  ics [--days N|--horizon N] [--player P] [--out <file>] Generate expiring credits RFC 5545 .ics',
     '  catalog refresh [--url <url>] [--json]                 Refresh cached catalog via ETag',
+    '  report-issue --category <cat> --title <t>              Report a bug, missing/wrong perk, or feature request',
+    '               --description <d> [--card-slug S] [--benefit-id B] [--context C] [--web <url>] [--json]',
     '  config [show | set-ledger <path> | clear-ledger]       Show or update persistent ledger path config',
     '  update [--check] [--json]                              Check for or install the latest CLI release',
     '',
@@ -1794,6 +1803,47 @@ export async function runCli(
         }
 
         writeStdout(`${lines.join('\n')}\n`);
+      }
+      return 0;
+    }
+
+    if (command === 'report-issue') {
+      const validated = parseAgentIssueInput({
+        category: parsed.values.get('--category'),
+        title: parsed.values.get('--title') ?? '',
+        description: parsed.values.get('--description') ?? '',
+        ...(parsed.values.has('--card-slug') ? { cardSlug: parsed.values.get('--card-slug') } : {}),
+        ...(parsed.values.has('--benefit-id') ? { benefitId: parsed.values.get('--benefit-id') } : {}),
+        ...(parsed.values.has('--context') ? { sourceContext: parsed.values.get('--context') } : {}),
+      });
+
+      const creds = readStoredCredentials({
+        credentialsPath: runtime.credentialsPath,
+        env,
+        homeDir,
+        cwd,
+      });
+      if (!creds) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Not logged in to Perks Reminder Web. Run "perks-reminder auth login" to submit issues, or open one at https://github.com/lifan-builds/perks-reminder/issues.'
+        );
+      }
+
+      const webUrl = resolveWebUrl({
+        cliWebUrl: parsed.values.get('--web'),
+        env,
+        storedWebUrl: creds.webUrl,
+      });
+      const receipt = await submitAgentIssue(webUrl, creds.token, validated, {
+        fetchImpl: runtime.fetchImpl,
+      });
+      if (jsonMode) {
+        writeStdout(`${JSON.stringify(receipt, null, 2)}\n`);
+      } else {
+        writeStdout(
+          `Issue reported (${receipt.issueId}) [${receipt.category}]: ${receipt.title}\n`
+        );
       }
       return 0;
     }

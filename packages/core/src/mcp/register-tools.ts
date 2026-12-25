@@ -30,6 +30,11 @@ import {
   ingestBenefitStatus,
   IngestBenefitStatusInputShape,
 } from '../services/ingest-service.js';
+import {
+  AgentIssueInputShape,
+  reportAgentIssue,
+  type SubmitAgentIssueFn,
+} from '../services/issue-service.js';
 import { reconcileStatementLines } from '../services/reconcile-service.js';
 import { recommendBestCard } from '../services/recommend-service.js';
 import { setTrackingMode } from '../services/tracking-service.js';
@@ -61,6 +66,7 @@ export const PERKS_TOOL_NAMES = [
   'undo_audit_entry',
   'ingest_benefit_status',
   'recommend_best_card',
+  'report_issue',
 ] as const;
 
 export type PerksToolName = (typeof PERKS_TOOL_NAMES)[number];
@@ -85,6 +91,8 @@ export interface RegisterPerksToolsDeps {
   clientName?: string;
   /** Optional non-blocking hook invoked after every tool execution for host telemetry. */
   onToolCall?: (event: ToolCallMetricEvent) => void | Promise<void>;
+  /** Optional handler that persists or forwards validated user-reported issues. */
+  submitIssue?: SubmitAgentIssueFn;
 }
 
 function okResult(payload: unknown): CallToolResult {
@@ -330,6 +338,8 @@ function extractToolMetricSummary(
       return typeof rec.eventCount === 'number' ? { eventCount: rec.eventCount } : undefined;
     case 'batch_set_benefit_usage':
       return Array.isArray(rec.updated) ? { updatedCount: rec.updated.length } : undefined;
+    case 'report_issue':
+      return typeof rec.category === 'string' ? { category: rec.category } : undefined;
     default:
       return undefined;
   }
@@ -403,7 +413,7 @@ const structuredStatementLineSchema = z.object({
 });
 
 /**
- * Registers all 14 Perks Reminder MCP tools on an `McpServer` instance.
+ * Registers all 16 Perks Reminder MCP tools on an `McpServer` instance.
  * Shared identically by Perks Reminder Local (stdio) and Perks Reminder Web (Streamable HTTP).
  */
 export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDeps): void {
@@ -1161,11 +1171,36 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
         args as Record<string, unknown>,
       ),
   );
+
+  // 16. report_issue
+  server.registerTool(
+    'report_issue',
+    {
+      title: 'Report User Issue',
+      description:
+        'Submit a user-reported bug, missing card/perk, wrong/stale benefit rule, or feature request to Perks Reminder maintainers and receive a tracking issueId receipt. Confirm with the user before sending external feedback, and NEVER include raw PII (emails, names, SSNs), full card numbers, or tokens/credentials.',
+      inputSchema: AgentIssueInputShape,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) =>
+      runTool('report_issue', () =>
+        reportAgentIssue(args, {
+          submitIssue: deps.submitIssue,
+          actor: defaultActor,
+          clientName: deps.clientName,
+        })
+      ),
+  );
 }
 
 /**
  * Convenience helper that creates an `McpServer` configured with canonical
- * `PERKS_REMINDER_SERVER_INFO` and registers all 15 tools.
+ * `PERKS_REMINDER_SERVER_INFO` and registers all 16 tools.
  */
 export function createPerksMcpServer(deps: RegisterPerksToolsDeps): McpServer {
   const server = new McpServer(PERKS_REMINDER_SERVER_INFO);

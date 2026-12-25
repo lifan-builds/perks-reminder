@@ -366,7 +366,7 @@ describe('120-card catalog expansion, earn profiles & recommendBestCard engine',
 
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(15);
+      expect(tools).toHaveLength(16);
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
       const recTool = tools.find((t) => t.name === 'recommend_best_card')!;
       expect(recTool.annotations?.readOnlyHint).toBe(true);

@@ -5,10 +5,18 @@ import fs from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { createPerksMcpServer, type CatalogIndex } from '@perks-reminder/core';
+import {
+  createPerksMcpServer,
+  PerksCoreError,
+  PerksErrorCode,
+  type CatalogIndex,
+  type SubmitAgentIssueFn,
+} from '@perks-reminder/core';
 import { getCatalogCachePath, loadCatalog } from './catalog/catalog-loader.js';
 import { resolveLedgerPath } from './storage/config.js';
+import { readStoredCredentials } from './storage/credentials.js';
 import { JsonLedgerRepository } from './storage/json-ledger-repository.js';
+import { submitAgentIssue } from './web-sync.js';
 
 export interface StartStdioMcpServerOptions {
   ledgerPath?: string;
@@ -16,9 +24,12 @@ export interface StartStdioMcpServerOptions {
   cacheDir?: string;
   homeDir?: string;
   configPath?: string;
+  credentialsPath?: string;
   env?: Record<string, string | undefined>;
   now?: () => Date;
   clientName?: string;
+  fetchImpl?: typeof fetch;
+  submitIssue?: SubmitAgentIssueFn;
   stdin?: Readable;
   stdout?: Writable;
 }
@@ -85,6 +96,25 @@ export async function startStdioMcpServer(
     now: options.now,
   });
 
+  const submitIssue: SubmitAgentIssueFn =
+    options.submitIssue ??
+    (async (input) => {
+      const creds = readStoredCredentials({
+        credentialsPath: options.credentialsPath,
+        env: options.env,
+        homeDir: options.homeDir,
+      });
+      if (!creds) {
+        throw new PerksCoreError(
+          PerksErrorCode.VALIDATION_ERROR,
+          'Issue reporting requires a connected Perks Reminder Web account. Run "perks-reminder auth login" to connect, or open an issue at https://github.com/lifan-builds/perks-reminder/issues.'
+        );
+      }
+      return submitAgentIssue(creds.webUrl, creds.token, input, {
+        fetchImpl: options.fetchImpl,
+      });
+    });
+
   const server = createPerksMcpServer({
     repo,
     catalog,
@@ -92,6 +122,7 @@ export async function startStdioMcpServer(
     now: options.now,
     actor: 'agent',
     clientName: options.clientName ?? 'perks-reminder-local-mcp',
+    submitIssue,
   });
 
   const transport = new StdioServerTransport(options.stdin, options.stdout);

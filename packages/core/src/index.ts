@@ -67,7 +67,8 @@ export * from './services/ics-service.js';
 export * from './services/audit-service.js';
 export * from './services/portability-service.js';
 export * from './services/recommend-service.js';
+export * from './services/issue-service.js';
 
-// MCP server registration (15 tools + serverInfo with attribution)
+// MCP server registration (16 tools + serverInfo with attribution)
 export * from './mcp/server-info.js';
 export * from './mcp/register-tools.js';

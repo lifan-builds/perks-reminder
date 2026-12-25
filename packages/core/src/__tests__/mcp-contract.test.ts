@@ -82,7 +82,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
 
       const { tools } = await harness.client.listTools();
       expect(tools.map((t) => t.name)).toEqual([...PERKS_TOOL_NAMES]);
-      expect(tools).toHaveLength(15);
+      expect(tools).toHaveLength(16);
       for (const tool of tools) {
         expect(tool.inputSchema.properties).not.toHaveProperty('expectedRevision');
         expect(tool.inputSchema.properties).not.toHaveProperty('force');
@@ -107,6 +107,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         export_expiring_ics: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         undo_audit_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         ingest_benefit_status: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        report_issue: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       };
 
       for (const [name, expected] of Object.entries(expectedAnnotations)) {
@@ -607,7 +608,7 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
     const harness = await createConnectedMcpHarness('2026-12-05T12:00:00.000Z');
     try {
       const { tools } = await harness.client.listTools();
-      expect(tools).toHaveLength(15);
+      expect(tools).toHaveLength(16);
 
       const forbiddenKeys = new Set([
         'anyOf',

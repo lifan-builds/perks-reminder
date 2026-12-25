@@ -25,6 +25,7 @@ References:
 Inspect live parameter schemas via MCP `tools/list` or `perks-reminder --help`:
 - **Read:** `list_catalog`, `get_benefit_guide`, `get_wallet_summary`, `recommend_best_card`, `export_expiring_ics`.
 - **Write:** `add_cards`, `update_card`, `delete_card`, `set_benefit_usage`, `batch_set_benefit_usage`, `set_tracking_mode` (`TRACK` | `AUTO_CLAIM` | `IGNORE`), `manage_custom_benefit`, `ingest_benefit_status`, `reconcile_statement_lines`, `undo_audit_entry`.
+- **Feedback:** `report_issue` (`bug` | `missing_perk` | `wrong_benefit` | `feature_request` | `other`).
 
 ## Write Discipline & Response Rules
 
@@ -34,6 +35,7 @@ Inspect live parameter schemas via MCP `tools/list` or `perks-reminder --help`:
 4. **Recover from structured errors.** On `CONFLICT_REVISION`, inspect newer edits before undoing. For a Web write, refresh `get_wallet_summary` and retry once. On `NOT_FOUND` or `VALIDATION_ERROR`, verify IDs and dates via `get_wallet_summary` or `list_catalog`.
 5. **Preserve history on closure.** Use `update_card` (`lifecycleStatus: "CLOSED"` or `"PRODUCT_CHANGED"`, `closedDate`, `appendEvent`) over `delete_card` unless explicit erasure is requested; only run destructive deletes or `undo_audit_entry` when asked.
 6. **Keep briefs scannable and reversible.** Tag multi-card / P1-P2 items with `[P1]`/`[P2]`, nickname, and last 4; lead with remaining USD and safe-by charge dates (**4d** default, **7d** slow-posting retail/airline/hotel credits, plus `sunsetAfter`/`upcomingChanges`); end every write with its `auditId` (`(audit: aud_...). Say "undo" to revert.`).
+7. **Confirm before reporting issues & strip all sensitive data.** Before calling `report_issue`, confirm the exact category, title, and description with the user. Never include raw PII (emails, names, SSNs, phone numbers), full credit card numbers, raw statements, or auth tokens/credentials; share the returned `issueId` receipt afterward.
 
 ## Workflow Routing
 
@@ -43,3 +45,4 @@ Inspect live parameter schemas via MCP `tools/list` or `perks-reminder --help`:
 - **Statements/receipts/feeds:** Extract credit rows natively (positive USD `amount`), call `reconcile_statement_lines`, report `applied[]` + `missingCredits`, ask only on `ambiguousCredits`. See [workflows.md](references/workflows.md#3-zero-friction-multi-source-reconciliation).
 - **Expiring alerts & `.ics`:** Call `get_wallet_summary({ expiringWithinDays })` and `export_expiring_ics`. See [workflows.md](references/workflows.md#4-expiring-briefs-ics-export--openclaw-heartbeat).
 - **Local <-> Web sync:** `perks-reminder auth login`, `pull`, `push` (or `/settings/data`). See [workflows.md](references/workflows.md#5-local---web-lossless-ledgerjson-v20-sync--migration).
+- **Reporting bugs, missing/wrong perks, or feature requests:** Confirm the draft with the user first, then call `report_issue({ category, title, description, cardSlug?, benefitId?, sourceContext? })` (or CLI `perks-reminder report-issue ...` / REST `POST /api/agent/issues` when connected to Web) with zero PII, card numbers, or secrets, and share the returned `issueId`.
