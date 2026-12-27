@@ -97,19 +97,21 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
         get_benefit_guide: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         get_wallet_summary: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         add_cards: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        update_card: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        update_card: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         delete_card: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-        set_benefit_usage: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        batch_set_benefit_usage: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        set_tracking_mode: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        set_benefit_usage: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        batch_set_benefit_usage: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        set_tracking_mode: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         manage_custom_benefit: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-        reconcile_statement_lines: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        reconcile_statement_lines: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         export_expiring_ics: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        undo_audit_entry: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        ingest_benefit_status: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        undo_audit_entry: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        ingest_benefit_status: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        recommend_best_card: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         report_issue: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       };
 
+      expect(Object.keys(expectedAnnotations).sort()).toEqual([...PERKS_TOOL_NAMES].sort());
       for (const [name, expected] of Object.entries(expectedAnnotations)) {
         expect(byName.get(name)).toMatchObject(expected);
       }

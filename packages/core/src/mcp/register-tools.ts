@@ -742,7 +742,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -802,7 +802,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -837,7 +837,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -873,7 +873,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -976,7 +976,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -1057,7 +1057,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
@@ -1082,7 +1082,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       inputSchema: IngestBenefitStatusInputShape,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },

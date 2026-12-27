@@ -110,6 +110,22 @@ describe('Perks Reminder Local stdio MCP real child-process E2E', () => {
       expect(tools.map((t) => t.name)).toContain('ingest_benefit_status');
       expect(tools.map((t) => t.name)).toContain('report_issue');
 
+      const destructiveTools = tools
+        .filter((t) => t.annotations?.destructiveHint === true)
+        .map((t) => t.name)
+        .sort();
+      expect(destructiveTools).toEqual([
+        'batch_set_benefit_usage',
+        'delete_card',
+        'ingest_benefit_status',
+        'manage_custom_benefit',
+        'reconcile_statement_lines',
+        'set_benefit_usage',
+        'set_tracking_mode',
+        'undo_audit_entry',
+        'update_card',
+      ]);
+
       // 1. Onboarding on empty wallet
       const emptySummary = await proc1.callTool('get_wallet_summary', {});
       expect(emptySummary.isError).toBe(false);
