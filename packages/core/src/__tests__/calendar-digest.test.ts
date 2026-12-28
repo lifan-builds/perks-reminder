@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 lifan-builds and contributors. Perks Reminder; Section 7 attribution terms in ATTRIBUTION.md.
+
 import { buildExpiringCreditsIcs } from '../ics/expiring-ics.js';
 import { inferBenefitUsageWaySlug } from '../catalog/benefit-usage-matching.js';
 
