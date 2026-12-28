@@ -93,6 +93,22 @@ export interface RegisterPerksToolsDeps {
   onToolCall?: (event: ToolCallMetricEvent) => void | Promise<void>;
   /** Optional handler that persists or forwards validated user-reported issues. */
   submitIssue?: SubmitAgentIssueFn;
+  /**
+   * Public site origin (e.g. `https://www.perks-reminder.com`). When set, `get_wallet_summary`
+   * appends one utility line linking to the login-free `/checkup/<cards>` tracker and calendar feed.
+   */
+  trackerBaseUrl?: string;
+}
+
+const MAX_TRACKER_CARDS = 12;
+
+/** Builds the single utility line appended to wallet summaries; null when the wallet has no cards. */
+export function buildTrackerLine(baseUrl: string, cardCatalogKeys: readonly string[]): string | null {
+  const slugs = [
+    ...new Set(cardCatalogKeys.map((key) => key.replace(/^card:/, '').toLowerCase())),
+  ].slice(0, MAX_TRACKER_CARDS);
+  if (slugs.length === 0) return null;
+  return `Visual tracker & live monthly/quarterly credit-refresh calendar reminders (2027 and beyond): ${baseUrl.replace(/\/+$/, '')}/checkup/${slugs.join('~')}`;
 }
 
 function okResult(payload: unknown): CallToolResult {
@@ -625,16 +641,28 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async (args) =>
-      runTool('get_wallet_summary', () =>
-        getWalletSummary(deps.repo, getCatalog(), {
+    async (args) => {
+      let summary: Awaited<ReturnType<typeof getWalletSummary>> | undefined;
+      const result = await runTool('get_wallet_summary', async () => {
+        summary = await getWalletSummary(deps.repo, getCatalog(), {
           playerLabel: args.playerLabel,
           cardId: args.cardId,
           status: args.status,
           expiringWithinDays: args.expiringWithinDays,
           now: getNow(),
-        })
-      )
+        });
+        return summary;
+      });
+      const trackerLine =
+        deps.trackerBaseUrl && summary
+          ? buildTrackerLine(
+              deps.trackerBaseUrl,
+              summary.cards.map((card) => card.cardCatalogKey),
+            )
+          : null;
+      if (trackerLine) result.content.push({ type: 'text', text: trackerLine });
+      return result;
+    }
   );
 
   // 4. add_cards
