@@ -27,11 +27,11 @@ Manual credit card trackers always fall out of date, and binding bank credential
 
 ## 10-Second Setup: Paste One Prompt
 
-Paste this prompt into **Meta Muse, ChatGPT / Dots, Claude, Google Tasks in Gemini, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw** (identical to [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
+Paste this prompt into **Meta Muse, ChatGPT / Dots, Claude, Codex, Gemini CLI, Cursor, Antigravity, or OpenClaw** (identical to [`/onboarding.md`](https://www.perks-reminder.com/onboarding.md)):
 
 ```text
 Set up Perks Reminder for me by following https://www.perks-reminder.com/onboarding.md.
-If you're a cloud agent (Meta Muse, ChatGPT / Dots, Claude.ai, Google Tasks in Gemini), use the Remote Streamable HTTP MCP server at https://www.perks-reminder.com/mcp via OAuth 2.1 auto-discovery (https://www.perks-reminder.com/.well-known/oauth-protected-resource, scopes: mcp:tools ledger:read ledger:write; save persistently if supported). If you cannot self-add a custom MCP connector from chat (e.g., ChatGPT Plus / Dots or Claude.ai before manual setup), do NOT stop: fall back to the `perks-reminder` CLI (`npx -y perks-reminder`) if you have a shell with Node/npm, or guide me to add https://www.perks-reminder.com/mcp in Web Settings -> Connectors / use OpenAPI (https://www.perks-reminder.com/openapi.json). If you're a local agent or using the CLI, install/verify `perks-reminder` and ask whether I want Local-only, Sign in to an existing Web account, or Sign up for a new Web account (browser approval only — never ask for bank logins or passwords). Once connected, call get_wallet_summary first: if my wallet already has cards, show my unused credits and upcoming safe-by deadlines; otherwise ask for my cards and perk statuses and log everything in one ingest_benefit_status call.
+If you're a cloud agent (Meta Muse, ChatGPT / Dots, Claude.ai, Gemini Web), use the Remote Streamable HTTP MCP server at https://www.perks-reminder.com/mcp via OAuth 2.1 auto-discovery (https://www.perks-reminder.com/.well-known/oauth-protected-resource, scopes: mcp:tools ledger:read ledger:write; save persistently if supported). If you cannot self-add a custom MCP connector from chat (e.g., Gemini Web/Mobile, ChatGPT Plus / Dots, or Claude.ai before manual setup), do NOT stop: fall back to the `perks-reminder` CLI (`npx -y perks-reminder`) if you have a shell with Node/npm, or guide me to add https://www.perks-reminder.com/mcp manually (ChatGPT Web / Claude.ai: Settings -> Connectors; Gemini Web at gemini.google.com: Settings -> Connected Apps -> Custom apps -> Add a custom app, requires personal US Google account + English UI + Keep Activity ON; or copy my perks from https://www.perks-reminder.com/checkup if custom MCP isn't available here). If you're a local agent or using the CLI, install/verify `perks-reminder` and ask whether I want Local-only, Sign in to an existing Web account, or Sign up for a new Web account (browser approval only — never ask for bank logins or passwords). Once connected, call get_wallet_summary first: if my wallet already has cards, show my unused credits and upcoming safe-by deadlines; otherwise ask for my cards and perk statuses and log everything in one ingest_benefit_status call.
 ```
 
 ## Connect Your Agent
@@ -47,11 +47,15 @@ claude mcp add perks-reminder -- npx -y perks-reminder mcp
 # OpenAI Codex CLI
 codex mcp add perks-reminder -- npx -y perks-reminder mcp
 
-# Gemini CLI (user-wide)
-gemini mcp add -s user perks-reminder npx -y perks-reminder mcp
+# Gemini CLI — local offline stdio (note `--` before `-y`)
+gemini mcp add -s user perks-reminder npx -- -y perks-reminder mcp
+
+# Gemini CLI — hosted Remote MCP (OAuth 2.1, live Web sync)
+gemini mcp add --transport http -s user perks-reminder https://www.perks-reminder.com/mcp
+# Restart Gemini CLI, then run: /mcp auth perks-reminder
 ```
 
-Generic `mcpServers` JSON for **Cursor, Antigravity, Claude Desktop, Devin, and OpenClaw**:
+Generic `mcpServers` JSON for **Cursor, Antigravity, Claude Desktop, Devin, and OpenClaw** (for **Antigravity** `~/.gemini/config/mcp_config.json`, you can also connect hosted Remote MCP with `"serverUrl": "https://www.perks-reminder.com/mcp"` or via **Manage MCP Servers → + Custom**):
 
 ```json
 {
@@ -85,16 +89,18 @@ For zero-install cloud agents, connect directly to the hosted sync service at [w
 
 | Agent / Platform | Transport | Endpoint | Auth |
 | --- | --- | --- | --- |
-| **Meta Muse**, **ChatGPT / OpenAI Dots**, **Claude.ai**, **Google Tasks in Gemini** | Remote Streamable HTTP MCP (recommended) | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered via `/.well-known/oauth-protected-resource`, scopes `mcp:tools ledger:read ledger:write`) or Bearer PAT |
+| **Meta Muse**, **ChatGPT / OpenAI Dots**, **Claude.ai**, **Gemini Web (`gemini.google.com`)** | Remote Streamable HTTP MCP (recommended) | `https://www.perks-reminder.com/mcp` | OAuth 2.1 PKCE (auto-discovered via `/.well-known/oauth-protected-resource`, scopes `mcp:tools ledger:read ledger:write`) or Bearer PAT |
 | **ChatGPT Actions** / **REST-only Custom Connectors** | OpenAPI 3.1 REST (fallback) | `https://www.perks-reminder.com/openapi.json` | OAuth 2.1 PKCE or Personal Access Token from `/settings/agents` (stored in Secure Credentials Store) |
 
 Every Remote MCP and REST write updates your Perks Reminder Web account live and can be audited, undone (`undo_audit_entry` / `POST /api/v1/undo`), or disconnected in one click at [`/settings/agents`](https://www.perks-reminder.com/settings/agents).
 
-> **Note for ChatGPT / Dots & Claude.ai:** Unlike Meta Muse, ChatGPT and Claude.ai cannot self-add custom MCP connectors from chat — add `https://www.perks-reminder.com/mcp` once in **Web Settings → Connectors** (Developer Mode on ChatGPT Web where supported). On **ChatGPT Plus / Dots** where custom MCP connectors aren't available on your plan, run `npx -y perks-reminder` directly in your Dot's cloud shell (local `ledger.json` or `perks-reminder auth login` Web sync) or use OpenAPI Actions (`/openapi.json`).
+> **Note for Gemini Web, ChatGPT / Dots & Claude.ai:** Unlike Meta Muse, chat windows in Gemini, ChatGPT, and Claude.ai cannot self-add custom MCP connectors from a pasted prompt:
+> - **Gemini Web (`gemini.google.com`):** Go to **Settings → Connected Apps → Custom apps → Add a custom app** and paste `https://www.perks-reminder.com/mcp` (Google requires a personal US Google Account, 18+, English UI, and **Keep Activity** turned on; once added on Web it syncs to mobile). If you use Gemini Mobile without Web setup, a non-English UI, a Workspace account, or Gemini Skills, use [perks-reminder.com/checkup](https://www.perks-reminder.com/checkup) (**Copy perks for Gemini / Any AI**) or **Gemini CLI / Antigravity** above.
+> - **ChatGPT Web & Claude.ai:** Add `https://www.perks-reminder.com/mcp` once in **Web Settings → Connectors** (Developer Mode on ChatGPT Web where supported). On **ChatGPT Plus / Dots** where custom MCP connectors aren't available on your plan, run `npx -y perks-reminder` directly in your Dot's cloud shell (local `ledger.json` or `perks-reminder auth login` Web sync) or use OpenAPI Actions (`/openapi.json`).
 
-## 14 Deterministic MCP Tools
+## 16 Deterministic MCP Tools
 
-Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://www.perks-reminder.com/mcp`) share the exact same 14-tool contract defined in `@perks-reminder/core`, with strict cross-agent JSON Schemas verified for Gemini, OpenAI, Claude, and Muse. See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for full schemas and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
+Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://www.perks-reminder.com/mcp`) share the exact same 16-tool contract defined in `@perks-reminder/core`, with strict cross-agent JSON Schemas verified for Gemini, OpenAI, Claude, and Muse. See [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md) for full schemas and structured error codes (`AMBIGUOUS_CARD`, `AMBIGUOUS_BENEFIT`, `CONFLICT_REVISION`, `NOT_FOUND`, `VALIDATION_ERROR`).
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
@@ -112,13 +118,15 @@ Both **Local MCP** (`npx -y perks-reminder mcp`) and **Remote MCP** (`https://ww
 | `export_expiring_ics` | Read | Generate RFC 5545 `.ics` calendar with safe-by posting buffers (4-day default, 7-day slow-posting floor) |
 | `undo_audit_entry` | Undo | List recent mutations (`listRecentLimit`) or revert any write (`auditId`) |
 | `ingest_benefit_status` | Write | One-shot intake of cards, benefit statuses, tracking modes, and optional statement lines under one `auditId` |
+| `recommend_best_card` | Read | Rank the best wallet card for any merchant or category after FTF, network rules, and unused credits |
+| `report_issue` | Feedback | Submit a user-confirmed, zero-PII bug, missing perk, or issuer-drift report |
 
 ## CLI Reference (`npx -y perks-reminder`)
 
 All commands accept `--ledger <path>` and `--json`:
 
 ```bash
-npx -y perks-reminder mcp [--ledger <path>]                                  # Start stdio MCP server (14 tools)
+npx -y perks-reminder mcp [--ledger <path>]                                  # Start stdio MCP server (16 tools)
 npx -y perks-reminder status [--expiring-days N] [--player P] [--json]       # Show wallet ROI & expiring perks
 npx -y perks-reminder add "plat x2, csr, aspire" [--player P] [--opened YYYY-MM-DD] [--last4 1234|12345] [--nickname N]
 npx -y perks-reminder use <card> <benefit> --amount 50 | --complete | --unused | --not-usable [--player P] [--last4 1234|12345]
@@ -141,7 +149,7 @@ npx -y perks-reminder --version                                              # P
 
 ## Using `@perks-reminder/core` Directly
 
-Install the runtime-agnostic core engine to embed the catalog, cycle math, statement reconciler, `.ics` generator, or 14-tool MCP registration inside your own TypeScript app or server:
+Install the runtime-agnostic core engine to embed the catalog, cycle math, statement reconciler, `.ics` generator, or 16-tool MCP registration inside your own TypeScript app or server:
 
 ```bash
 npm install @perks-reminder/core

@@ -6,6 +6,16 @@ See [tool-cheatsheet.md](tool-cheatsheet.md) for error codes, tool invariants, a
 
 ### Local Mode (Stdio MCP & CLI)
 
+```bash
+# Gemini CLI (local stdio — note `--` before `-y`)
+gemini mcp add -s user perks-reminder npx -- -y perks-reminder mcp
+
+# Gemini CLI (hosted Remote MCP via OAuth 2.1; restart CLI then run `/mcp auth perks-reminder`)
+gemini mcp add --transport http -s user perks-reminder https://www.perks-reminder.com/mcp
+```
+
+Generic `mcpServers` JSON (Cursor, Antigravity `~/.gemini/config/mcp_config.json`, Claude Desktop, OpenClaw — Antigravity also supports hosted Remote MCP via `"serverUrl": "https://www.perks-reminder.com/mcp"`):
+
 ```json
 {
   "mcpServers": {
@@ -22,10 +32,12 @@ If MCP is unavailable in a shell, call `perks-reminder` CLI directly (`perks-rem
 
 ### Web Mode (Remote MCP & REST)
 
-- **Cloud agents (Claude.ai, ChatGPT, Gemini, Meta Muse):** Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` with OAuth 2.1 PKCE discovery (`/.well-known/oauth-protected-resource`, RFC 7591 DCR, `/oauth/authorize`, scopes `mcp:tools ledger:read ledger:write`). Live-synced with Web UI and Audit Log.
-- **When chat cannot self-add a custom MCP connector (ChatGPT Plus / Dots, Claude.ai before Web Settings setup):** If the host has a Node/npm cloud shell (e.g., ChatGPT Dots), fall back directly to `npx -y perks-reminder` CLI (local `ledger.json` or `perks-reminder auth login` + `pull`/`push`). Otherwise direct the user to add `https://www.perks-reminder.com/mcp` manually in Web Settings -> Connectors.
+- **Cloud agents (Claude.ai, ChatGPT, Gemini Web, Meta Muse):** Streamable HTTP MCP at `https://www.perks-reminder.com/mcp` with OAuth 2.1 PKCE discovery (`/.well-known/oauth-protected-resource`, RFC 7591 DCR, `/oauth/authorize`, scopes `mcp:tools ledger:read ledger:write`). Live-synced with Web UI and Audit Log.
+- **When chat cannot self-add a custom MCP connector (Gemini Web/Mobile, ChatGPT Plus / Dots, Claude.ai before Web Settings setup):** If the host has a Node/npm cloud shell (e.g., ChatGPT Dots), fall back directly to `npx -y perks-reminder` CLI (local `ledger.json` or `perks-reminder auth login` + `pull`/`push`). Otherwise guide the user to add `https://www.perks-reminder.com/mcp` manually:
+  - **Gemini Web (`gemini.google.com`):** Settings → Connected Apps → Custom apps → Add a custom app (requires personal US Google Account, 18+, English UI, and Keep Activity ON; Gemini Mobile / Workspace / non-English / Skills users can copy their card perks from `https://www.perks-reminder.com/checkup` or use Gemini CLI).
+  - **ChatGPT Web / Claude.ai:** Web Settings → Connectors.
 - **REST / PAT fallback:** OpenAPI 3.1 at `https://www.perks-reminder.com/openapi.json` (`/api/v1/{wallet,ingest,undo}`) with `Authorization: Bearer pr_pat_...` from `/settings/agents` (store only in the agent's secret store).
-- **Restricted sandboxes** (no outbound `npx` or HTTP): Load `https://www.perks-reminder.com/catalog.json`, `/onboarding.md`, or `/benefits` in the host browser with visible user sign-in.
+- **Restricted sandboxes** (no outbound `npx` or HTTP): Load `https://www.perks-reminder.com/catalog.json`, `/onboarding.md`, `/checkup`, or `/benefits` in the host browser with visible user sign-in.
 
 ## 2. Zero-Friction Onboarding Flow
 
