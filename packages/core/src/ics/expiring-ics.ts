@@ -124,59 +124,69 @@ export function buildExpiringCreditsIcs({
     `X-WR-CALDESC:${escapeIcsText(`Safe-post deadlines for expiring credit card perks from ${DEFAULT_SITE_URL}`)}`,
   ];
 
+  type DigestItem = {
+    item: ExpiringCreditIcsItem;
+    safeByDate: string;
+    idealSafeByDate: string;
+    bufferPassed: boolean;
+    bufferDays: number;
+    slowPosting: boolean;
+    cycleEndDay: string;
+    summary: string;
+    amountLabel: string;
+    shortCard: string;
+    safeDayShort: string;
+    endDayShort: string;
+  };
+
+  const digestByDate = new Map<string, DigestItem[]>();
   for (const item of items) {
-    const {
-      safeByDate,
-      idealSafeByDate,
-      bufferPassed,
-      bufferDays,
-      slowPosting,
-      cycleEndDay,
-    } = computeSafeByDateForCycleEnd(
+    const safe = computeSafeByDateForCycleEnd(
       item.cycleEndDate,
       { description: item.description, usageGuide: item.usageGuide },
       baseBufferDays,
-      { now: item.issuerToday ? new Date(item.issuerToday) : now, cycleStartIso: item.cycleStartDate }
+      { now: item.issuerToday ? new Date(item.issuerToday) : now, cycleStartIso: item.cycleStartDate },
     );
-    const safeDayEnd = nextIsoDay(safeByDate);
-    const safeDayShort = formatShortUtcDay(safeByDate);
-    const endDayShort = formatShortUtcDay(cycleEndDay);
-    const endYear = cycleEndDay.slice(0, 4);
+    const safeDayShort = formatShortUtcDay(safe.safeByDate);
+    const cycleEndDay = safe.cycleEndDay;
     const amountLabel = item.remainingAmount > 0 ? formatRescueMoney(item.remainingAmount) : 'Perk';
     const shortCard = shortenCardName(item.cardDisplayName ?? item.cardName);
     const playerPrefix = item.playerLabel ? `[${item.playerLabel}] ` : '';
     const digitsSuffix = item.lastFourDigits ? ` ••${item.lastFourDigits}` : '';
+    const entry: DigestItem = {
+      item,
+      ...safe,
+      cycleEndDay,
+      summary: `${playerPrefix}${shortCard}${digitsSuffix} — ${item.description}`,
+      amountLabel,
+      shortCard,
+      safeDayShort,
+      endDayShort: formatShortUtcDay(cycleEndDay),
+    };
+    const group = digestByDate.get(safe.safeByDate) ?? [];
+    group.push(entry);
+    digestByDate.set(safe.safeByDate, group);
+  }
 
-    const summary = `${playerPrefix}Use ${amountLabel} — ${shortCard}${digitsSuffix}: ${item.description}`;
-
-    const postingLine = bufferPassed
-      ? `Charge immediately (ideal ${bufferDays}-day posting buffer passed on ${formatShortUtcDay(idealSafeByDate)}); cycle closes ${endDayShort}, ${endYear}.`
-      : slowPosting
-        ? `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day slow-posting buffer so the charge posts before cycle close).`
-        : `Safe-by charge date: ${safeDayShort}, ${safeByDate.slice(0, 4)} (${bufferDays}-day posting buffer so the charge posts before cycle close).`;
-
-    const descriptionParts: string[] = [
-      `Card: ${item.cardDisplayName ?? item.cardName}${item.playerLabel ? ` (${item.playerLabel})` : ''}${digitsSuffix}`,
-      `Remaining: ${amountLabel} of ${item.maxAmount > 0 ? formatRescueMoney(item.maxAmount) : 'Perk'} — cycle closes ${endDayShort}, ${endYear}`,
-      postingLine,
-      item.triggerInstructions
-        ? `How to trigger: ${item.triggerInstructions}`
-        : 'How to trigger: Enroll if required, pay directly with the eligible card, and keep your receipt until the credit posts.',
+  for (const [safeByDate, group] of [...digestByDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const safeDayEnd = nextIsoDay(safeByDate);
+    const totalAmount = group.reduce((sum, entry) => sum + Math.max(0, entry.item.remainingAmount), 0);
+    const totalLabel = totalAmount > 0 ? formatRescueMoney(totalAmount) : `${group.length} perks`;
+    const summary = `Use ${totalLabel} — ${group.length} perk${group.length === 1 ? '' : 's'} due ${formatShortUtcDay(safeByDate)}`;
+    const checklist = group.map((entry) => {
+      const item = entry.item;
+      const card = `${item.cardDisplayName ?? item.cardName}${item.playerLabel ? ` (${item.playerLabel})` : ''}${item.lastFourDigits ? ` ••${item.lastFourDigits}` : ''}`;
+      const trigger = item.triggerInstructions || 'Enroll if required, pay directly with the eligible card, and keep your receipt until the credit posts.';
+      return `- ${card} — ${item.description} (${entry.amountLabel}). How to trigger: ${trigger}`;
+    });
+    const descriptionParts = [
+      `Monthly perk digest: ${group.length} item${group.length === 1 ? '' : 's'}, ${totalLabel} total.`,
+      ...checklist,
+      `Perks checkup: ${cleanShareUrl}`,
     ];
-
-    if (item.sunsetAfter && item.sunsetAfter <= cycleEndDay) {
-      descriptionParts.push(`Warning: Last chance — this credit sunsets on ${item.sunsetAfter}.`);
-    }
-    if (item.upcomingChangeNote) {
-      descriptionParts.push(`Upcoming change: ${item.upcomingChangeNote}`);
-    }
-    descriptionParts.push(`Perks ledger: ${cleanShareUrl}`);
-
-    const uid = `expiring-${cycleEndDay}-${sanitizeIcsUidToken(item.instanceKey)}@perks-reminder.com`;
-    const categories = ['Credit Card Perks', 'Expiring Credits', item.category]
-      .filter(Boolean)
-      .map(escapeIcsText)
-      .join(',');
+    const uidToken = group.map((entry) => sanitizeIcsUidToken(entry.item.instanceKey)).sort().join('-').slice(0, 120);
+    const uid = `digest-${safeByDate}-${uidToken || 'perks'}@perks-reminder.com`;
+    const categories = ['Credit Card Perks', 'Reminder Digest'];
 
     lines.push(
       'BEGIN:VEVENT',
@@ -187,20 +197,15 @@ export function buildExpiringCreditsIcs({
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(descriptionParts.join('\n'))}`,
       `URL:${cleanShareUrl}`,
-      `CATEGORIES:${categories}`,
+      `CATEGORIES:${categories.map(escapeIcsText).join(',')}`,
       'STATUS:CONFIRMED',
       'TRANSP:TRANSPARENT',
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      'TRIGGER:-P1DT15H',
-      `DESCRIPTION:${escapeIcsText(`${summary} — 2 days until safe-post deadline (${safeDayShort})`)}`,
-      'END:VALARM',
-      'BEGIN:VALARM',
-      'ACTION:DISPLAY',
       'TRIGGER:PT9H',
-      `DESCRIPTION:${escapeIcsText(`${summary} — last safe day to charge so it posts before ${endDayShort}`)}`,
+      `DESCRIPTION:${escapeIcsText(`${summary} — gentle reminder`)}`,
       'END:VALARM',
-      'END:VEVENT'
+      'END:VEVENT',
     );
   }
 

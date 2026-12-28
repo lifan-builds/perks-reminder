@@ -38,6 +38,9 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
     return 'brilliant-doordash-amazon-gift-card';
   }
 
+  // DoorDash promos mention restaurant as one redemption lane. Match the merchant first so they do not fall through to CSR Exclusive Tables dining.
+  if (includesAny(text, ['doordash'])) return 'delivery-grocery-credits';
+
   if (cardName.includes('american express business gold') && includesAny(text, ['flexible business', 'office supply'])) {
     return 'business-gold-office-supply-gift-cards';
   }
