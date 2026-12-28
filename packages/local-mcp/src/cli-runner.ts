@@ -59,6 +59,7 @@ import {
   submitAgentIssue,
 } from './web-sync.js';
 import { maybePrintUpdateNotice, PACKAGE_NAME, runUpdate, type CommandRunner } from './update.js';
+import { maybePrintFirstSuccessStarHint } from './star-hint.js';
 
 export interface CliRuntimeOptions {
   env?: Record<string, string | undefined>;
@@ -1086,6 +1087,7 @@ export async function runCli(
         }
         writeStdout(`${lines.join('\n')}\n`);
       }
+      maybePrintFirstSuccessStarHint({ cacheDir, homeDir, writeStderr });
       return 0;
     }
 
@@ -1503,6 +1505,7 @@ export async function runCli(
       } else {
         writeStdout(result.ics);
       }
+      maybePrintFirstSuccessStarHint({ cacheDir, homeDir, writeStderr });
       return 0;
     }
 

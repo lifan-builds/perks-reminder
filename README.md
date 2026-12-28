@@ -10,6 +10,8 @@ Perks Reminder is open-source (**AGPL-3.0-only** for the core engine, CLI, MCP s
 
 ![Perks Reminder Local CLI demo — add cards, reconcile credits, inspect safe-by deadlines, and 1-click undo](docs/media/local-cli-demo.gif)
 
+[Star Perks Reminder on GitHub](https://github.com/lifan-builds/perks-reminder) · [Watch the 10-second CLI demo](https://raw.githubusercontent.com/lifan-builds/perks-reminder/main/docs/media/perks-reminder-demo-10s.gif)
+
 <details>
 <summary>Watch a cloud agent (ChatGPT Dot) run <code>perks-reminder</code> on a sample 4-card wallet</summary>
 

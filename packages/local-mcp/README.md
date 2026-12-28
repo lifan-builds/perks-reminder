@@ -1,5 +1,9 @@
 # Perks Reminder (`perks-reminder`)
 
+[![Perks Reminder 10-second CLI demo](https://raw.githubusercontent.com/lifan-builds/perks-reminder/main/docs/media/perks-reminder-demo-10s.gif)](https://github.com/lifan-builds/perks-reminder)
+
+[Star Perks Reminder on GitHub](https://github.com/lifan-builds/perks-reminder)
+
 Credit card perks, statement credits, and annual-fee ROI memory for AI agents — local stdio MCP server and CLI with optional Perks Reminder Web sync.
 
 - **Website & Remote MCP:** https://www.perks-reminder.com (`https://www.perks-reminder.com/mcp`, OAuth 2.1 PKCE)

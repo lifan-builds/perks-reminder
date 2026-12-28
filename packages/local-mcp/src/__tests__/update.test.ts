@@ -50,6 +50,8 @@ describe('CLI version notices and explicit updates', () => {
   });
 
   it('checks npm only for interactive text, reuses the version, and leaves installation to update', async () => {
+    fs.mkdirSync(path.join(tmpDir, '.perks-reminder'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, '.perks-reminder', '.star-hint-shown'), 'already shown\n');
     const fetchImpl = jest.fn(async () => Response.json({ version: '9.9.9' }));
     const runCommand = jest.fn();
     const writeStderr = jest.fn();
@@ -86,6 +88,8 @@ describe('CLI version notices and explicit updates', () => {
   });
 
   it('keeps registry failures quiet on normal commands and reports an explicit check failure', async () => {
+    fs.mkdirSync(path.join(tmpDir, '.perks-reminder'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, '.perks-reminder', '.star-hint-shown'), 'already shown\n');
     const options = {
       env: {},
       homeDir: tmpDir,

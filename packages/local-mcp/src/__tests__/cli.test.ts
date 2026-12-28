@@ -126,6 +126,45 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(help.stdout).toContain('config [show | set-ledger <path> | clear-ledger]');
   });
 
+  it('shows the first-success GitHub Star hint once without touching JSON stdout', async () => {
+    const ledgerPath = path.join(tmpDir, 'first-success-ledger.json');
+    const cacheDir = path.join(homeDir, '.perks-reminder');
+    const markerPath = path.join(cacheDir, '.star-hint-shown');
+
+    const first = await execCli(['status', '--ledger', ledgerPath, '--json']);
+    expect(first.code).toBe(0);
+    expect(JSON.parse(first.stdout).isEmpty).toBe(true);
+    expect(first.stderr).toContain('Enjoying Perks Reminder? Star it on GitHub: https://github.com/lifan-builds/perks-reminder');
+    expect(fs.existsSync(markerPath)).toBe(true);
+
+    const second = await execCli(['status', '--ledger', ledgerPath, '--json']);
+    expect(second.code).toBe(0);
+    expect(JSON.parse(second.stdout).isEmpty).toBe(true);
+    expect(second.stderr).toBe('');
+
+    const ics = await execCli(['ics', '--ledger', ledgerPath, '--json']);
+    expect(ics.code).toBe(0);
+    expect(JSON.parse(ics.stdout).eventCount).toBe(0);
+    expect(ics.stderr).toBe('');
+  });
+
+  it('shows the one-time hint when calendar generation is the first success', async () => {
+    const ledgerPath = path.join(tmpDir, 'calendar-first-ledger.json');
+    const cacheDir = path.join(homeDir, '.perks-reminder');
+    const markerPath = path.join(cacheDir, '.star-hint-shown');
+
+    const first = await execCli(['ics', '--ledger', ledgerPath, '--json']);
+    expect(first.code).toBe(0);
+    expect(JSON.parse(first.stdout).eventCount).toBe(0);
+    expect(first.stderr).toContain('Enjoying Perks Reminder? Star it on GitHub: https://github.com/lifan-builds/perks-reminder');
+    expect(fs.existsSync(markerPath)).toBe(true);
+
+    const second = await execCli(['status', '--ledger', ledgerPath, '--json']);
+    expect(second.code).toBe(0);
+    expect(JSON.parse(second.stdout).isEmpty).toBe(true);
+    expect(second.stderr).toBe('');
+  });
+
   it('manages persistent config set-ledger / show / clear-ledger', async () => {
     const customLedger = path.join(tmpDir, 'vault', 'my-ledger.json');
 
