@@ -15,6 +15,8 @@ export interface StarHintOptions {
   writeStderr: (text: string) => void;
 }
 
+const READ_ONLY_FS_CODES = new Set(['EACCES', 'EPERM', 'EROFS']);
+
 /**
  * Shows the GitHub Star hint once per machine after a verified local success.
  * The exclusive marker makes concurrent CLI invocations safe and persistent.
@@ -24,7 +26,16 @@ export function maybePrintFirstSuccessStarHint(options: StarHintOptions): boolea
     options.cacheDir ?? getDefaultConfigDir(options.homeDir),
     STAR_HINT_MARKER_FILENAME
   );
-  const created = createFileExclusiveSync(markerPath, `${STAR_HINT_URL}\n`);
+  let created: boolean;
+  try {
+    created = createFileExclusiveSync(markerPath, `${STAR_HINT_URL}\n`);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code && READ_ONLY_FS_CODES.has(code)) {
+      return false;
+    }
+    throw error;
+  }
   if (!created) return false;
   options.writeStderr(STAR_HINT_TEXT);
   return true;

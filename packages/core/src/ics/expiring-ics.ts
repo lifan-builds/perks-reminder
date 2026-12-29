@@ -13,9 +13,7 @@ import {
   formatIcsDate,
   formatIcsUtcTimestamp,
   nextIsoDay,
-  sanitizeIcsUidToken,
   sanitizeIcsUri,
-  shortenCardName,
 } from './year-end-rescue-ics.js';
 
 const DEFAULT_SITE_URL = 'https://www.perks-reminder.com';
@@ -127,15 +125,10 @@ export function buildExpiringCreditsIcs({
   type DigestItem = {
     item: ExpiringCreditIcsItem;
     safeByDate: string;
-    idealSafeByDate: string;
     bufferPassed: boolean;
     bufferDays: number;
     slowPosting: boolean;
-    cycleEndDay: string;
-    summary: string;
     amountLabel: string;
-    shortCard: string;
-    safeDayShort: string;
     endDayShort: string;
   };
 
@@ -147,26 +140,27 @@ export function buildExpiringCreditsIcs({
       baseBufferDays,
       { now: item.issuerToday ? new Date(item.issuerToday) : now, cycleStartIso: item.cycleStartDate },
     );
-    const safeDayShort = formatShortUtcDay(safe.safeByDate);
-    const cycleEndDay = safe.cycleEndDay;
-    const amountLabel = item.remainingAmount > 0 ? formatRescueMoney(item.remainingAmount) : 'Perk';
-    const shortCard = shortenCardName(item.cardDisplayName ?? item.cardName);
-    const playerPrefix = item.playerLabel ? `[${item.playerLabel}] ` : '';
-    const digitsSuffix = item.lastFourDigits ? ` ••${item.lastFourDigits}` : '';
+    const amountLabel =
+      item.remainingAmount > 0 && item.maxAmount > 0 && item.remainingAmount < item.maxAmount
+        ? `${formatRescueMoney(item.remainingAmount)} of ${formatRescueMoney(item.maxAmount)} remaining`
+        : item.remainingAmount > 0
+          ? formatRescueMoney(item.remainingAmount)
+          : 'Perk';
     const entry: DigestItem = {
       item,
-      ...safe,
-      cycleEndDay,
-      summary: `${playerPrefix}${shortCard}${digitsSuffix} — ${item.description}`,
+      safeByDate: safe.safeByDate,
+      bufferPassed: safe.bufferPassed,
+      bufferDays: safe.bufferDays,
+      slowPosting: safe.slowPosting,
       amountLabel,
-      shortCard,
-      safeDayShort,
-      endDayShort: formatShortUtcDay(cycleEndDay),
+      endDayShort: formatShortUtcDay(safe.cycleEndDay),
     };
     const group = digestByDate.get(safe.safeByDate) ?? [];
     group.push(entry);
     digestByDate.set(safe.safeByDate, group);
   }
+
+  const urlLabel = cleanShareUrl.includes('/checkup') ? 'Perks checkup' : 'Manage perks';
 
   for (const [safeByDate, group] of [...digestByDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const safeDayEnd = nextIsoDay(safeByDate);
@@ -177,15 +171,27 @@ export function buildExpiringCreditsIcs({
       const item = entry.item;
       const card = `${item.cardDisplayName ?? item.cardName}${item.playerLabel ? ` (${item.playerLabel})` : ''}${item.lastFourDigits ? ` ••${item.lastFourDigits}` : ''}`;
       const trigger = item.triggerInstructions || 'Enroll if required, pay directly with the eligible card, and keep your receipt until the credit posts.';
-      return `- ${card} — ${item.description} (${entry.amountLabel}). How to trigger: ${trigger}`;
+      const timingNote = entry.bufferPassed
+        ? `URGENT: ${entry.bufferDays}-day posting buffer passed — charge immediately before ${entry.endDayShort}.`
+        : entry.slowPosting
+          ? `Cycle closes ${entry.endDayShort} (slow-posting ${entry.bufferDays}-day buffer).`
+          : `Cycle closes ${entry.endDayShort}.`;
+      const extraNotes: string[] = [timingNote];
+      if (item.sunsetAfter) {
+        extraNotes.push(`Warning: Last chance — sunsets after ${formatShortUtcDay(item.sunsetAfter)}.`);
+      }
+      if (item.upcomingChangeNote) {
+        const note = item.upcomingChangeNote.trim().replace(/\.+$/, '');
+        extraNotes.push(`Upcoming change: ${note}.`);
+      }
+      return `- ${card} — ${item.description} (${entry.amountLabel}). ${extraNotes.join(' ')} How to trigger: ${trigger}`;
     });
     const descriptionParts = [
       `Monthly perk digest: ${group.length} item${group.length === 1 ? '' : 's'}, ${totalLabel} total.`,
       ...checklist,
-      `Perks checkup: ${cleanShareUrl}`,
+      `${urlLabel}: ${cleanShareUrl}`,
     ];
-    const uidToken = group.map((entry) => sanitizeIcsUidToken(entry.item.instanceKey)).sort().join('-').slice(0, 120);
-    const uid = `digest-${safeByDate}-${uidToken || 'perks'}@perks-reminder.com`;
+    const uid = `digest-${safeByDate}@perks-reminder.com`;
     const categories = ['Credit Card Perks', 'Reminder Digest'];
 
     lines.push(

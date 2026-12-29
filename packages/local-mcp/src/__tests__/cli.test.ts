@@ -165,6 +165,23 @@ describe('perks-reminder CLI commands (status, add, use, reconcile CSV/PDF/stdin
     expect(second.stderr).toBe('');
   });
 
+  it('does not crash when the star-hint cache directory is read-only', async () => {
+    const ledgerPath = path.join(tmpDir, 'readonly-home-ledger.json');
+    const readOnlyCacheDir = path.join(tmpDir, 'readonly-cache');
+    fs.mkdirSync(readOnlyCacheDir, { recursive: true });
+    fs.chmodSync(readOnlyCacheDir, 0o555);
+    try {
+      const res = await execCli(['status', '--ledger', ledgerPath, '--json'], {
+        cacheDir: readOnlyCacheDir,
+      });
+      expect(res.code).toBe(0);
+      expect(JSON.parse(res.stdout).isEmpty).toBe(true);
+      expect(res.stderr).toBe('');
+    } finally {
+      fs.chmodSync(readOnlyCacheDir, 0o755);
+    }
+  });
+
   it('manages persistent config set-ledger / show / clear-ledger', async () => {
     const customLedger = path.join(tmpDir, 'vault', 'my-ledger.json');
 
