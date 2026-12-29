@@ -149,12 +149,12 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["American Express Platinum Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/card/platinum/',
-    lastVerifiedAt: '2026-12-14',
+    lastVerifiedAt: '2026-12-29',
   },
   {
     ...americanExpressCardCatalog["American Express Business Platinum Card"],
     issuerSourceUrl: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/',
-    lastVerifiedAt: '2026-12-14',
+    lastVerifiedAt: '2026-12-29',
   },
   {
     ...americanExpressCardCatalog["American Express Business Gold Card"],
@@ -239,7 +239,7 @@ export const predefinedCardsData = [
   {
     ...americanExpressCardCatalog["American Express Platinum Card for Charles Schwab"],
     issuerSourceUrl: 'https://www.schwab.com/credit-cards/platinum-card',
-    lastVerifiedAt: '2026-12-14',
+    lastVerifiedAt: '2026-12-29',
   },
   {
     ...americanExpressCardCatalog["American Express Graphite Business Cash Unlimited Card"],
@@ -2306,8 +2306,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:citi-aadvantage-globe',
-    issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard',
-    lastVerifiedAt: '2026-12-14',
+    issuerSourceUrl: 'https://creditcards.aa.com/credit-cards/citi-globe-card-american-airlines-direct/',
+    lastVerifiedAt: '2026-12-29',
     name: 'Citi / AAdvantage Globe Mastercard',
     issuer: 'Citi',
     annualFee: 350,
@@ -2387,7 +2387,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:citi-aadvantage-platinum-select',
     issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-aadvantage-platinum-select-world-elite-mastercard',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-29',
     name: 'Citi / AAdvantage Platinum Select World Elite Mastercard',
     issuer: 'Citi',
     annualFee: 99,
@@ -2484,7 +2484,7 @@ export const predefinedCardsData = [
   {
     catalogKey: 'card:citi-aadvantage-business',
     issuerSourceUrl: 'https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card',
-    lastVerifiedAt: '2026-12-06',
+    lastVerifiedAt: '2026-12-29',
     name: 'Citi / AAdvantage Business World Elite Mastercard',
     issuer: 'Citi',
     annualFee: 99,
@@ -3205,6 +3205,8 @@ export const predefinedCardsData = [
       {
         catalogKey: 'benefit:hsbc-elite:3-monthly-peacock-credit',
         parentCatalogKey: 'card:hsbc-elite',
+        issuerSourceUrl: 'https://www.peacocktv.com/mastercard',
+        lastVerifiedAt: '2026-12-29',
         sunsetAfter: '2027-12-31',
         description: '$3 Monthly Peacock Credit (World Elite Mastercard; through 12/31/2027)',
         category: 'Entertainment',
@@ -3590,8 +3592,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:barclays-wyndham-earner-plus',
-    issuerSourceUrl: 'https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-plus-card/',
-    lastVerifiedAt: '2026-12-06',
+    issuerSourceUrl: 'https://www.wyndhamrewardscreditcard.com/earner-plus-card/',
+    lastVerifiedAt: '2026-12-29',
     effectiveFrom: '2026-06-17',
     name: 'Wyndham Rewards Earner® Plus Card',
     issuer: 'Barclays',
@@ -3639,8 +3641,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:barclays-wyndham-earner-premier',
-    issuerSourceUrl: 'https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-premier-card/',
-    lastVerifiedAt: '2026-12-06',
+    issuerSourceUrl: 'https://www.wyndhamrewardscreditcard.com/earner-premier-card/',
+    lastVerifiedAt: '2026-12-29',
     effectiveFrom: '2026-06-17',
     name: 'Wyndham Rewards Earner® Premier Card',
     issuer: 'Barclays',
@@ -3735,8 +3737,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:barclays-jetblue-plus',
-    issuerSourceUrl: 'https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/',
-    lastVerifiedAt: '2026-12-06',
+    issuerSourceUrl: 'https://www.jetbluepluscard.com/',
+    lastVerifiedAt: '2026-12-29',
     name: 'JetBlue Plus Card',
     issuer: 'Barclays',
     annualFee: 99,
@@ -3768,8 +3770,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:barclays-jetblue-premier',
-    issuerSourceUrl: 'https://cards.barclaycardus.com/banking/cards/jetblue-premier-card/',
-    lastVerifiedAt: '2026-12-06',
+    issuerSourceUrl: 'https://www.jetbluepremiercard.com/',
+    lastVerifiedAt: '2026-12-29',
     name: 'JetBlue Premier Card',
     issuer: 'Barclays',
     annualFee: 499,
@@ -4269,8 +4271,8 @@ export const predefinedCardsData = [
   },
   {
     catalogKey: 'card:aaa-daily-advantage',
-    issuerSourceUrl: 'https://finance.aaa.com/credit-cards',
-    lastVerifiedAt: '2026-12-21',
+    issuerSourceUrl: 'https://northeast.aaa.com/financial/more-products/aaa-visa-credit-card.html',
+    lastVerifiedAt: '2026-12-29',
     name: 'AAA Daily Advantage Visa Signature Credit Card',
     issuer: 'AAA',
     annualFee: 0,
