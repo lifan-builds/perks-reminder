@@ -58,6 +58,6 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@perks-reminder/core": "^0.5.8"
+    "@perks-reminder/core": "^0.5.9"
   }
 }
