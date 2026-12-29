@@ -1,8 +1,8 @@
 {
   "name": "perks-reminder",
   "mcpName": "io.github.lifan-builds/perks-reminder",
-  "version": "0.5.8",
-  "description": "Perks Reminder Local — headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
+  "version": "0.5.9",
+  "description": "Perks Reminder Local \u2014 headless stdio MCP server and CLI for credit card perks, statement credits, and annual-fee ROI.",
   "license": "AGPL-3.0-only",
   "type": "module",
   "bin": {
