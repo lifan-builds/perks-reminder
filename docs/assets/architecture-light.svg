@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 310" width="880" height="310" role="img" aria-label="Perks Reminder architecture connecting AI agents, @perks-reminder/core, local stdio MCP, and hosted web UI">
+  <title>Perks Reminder Architecture</title>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 2l7 3-7 3z" fill="#0F766E"/>
+    </marker>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 2l7 3-7 3z" fill="#64748B"/>
+    </marker>
+  </defs>
+  <style>
+    .s { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+
+  <!-- Column 1: AI Clients -->
+  <text x="16" y="22" class="s" font-size="12" font-weight="600" fill="#475569">AI Agents &amp; Clients</text>
+  <rect x="16" y="34" width="214" height="104" rx="10" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="32" y="60" class="s" font-size="14" font-weight="700" fill="#0F172A">Local Coding Agents</text>
+  <text x="32" y="81" class="s" font-size="12" fill="#475569">Claude Code · Codex · Cursor</text>
+  <text x="32" y="99" class="s" font-size="12" fill="#475569">Gemini CLI · Antigravity</text>
+  <text x="32" y="122" class="m" font-size="11" fill="#0F766E">stdio MCP / CLI (--json)</text>
+
+  <rect x="16" y="162" width="214" height="104" rx="10" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="32" y="188" class="s" font-size="14" font-weight="700" fill="#0F172A">Cloud Personal Agents</text>
+  <text x="32" y="209" class="s" font-size="12" fill="#475569">ChatGPT · Claude.ai</text>
+  <text x="32" y="227" class="s" font-size="12" fill="#475569">Gemini Web · Meta Muse</text>
+  <text x="32" y="250" class="m" font-size="11" fill="#0F766E">HTTP MCP / OpenAPI 3.1</text>
+
+  <!-- Column 2: Shared Engine -->
+  <text x="292" y="22" class="s" font-size="12" font-weight="600" fill="#0F766E">Shared Open-Source Core</text>
+  <rect x="292" y="34" width="280" height="232" rx="10" fill="#F6F8FA" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="310" y="60" class="m" font-size="13.5" font-weight="700" fill="#0F172A">@perks-reminder/core</text>
+  <text x="310" y="79" class="s" font-size="12" fill="#475569">Runtime-agnostic TypeScript engine</text>
+
+  <rect x="310" y="92" width="244" height="46" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="322" y="112" class="s" font-size="12.5" font-weight="600" fill="#0F172A">16-Tool MCP Contract</text>
+  <text x="322" y="129" class="m" font-size="10.5" fill="#64748B">idempotent writes · audit undo</text>
+
+  <rect x="310" y="148" width="244" height="46" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="322" y="168" class="s" font-size="12.5" font-weight="600" fill="#0F172A">Date-Versioned U.S. Catalog</text>
+  <text x="322" y="185" class="m" font-size="10.5" fill="#64748B">120 cards · 381 credits · 44 guides</text>
+
+  <rect x="310" y="204" width="244" height="46" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="322" y="224" class="s" font-size="12.5" font-weight="600" fill="#0F172A">Cycle Math &amp; Reconciler</text>
+  <text x="322" y="241" class="m" font-size="10.5" fill="#64748B">4d/7d safe-by · PDF/CSV · .ics</text>
+
+  <!-- Column 3: Storage & Hosted Web -->
+  <text x="634" y="22" class="s" font-size="12" font-weight="600" fill="#475569">Zero-Bank-Login Runtimes</text>
+  <rect x="634" y="34" width="230" height="100" rx="10" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="650" y="59" class="s" font-size="14" font-weight="700" fill="#0F172A">Local Stdio MCP &amp; CLI</text>
+  <text x="650" y="79" class="m" font-size="11.5" fill="#0F766E">npx -y perks-reminder</text>
+  <text x="650" y="99" class="m" font-size="11" fill="#475569">~/.perks-reminder/ledger.json</text>
+  <text x="650" y="118" class="s" font-size="11.5" fill="#64748B">100% offline · zero login</text>
+
+  <rect x="634" y="166" width="230" height="100" rx="10" fill="#FFFFFF" stroke="#D0D7DE"/>
+  <text x="650" y="191" class="s" font-size="14" font-weight="700" fill="#0F172A">Hosted Web UI &amp; Remote</text>
+  <text x="650" y="211" class="m" font-size="11.5" fill="#0F766E">www.perks-reminder.com/mcp</text>
+  <text x="650" y="231" class="s" font-size="11.5" fill="#475569">OAuth 2.1 PKCE · Web dashboard</text>
+  <text x="650" y="250" class="s" font-size="11.5" fill="#64748B">Optional live sync &amp; audit UI</text>
+
+  <!-- Connectors -->
+  <line x1="230" y1="86" x2="288" y2="86" stroke="#0F766E" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="230" y1="214" x2="288" y2="214" stroke="#0F766E" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="572" y1="86" x2="630" y2="86" stroke="#0F766E" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="572" y1="214" x2="630" y2="214" stroke="#0F766E" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- Bidirectional Sync -->
+  <line x1="749" y1="138" x2="749" y2="162" stroke="#64748B" stroke-width="1.3" stroke-dasharray="3 2" marker-start="url(#am)" marker-end="url(#am)"/>
+  <text x="760" y="154" class="m" font-size="10.5" fill="#64748B">pull / push</text>
+
+  <!-- Footer caption -->
+  <text x="440" y="295" text-anchor="middle" class="s" font-size="11.5" fill="#64748B">Lossless ledger.json v2.0 portability · Zero Plaid or bank credentials</text>
+</svg>

@@ -1,0 +1,38 @@
+# Perks Reminder
+
+> Open-source U.S. credit card perks memory for AI agents — 120 cards, 381 credits, 44 usage guides, 16 deterministic MCP tools, local CLI (`perks-reminder`), runtime-agnostic core (`@perks-reminder/core`), and zero bank logins.
+
+## Quick Facts
+
+- Repository: `https://github.com/lifan-builds/perks-reminder`
+- Packages: `perks-reminder` (local stdio MCP & CLI), `@perks-reminder/core` (runtime-agnostic TS engine)
+- Catalog: 120 U.S. cards, 381 statement credits & perks, 44 usage guides (date-versioned with `sunsetAfter` / `upcomingChanges`)
+- Storage: Local offline JSON (`~/.perks-reminder/ledger.json`, lossless `ledger.json` v2.0) with optional OAuth 2.1 sync to `https://www.perks-reminder.com`
+- Safe-by posting buffers: 4-day default, 7-day slow-posting floor for retail/dining/airline/hotel credits; RFC 5545 `.ics` export
+- Licenses: `AGPL-3.0-only` (core engine, CLI, MCP, catalog; Section 7 attribution in `ATTRIBUTION.md`) and `MIT` (`skills/perks-reminder/`)
+
+## Connect (Local or Hosted)
+
+- Local stdio MCP: `npx -y perks-reminder mcp`
+- Local CLI (`--json` supported): `npx -y perks-reminder status|add|use|ingest|reconcile|undo|ics|auth|pull|push|export|import`
+- Remote Streamable HTTP MCP: `https://www.perks-reminder.com/mcp` (OAuth 2.1 PKCE auto-discovered at `/.well-known/oauth-protected-resource`, scopes: `mcp:tools ledger:read ledger:write`)
+- OpenAPI 3.1 REST fallback: `https://www.perks-reminder.com/openapi.json`
+- Agent onboarding runbook: `https://www.perks-reminder.com/onboarding.md`
+
+## 16 Shared MCP Tools
+
+- Read: `list_catalog`, `get_benefit_guide`, `get_wallet_summary`, `recommend_best_card`, `export_expiring_ics`
+- Write: `add_cards`, `update_card`, `delete_card`, `set_benefit_usage`, `batch_set_benefit_usage`, `set_tracking_mode`, `manage_custom_benefit`, `ingest_benefit_status`, `reconcile_statement_lines`, `undo_audit_entry`
+- Feedback: `report_issue` (user-confirmed, zero-PII bug/missing-perk/drift report)
+
+## Key Repository Docs
+
+- [README.md](README.md): English overview, quickstart, and architecture
+- [README_CN.md](README_CN.md): Chinese overview and quickstart
+- [skills/perks-reminder/SKILL.md](skills/perks-reminder/SKILL.md): Agent Skill instructions and write discipline
+- [skills/perks-reminder/references/tool-cheatsheet.md](skills/perks-reminder/references/tool-cheatsheet.md): Tool contracts, structured errors, and `ledger.json` v2.0 invariants
+- [skills/perks-reminder/references/workflows.md](skills/perks-reminder/references/workflows.md): Onboarding, statement reconciliation, `.ics` export, and sync flows
+- [packages/core/README.md](packages/core/README.md): `@perks-reminder/core` TypeScript SDK reference
+- [docs/community-data-quality-loop.md](docs/community-data-quality-loop.md): Catalog verification and issuer-drift workflow
+- [docs/benefit-usage-sources.md](docs/benefit-usage-sources.md): Benefit guide sourcing guidelines
+- [CONTRIBUTING.md](CONTRIBUTING.md) & [TRADEMARKS.md](TRADEMARKS.md): Contribution rules, CLA, and brand policy

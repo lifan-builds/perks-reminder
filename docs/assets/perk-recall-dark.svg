@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 364" width="880" height="364" role="img" aria-label="Perks Reminder live recall proof on a sample 3-card wallet">
+  <title>Perks Reminder — Deterministic Credit Card Perk Recall (Sample Wallet)</title>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+
+  <!-- Outer ledger container -->
+  <rect x="1" y="1" width="878" height="362" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+
+  <!-- Prompt & Tool Call Header -->
+  <path d="M1 13 Q1 1 13 1 H867 Q879 1 879 13 V56 H1 Z" fill="#161B22"/>
+  <line x1="1" y1="56" x2="879" y2="56" stroke="#30363D" stroke-width="1"/>
+
+  <text x="24" y="34" class="sans" font-size="14" font-weight="600" fill="#F0F6FC">"What statement credits expire before Dec 31?"</text>
+
+  <!-- Symmetric tool invocation pill -->
+  <rect x="596" y="15" width="260" height="26" rx="6" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+  <text x="726" y="32" text-anchor="middle" class="mono" font-size="11.5"><tspan font-weight="600" fill="#2DD4BF">get_wallet_summary</tspan><tspan fill="#8B949E">(expiring: 14d)</tspan></text>
+
+  <!-- Column headers -->
+  <text x="24" y="84" class="sans" font-size="11.5" font-weight="600" fill="#8B949E">Card</text>
+  <text x="244" y="84" class="sans" font-size="11.5" font-weight="600" fill="#8B949E">Statement credit (public catalog)</text>
+  <text x="688" y="84" text-anchor="end" class="sans" font-size="11.5" font-weight="600" fill="#8B949E">Remaining</text>
+  <text x="748" y="84" class="sans" font-size="11.5" font-weight="600" fill="#8B949E">Safe-by date</text>
+  <line x1="24" y1="96" x2="856" y2="96" stroke="#21262D" stroke-width="1"/>
+
+  <!-- Row 1: Amex Platinum Resy -->
+  <text x="24" y="124" class="sans" font-size="13.5" font-weight="600" fill="#F0F6FC">Amex Platinum</text>
+  <text x="24" y="141" class="mono" font-size="11" fill="#8B949E">AF $895 · Q4 cycle</text>
+  <text x="244" y="124" class="sans" font-size="13.5" font-weight="500" fill="#E6EDF3">$100 Quarterly Resy &amp; Tock Dining Credit</text>
+  <text x="244" y="141" class="sans" font-size="11.5" fill="#8B949E">Slow-posting dining buffer (7d floor)</text>
+  <text x="688" y="131" text-anchor="end" class="mono" font-size="14" font-weight="700" fill="#F0F6FC">$100</text>
+  <rect x="748" y="113" width="108" height="24" rx="5" fill="#2A1F0B" stroke="#92400E" stroke-width="0.9"/>
+  <text x="802" y="129" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#FBBF24">By Dec 24</text>
+  <line x1="24" y1="156" x2="856" y2="156" stroke="#161B22" stroke-width="1"/>
+
+  <!-- Row 2: Amex Platinum Lululemon -->
+  <text x="24" y="184" class="sans" font-size="13.5" font-weight="600" fill="#F0F6FC">Amex Platinum</text>
+  <text x="24" y="201" class="mono" font-size="11" fill="#8B949E">AF $895 · Q4 cycle</text>
+  <text x="244" y="184" class="sans" font-size="13.5" font-weight="500" fill="#E6EDF3">$75 Quarterly Lululemon Credit</text>
+  <text x="244" y="201" class="sans" font-size="11.5" fill="#8B949E">Retail shipping posts late (7d floor)</text>
+  <text x="688" y="191" text-anchor="end" class="mono" font-size="14" font-weight="700" fill="#F0F6FC">$75</text>
+  <rect x="748" y="173" width="108" height="24" rx="5" fill="#2A1F0B" stroke="#92400E" stroke-width="0.9"/>
+  <text x="802" y="189" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#FBBF24">By Dec 24</text>
+  <line x1="24" y1="216" x2="856" y2="216" stroke="#161B22" stroke-width="1"/>
+
+  <!-- Row 3: Chase Sapphire Reserve StubHub -->
+  <text x="24" y="244" class="sans" font-size="13.5" font-weight="600" fill="#F0F6FC">Chase Sapphire Reserve</text>
+  <text x="24" y="261" class="mono" font-size="11" fill="#8B949E">AF $795 · Jul–Dec</text>
+  <text x="244" y="244" class="sans" font-size="13.5" font-weight="500" fill="#E6EDF3">$150 Semi-Annual StubHub / viagogo Credit</text>
+  <text x="244" y="261" class="sans" font-size="11.5" fill="#8B949E">Activation required · default buffer (4d)</text>
+  <text x="688" y="251" text-anchor="end" class="mono" font-size="14" font-weight="700" fill="#F0F6FC">$150</text>
+  <rect x="748" y="233" width="108" height="24" rx="5" fill="#2A1F0B" stroke="#92400E" stroke-width="0.9"/>
+  <text x="802" y="249" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#FBBF24">By Dec 27</text>
+  <line x1="24" y1="276" x2="856" y2="276" stroke="#161B22" stroke-width="1"/>
+
+  <!-- Row 4: Hilton Aspire Flight Credit (Claimed) -->
+  <text x="24" y="305" class="sans" font-size="13.5" font-weight="600" fill="#8B949E">Hilton Aspire</text>
+  <text x="244" y="305" class="sans" font-size="13.5" font-weight="500" fill="#8B949E">$50 Quarterly Flight Credit (Q4)</text>
+  <text x="688" y="305" text-anchor="end" class="mono" font-size="13.5" font-weight="600" fill="#8B949E">$0</text>
+  <rect x="748" y="288" width="108" height="24" rx="5" fill="#0D261F" stroke="#047857" stroke-width="0.9"/>
+  <text x="802" y="304" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#34D399">Claimed</text>
+
+  <!-- Footer bar -->
+  <path d="M1 326 H879 V351 Q879 363 867 363 H13 Q1 363 1 351 Z" fill="#161B22"/>
+  <line x1="1" y1="326" x2="879" y2="326" stroke="#30363D" stroke-width="1"/>
+  <text x="24" y="349" class="sans" font-size="12" fill="#9BA6B2">Sample 3-card wallet · <tspan font-weight="700" fill="#FBBF24">$325 expiring soon</tspan> · <tspan font-weight="600" fill="#2DD4BF">export_expiring_ics</tspan> ready</text>
+  <text x="856" y="349" text-anchor="end" class="mono" font-size="11.5" fill="#8B949E">~/.perks-reminder/ledger.json · audit: aud_8f2c</text>
+</svg>
