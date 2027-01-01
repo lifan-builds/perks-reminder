@@ -304,6 +304,16 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
       expect(replayWrite.data.auditId).toBe(firstWrite.data.auditId);
       expect(replayWrite.data.revision).toBe(firstWrite.data.revision);
 
+      const cycle = firstWrite.data.benefitStatus.id;
+      const wrong = await harness.callTool('set_benefit_usage', {
+        cardId: plat2.id, benefitStatusId: cycle, markComplete: true,
+      });
+      expect(wrong.data.error.code).toBe('NOT_FOUND');
+      const exact = await harness.callTool('set_benefit_usage', {
+        cardQuery: 'plat', benefitStatusId: cycle, usedAmount: 75,
+      });
+      expect(exact.data.benefitStatus.id).toBe(cycle);
+
       // Atomic batch_set_benefit_usage + single-step undo_audit_entry
       const batch = await harness.callTool('batch_set_benefit_usage', {
         updates: [

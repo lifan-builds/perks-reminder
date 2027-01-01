@@ -271,7 +271,9 @@ export function filterMatchingCards(
   catalog: CatalogIndex
 ): EnrichedCardRecord[] {
   if (selector.cardId) {
-    return cards.filter((c) => c.id === selector.cardId);
+    return cards.filter((c) => c.id === selector.cardId &&
+      (!selector.playerLabel || matchesPlayerFilter(c, selector.playerLabel)) &&
+      (!selector.lastFourDigits || digitsMatch(c.lastFourDigits, selector.lastFourDigits)));
   }
 
   // C3: Default queries exclude CLOSED / PRODUCT_CHANGED cards unless caller opts in.
@@ -448,7 +450,8 @@ export function resolveBenefitStatusSelector(
         `No card in wallet matched card selector (${selector.cardId ?? selector.cardQuery ?? selector.playerLabel ?? selector.lastFourDigits}).`
       );
     }
-    if (matchingCards.length > 1) {
+    // An exact cycle ID resolves a broad card query. Still enforce membership below.
+    if (matchingCards.length > 1 && !selector.benefitStatusId) {
       throw new PerksCoreError(
         PerksErrorCode.AMBIGUOUS_CARD,
         `Multiple cards match "${selector.cardQuery ?? 'your selector'}". Specify cardId, playerLabel, or lastFourDigits.`,
@@ -474,6 +477,10 @@ export function resolveBenefitStatusSelector(
         PerksErrorCode.NOT_FOUND,
         `Benefit status ${selector.benefitStatusId} does not belong to the selected card.`
       );
+    }
+    if ((selector.benefitCatalogKey && selector.benefitCatalogKey !== found.benefitCatalogKey) ||
+        (selector.customBenefitId && selector.customBenefitId !== found.customBenefitId)) {
+      throw new PerksCoreError(PerksErrorCode.NOT_FOUND, 'Benefit ID does not match this cycle.');
     }
     const described = describeStatus(found, cardById, customById, catalog);
     if (!described) {

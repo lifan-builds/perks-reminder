@@ -20,6 +20,7 @@ import type {
 import {
   PerksCoreError,
   PerksErrorCode,
+  isPerksCoreError,
   type AmbiguousCardCandidate,
 } from '../types/index.js';
 import { resolveCatalogCardToken } from './selectors.js';
@@ -245,6 +246,7 @@ export async function addCards(
 }
 
 export interface UpdateCardServiceInput extends UpdateCardInput {
+  expectedRevision?: number;
   cardId: string;
   audit?: AuditMeta;
   now?: Date;
@@ -379,10 +381,23 @@ export async function updateCard(
       : {}),
   };
 
-  const result = await repo.updateCard(input.cardId, patch, audit, {
-    now,
-    catalog,
-  });
+  const write = (expectedRevision: number) =>
+    repo.updateCard(input.cardId, patch, audit, { now, catalog, expectedRevision });
+  let result: Awaited<ReturnType<typeof write>>;
+  try {
+    result = await write(input.expectedRevision ?? state.revision);
+  } catch (error) {
+    // Parallel edits to other cards can race on the wallet CAS. Never relax an
+    // explicit revision, replay a timeline append, or rebase over a card change.
+    if (!isPerksCoreError(error) || error.code !== PerksErrorCode.CONFLICT_REVISION ||
+        input.expectedRevision !== undefined || patch.appendEvent || error.expectedRevision === undefined) {
+      throw error;
+    }
+    const fresh = await repo.loadWalletState(now);
+    const current = fresh.cards.find((card) => card.id === input.cardId);
+    if (!current || JSON.stringify(current) !== JSON.stringify(existing)) throw error;
+    result = await write(fresh.revision);
+  }
   if (input.openedDate !== undefined || input.lifecycleStatus !== undefined ||
       input.biltFirstAnniversary !== undefined || input.biltLegacyElection !== undefined) {
     await repo.ensureCyclesMaterialized(now, catalog);

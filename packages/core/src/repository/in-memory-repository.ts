@@ -791,6 +791,11 @@ export class InMemoryLedgerRepository implements LedgerRepository {
       throw new PerksCoreError(PerksErrorCode.NOT_FOUND, `Card not found: ${cardId}`);
     }
 
+    if (opts?.expectedRevision !== undefined && opts.expectedRevision !== this.doc.revision) {
+      throw new PerksCoreError(PerksErrorCode.CONFLICT_REVISION,
+        'The wallet changed. Read get_wallet_summary and review the card before updating.',
+        { expectedRevision: opts.expectedRevision, actualRevision: this.doc.revision });
+    }
     const existing = this.doc.cards[index];
     const openedDateChanged =
       patch.openedDate !== undefined && patch.openedDate !== existing.openedDate;

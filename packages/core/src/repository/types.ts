@@ -166,6 +166,7 @@ export interface RepoMutationOptions {
 }
 
 export interface UpdateCardRepoOptions extends RepoMutationOptions {
+  expectedRevision?: number;
   catalog?: CatalogIndex;
 }
 

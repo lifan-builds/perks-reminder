@@ -13,12 +13,33 @@ import {
   reconcileStatementLines,
   setBenefitUsage,
   validateCardDigits,
+  updateCard,
   type LedgerDocumentV2,
 } from '../index.js';
 
 describe('dogfood regressions: shorthands, 5-digit Amex, duplicate selectors, YTD ROI, and guides', () => {
   const catalog = getDefaultCatalogIndex('2026-12-15');
   const now = new Date('2026-12-05T12:00:00.000Z');
+
+  it.each([true, false])('rebases only independent card updates (same target %s)', async (same) => {
+    const repo = new InMemoryLedgerRepository({ catalog, now: () => now });
+    const { cards: [target, other] } = await addCards(repo, catalog, { shorthand: 'plat, csr', now });
+    const original = repo.updateCard.bind(repo);
+    const write = jest.spyOn(repo, 'updateCard').mockImplementationOnce(async (...args) => {
+      await original((same ? target : other).id, { nickname: 'Concurrent' },
+        { actor: 'agent', toolName: 'update_card' }, { now, catalog });
+      return original(...args);
+    });
+    const action = updateCard(repo, catalog, { cardId: target.id, nickname: 'Requested', now });
+    if (same) {
+      await expect(action).rejects.toMatchObject({ code: PerksErrorCode.CONFLICT_REVISION });
+    } else {
+      await expect(action).resolves.toMatchObject({ card: { nickname: 'Requested' } });
+    }
+    expect(write).toHaveBeenCalledTimes(same ? 1 : 2);
+    const { cards } = await repo.loadWalletState(now);
+    expect(cards.find(c => c.id === (same ? target : other).id)?.nickname).toBe('Concurrent');
+  });
 
   it('adds realistic multi-issuer shorthand mixes cleanly in one call', async () => {
     const repo = new InMemoryLedgerRepository({ catalog, now: () => now });

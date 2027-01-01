@@ -738,7 +738,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     {
       title: 'Update Credit Card',
       description:
-        'Update card metadata, openedDate, annual fee/SUB deadlines, lifecycleStatus (ACTIVE/CLOSED/PRODUCT_CHANGED), or append a timeline event.',
+        'Update card metadata, openedDate, annual fee/SUB deadlines, lifecycleStatus (ACTIVE/CLOSED/PRODUCT_CHANGED), or append a timeline event. Serialize edits. On CONFLICT_REVISION refresh get_wallet_summary and review the changes before resubmitting.',
       inputSchema: {
         cardId: z.string().min(1).describe('Wallet card ID to update.'),
         nickname: z.string().optional().describe('Card nickname (pass empty string "" to clear).'),
@@ -819,7 +819,7 @@ export function registerPerksTools(server: McpServer, deps: RegisterPerksToolsDe
     {
       title: 'Set Benefit Usage',
       description:
-        'Single-call deterministic update of a benefit cycle usage status by benefitStatusId or natural selectors. Returns AMBIGUOUS_CARD or AMBIGUOUS_BENEFIT rather than guessing.',
+        'Prefer the exact benefitStatusId from get_wallet_summary. For AMBIGUOUS_CARD or AMBIGUOUS_BENEFIT ask which candidate, then retry with its exact ID. Never guess a household card.',
       inputSchema: {
         ...benefitUsageItemShape,
         idempotencyKey: z
