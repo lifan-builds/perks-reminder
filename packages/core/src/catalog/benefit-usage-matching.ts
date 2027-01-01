@@ -26,9 +26,11 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
   if (includesAny(text, ['blacklane'])) return 'blacklane-credit';
   if (includesAny(text, ['bilt cash'])) return 'statement-credits';
 
+  // Lounge terms can mention restaurants solely to exclude them.
+  if (text.includes('priority pass')) return 'membership-credits';
+
   if (cardName.includes('robinhood platinum')) {
     if (includesAny(text, ['doordash'])) return 'delivery-grocery-credits';
-    if (includesAny(text, ['priority pass'])) return 'membership-credits';
     return 'robinhood-platinum-credits';
   }
 
@@ -140,7 +142,7 @@ export function inferBenefitUsageWaySlug(benefit: BenefitForUsageMatch): string 
 
   if (includesAny(text, ['clear'])) return 'clear-credit';
   if (includesAny(text, ['oura'])) return 'oura-credit';
-  if (includesAny(text, ['walmart+', 'peloton', 'priority pass', 'united club', 'admirals club', 'equinox', 'alaska lounge+'])) {
+  if (includesAny(text, ['walmart+', 'peloton', 'united club', 'admirals club', 'equinox', 'alaska lounge+'])) {
     return 'membership-credits';
   }
 

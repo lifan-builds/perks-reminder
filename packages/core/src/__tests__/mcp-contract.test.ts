@@ -158,6 +158,29 @@ describe('@perks-reminder/core 14-tool MCP contract', () => {
     }
   });
 
+  it('distinguishes lounge restaurant exclusions from the Amex Gold dining credit', async () => {
+    const harness = await createConnectedMcpHarness('2027-01-01T08:00:00Z');
+    try {
+      for (const [benefitCatalogKey, limit] of [
+        ['benefit:bilt-palladium:priority-pass-select-membership', /unlimited lounge visits/i],
+        ['benefit:usbank-altitude-reserve:8-priority-pass-select-visits', /eight lounge visits/i],
+      ] as const) {
+        const result = await harness.callTool('get_benefit_guide', { benefitCatalogKey });
+        const [guide] = result.data.guides;
+        expect(guide.slug).toBe('membership-credits');
+        expect(guide.tips[0]).toMatch(/enroll.*priority pass.*restaurant.*excluded/i);
+        expect(guide.tips[1]).toMatch(limit);
+      }
+      const gold = await harness.callTool('get_benefit_guide', {
+        benefitCatalogKey: 'benefit:american-express-gold-card:dining:calendar-month',
+      });
+      expect(gold.data.guides[0]).toMatchObject({ slug: 'dining-credits' });
+      expect(gold.data.guides[0].tips[0]).toContain('Amex Gold');
+    } finally {
+      await harness.close();
+    }
+  });
+
   it('returns the Chase and HSBC redemption instructions for their exact travel credit keys', async () => {
     const harness = await createConnectedMcpHarness();
     try {

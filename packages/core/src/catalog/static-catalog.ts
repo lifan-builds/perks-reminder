@@ -3117,6 +3117,10 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:bilt-palladium:priority-pass-select-membership',
         parentCatalogKey: 'card:bilt-palladium',
         description: 'Priority Pass Select Membership (unlimited lounge visits; excludes restaurants)',
+        usageTips: [
+          'Enroll in Priority Pass Select through your card issuer before traveling. Restaurant visits are excluded.',
+          'Palladium includes unlimited lounge visits. Check guest limits before traveling.',
+        ],
         category: 'Travel',
         maxAmount: 0,
         frequency: 'YEARLY',
@@ -3383,6 +3387,10 @@ export const predefinedCardsData = [
         catalogKey: 'benefit:usbank-altitude-reserve:8-priority-pass-select-visits',
         parentCatalogKey: 'card:usbank-altitude-reserve',
         description: '8 Priority Pass Select Lounge Visits per Membership Year (cardholder/guests; excludes restaurants)',
+        usageTips: [
+          'Enroll in Priority Pass Select through your card issuer before traveling. Restaurant visits are excluded.',
+          'Count cardholder and guest visits toward the eight lounge visits per membership year.',
+        ],
         category: 'Travel',
         maxAmount: 0,
         frequency: 'YEARLY',
