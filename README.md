@@ -14,6 +14,8 @@
 
 [简体中文](README_CN.md) · [Website](https://www.perks-reminder.com/) · [Remote MCP](https://www.perks-reminder.com/mcp) · [Agent Skill](skills/perks-reminder/SKILL.md) · [llms.txt](llms.txt)
 
+[Miles & points](https://www.perks-reminder.com/loyalty) tracks separate balances, shared pools and expiry batches. Enter a check manually or use the [Skill](skills/perks-reminder/SKILL.md) with optional remote OAuth scopes `loyalty:read` and `loyalty:write`. Only you approve drafts. Hosted checks stay separate from card ledger sync.
+
 </div>
 
 <picture>

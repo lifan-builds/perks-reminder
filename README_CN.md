@@ -14,6 +14,8 @@
 
 [English](README.md) · [官方网站](https://www.perks-reminder.com/) · [Remote MCP](https://www.perks-reminder.com/mcp) · [Agent Skill](skills/perks-reminder/SKILL.md) · [llms.txt](llms.txt)
 
+[里程与积分](https://www.perks-reminder.com/loyalty) 按计划记录可用余额、共享池和到期批次。可手填，也可用 [Skill](skills/perks-reminder/SKILL.md) 配合远程 OAuth 权限 `loyalty:read` 和可选的 `loyalty:write`。助手只提交草稿，由你确认。数据独立于本地卡片账本。
+
 </div>
 
 <picture>
